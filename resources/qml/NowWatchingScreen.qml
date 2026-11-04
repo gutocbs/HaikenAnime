@@ -175,10 +175,21 @@ Item {
                                     color: "#dbe7f4"
                                     clip: true
                                     Image {
+                                        id: sessionCover
                                         anchors.fill: parent
                                         source: nowWatching.coverOf(sessionCard.modelData)
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
+                                        onStatusChanged: {
+                                            if (status === Image.Error && sessionCard.modelData.mediaId !== undefined)
+                                                nowWatching.controller.ReportCoverLoadFailure(sessionCard.modelData.mediaId)
+                                        }
+                                    }
+                                    Image {
+                                        anchors.fill: parent
+                                        source: nowWatching.placeholderCover
+                                        fillMode: Image.PreserveAspectCrop
+                                        visible: sessionCover.status === Image.Error
                                     }
                                 }
 
@@ -305,10 +316,21 @@ Item {
                                 color: theme.accentSoft
                                 clip: true
                                 Image {
+                                    id: detailCover
                                     anchors.fill: parent
                                     source: nowWatching.coverOf(nowWatching.current)
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
+                                    onStatusChanged: {
+                                        if (status === Image.Error && nowWatching.current.mediaId !== undefined)
+                                            nowWatching.controller.ReportCoverLoadFailure(nowWatching.current.mediaId)
+                                    }
+                                }
+                                Image {
+                                    anchors.fill: parent
+                                    source: nowWatching.placeholderCover
+                                    fillMode: Image.PreserveAspectCrop
+                                    visible: detailCover.status === Image.Error
                                 }
                             }
 

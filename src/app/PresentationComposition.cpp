@@ -282,6 +282,8 @@ std::unique_ptr<PresentationContext> CreatePresentationContext(ApplicationContex
             QObject::connect(context.coverCoordinator.get(), &CoverDownloadCoordinator::CoverAvailable,
                              nowWatchingController.get(),
                              [controller = nowWatchingController.get()](int) { controller->Refresh(); });
+            QObject::connect(nowWatchingController.get(), &NowWatchingController::coverLoadFailed,
+                             context.coverCoordinator.get(), &CoverDownloadCoordinator::ReportMissingFile);
         }
         QObject::connect(&settingsController, &SettingsController::preferencesApplied, nowWatchingController.get(),
                          [controller = nowWatchingController.get()](const UserPreferences &preferences) {

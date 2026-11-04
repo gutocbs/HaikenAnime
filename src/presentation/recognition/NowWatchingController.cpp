@@ -28,6 +28,11 @@ QString SourceName(const QString &pluginId) {
 void InsertText(QVariantMap &map, const QString &key, const QString &value) {
     if (!value.trimmed().isEmpty()) map.insert(key, value);
 }
+
+bool HasCoverMetadata(const Media &media) {
+    return !media.CoverUrl.trimmed().isEmpty() || !media.CoverMediumUrl.trimmed().isEmpty()
+           || !media.CoverLargeUrl.trimmed().isEmpty() || !media.CoverExtraLargeUrl.trimmed().isEmpty();
+}
 }
 
 NowWatchingController::NowWatchingController(ActiveSessionRegistry &registry, IMediaReader &media,
@@ -60,6 +65,16 @@ void NowWatchingController::SelectSession(const QString &key) {
             return;
         }
     }
+}
+
+void NowWatchingController::ReportCoverLoadFailure(const int mediaId) {
+    if (mediaId <= 0 || coverLoadFailureWarned_.contains(mediaId)) return;
+    coverLoadFailureWarned_.insert(mediaId);
+    if (warning_) {
+        warning_(QStringLiteral("Now watching could not load the cached cover for media %1; using the placeholder.")
+                     .arg(mediaId));
+    }
+    emit coverLoadFailed(mediaId);
 }
 
 void NowWatchingController::InvalidateLibrary() {
@@ -131,7 +146,7 @@ void NowWatchingController::Refresh() {
     emit changed();
 }
 
-QVariantMap NowWatchingController::buildCurrent(const ActiveSession &entry, const QHash<int, Media> &library) const {
+QVariantMap NowWatchingController::buildCurrent(const ActiveSession &entry, const QHash<int, Media> &library) {
     QVariantMap card;
     const auto &details = entry.session.details;
     const auto &candidate = entry.candidate;
@@ -142,7 +157,23 @@ QVariantMap NowWatchingController::buildCurrent(const ActiveSession &entry, cons
         const auto &media = library.value(*mediaId);
         card.insert(QStringLiteral("animeTitle"), ResolveMediaTitle(media, preferredTitleKey_));
         card.insert(QStringLiteral("progress"), FormatProgress(media.ConsumedChapters, media.TotalChapters));
-        if (coverSource_) InsertText(card, QStringLiteral("coverUrl"), coverSource_(media.Id));
+        if (coverSource_) {
+            const auto coverSource = coverSource_(media.Id);
+            if (!coverSource.trimmed().isEmpty()) {
+                card.insert(QStringLiteral("coverUrl"), coverSource);
+                missingCachedCoverWarned_.remove(media.Id);
+                missingCoverMetadataWarned_.remove(media.Id);
+                coverLoadFailureWarned_.remove(media.Id);
+            } else if (warning_ && HasCoverMetadata(media) && !missingCachedCoverWarned_.contains(media.Id)) {
+                missingCachedCoverWarned_.insert(media.Id);
+                warning_(QStringLiteral("Now watching has no cached cover for media %1; using the placeholder.")
+                             .arg(media.Id));
+            } else if (warning_ && !HasCoverMetadata(media) && !missingCoverMetadataWarned_.contains(media.Id)) {
+                missingCoverMetadataWarned_.insert(media.Id);
+                warning_(QStringLiteral("Now watching found no cover metadata for media %1; using the placeholder.")
+                             .arg(media.Id));
+            }
+        }
         card.insert(QStringLiteral("mediaId"), media.Id);
         InsertText(card, QStringLiteral("animeSynopsis"), media.Synopsis);
         InsertText(card, QStringLiteral("listStatus"), ListStatusKey(media.ListStatus));

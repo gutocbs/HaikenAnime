@@ -36,6 +36,8 @@ public:
     /// Cached local cover per media id; remote cover URLs are never handed to QML.
     void SetCoverSource(std::function<QString(int mediaId)> coverSource);
     Q_INVOKABLE void SelectSession(const QString &key);
+    /// Reports that QML could not decode or open the cached cover selected for this media.
+    Q_INVOKABLE void ReportCoverLoadFailure(int mediaId);
     /// Rebuilds sessions and the selected card from the registry and the library.
     void Refresh();
     /// The library changed (progress applied, synchronization): reread it on the next refresh.
@@ -43,9 +45,10 @@ public:
 
 signals:
     void changed();
+    void coverLoadFailed(int mediaId);
 
 private:
-    [[nodiscard]] QVariantMap buildCurrent(const ActiveSession &session, const QHash<int, Media> &library) const;
+    [[nodiscard]] QVariantMap buildCurrent(const ActiveSession &session, const QHash<int, Media> &library);
     void scheduleRefresh();
     void loadLibraryIfNeeded(const QList<ActiveSession> &active);
 
@@ -64,6 +67,9 @@ private:
     bool libraryLoaded_ = false;
     bool refreshScheduled_ = false;
     bool readFailureWarned_ = false;
+    QSet<int> missingCachedCoverWarned_;
+    QSet<int> missingCoverMetadataWarned_;
+    QSet<int> coverLoadFailureWarned_;
 };
 
 #endif // HAIKENANIME_NOWWATCHINGCONTROLLER_H

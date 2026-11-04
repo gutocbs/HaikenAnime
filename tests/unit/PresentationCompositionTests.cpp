@@ -34,6 +34,7 @@ private slots:
     void completedUserListSynchronizationReloadsTheHome();
     void manualHomeEditsAreRecordedInTheHistory();
     void nowWatchingRefreshesWhenAHomeCoverBecomesAvailable();
+    void nowWatchingLoadFailureInvalidatesTheCachedCover();
     void exposesEveryControllerUnderItsQmlName();
     void shutdownStopsTheServicesOnlyOnce();
 };
@@ -150,6 +151,32 @@ void PresentationCompositionTests::nowWatchingRefreshesWhenAHomeCoverBecomesAvai
 
     QCOMPARE(presentation->nowWatching->current().value(QStringLiteral("coverUrl")).toString(),
              QStringLiteral("file:///C:/covers/frieren.jpg"));
+}
+
+void PresentationCompositionTests::nowWatchingLoadFailureInvalidatesTheCachedCover() {
+    QTemporaryDir directory;
+    auto context = createApplicationContext(OptionsFor(directory));
+    QVERIFY2(context.isReady(), qPrintable(context.initializationError));
+    QVERIFY(context.recognition && context.recognition->recognition);
+    AniListOAuthCallbackReceiver receiver(ReceiverName());
+    QObject lifetime;
+    const auto presentation = CreatePresentationContext(context, receiver, lifetime);
+
+    Media media;
+    media.Id = 7;
+    media.Name = QStringLiteral("Frieren");
+    media.Type = MediaType::Anime;
+    media.ListStatus = UserListStatus::Current;
+    media.CoverLargeUrl = QStringLiteral("https://img/frieren.jpg");
+    QString error;
+    QVERIFY2(context.mediaRepository->upsert({media}, error), qPrintable(error));
+    presentation->home->Reload();
+    emit context.coverCoordinator->CoverAvailable(7, QStringLiteral("C:/covers/frieren.jpg"));
+    QVERIFY(!presentation->home->fullMediaModel()->CoverSource(7).isEmpty());
+
+    presentation->nowWatching->ReportCoverLoadFailure(7);
+
+    QVERIFY(presentation->home->fullMediaModel()->CoverSource(7).isEmpty());
 }
 
 void PresentationCompositionTests::exposesEveryControllerUnderItsQmlName() {
