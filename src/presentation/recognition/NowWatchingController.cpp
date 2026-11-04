@@ -121,6 +121,11 @@ void NowWatchingController::loadLibraryIfNeeded(const QList<ActiveSession> &acti
 
 void NowWatchingController::Refresh() {
     const auto active = registry_.sessions();
+    QSet<int> activeMediaIds;
+    for (const auto &entry : active) {
+        if (entry.candidate.mediaId()) activeMediaIds.insert(*entry.candidate.mediaId());
+    }
+    requestedCovers_.intersect(activeMediaIds);
     loadLibraryIfNeeded(active);
     const auto &library = library_;
 
@@ -161,13 +166,12 @@ QVariantMap NowWatchingController::buildCurrent(const ActiveSession &entry, cons
             const auto coverSource = coverSource_(media.Id);
             if (!coverSource.trimmed().isEmpty()) {
                 card.insert(QStringLiteral("coverUrl"), coverSource);
-                missingCachedCoverWarned_.remove(media.Id);
+                requestedCovers_.remove(media.Id);
                 missingCoverMetadataWarned_.remove(media.Id);
                 coverLoadFailureWarned_.remove(media.Id);
-            } else if (warning_ && HasCoverMetadata(media) && !missingCachedCoverWarned_.contains(media.Id)) {
-                missingCachedCoverWarned_.insert(media.Id);
-                warning_(QStringLiteral("Now watching has no cached cover for media %1; using the placeholder.")
-                             .arg(media.Id));
+            } else if (HasCoverMetadata(media) && !requestedCovers_.contains(media.Id)) {
+                requestedCovers_.insert(media.Id);
+                emit coverRequested(media.Id);
             } else if (warning_ && !HasCoverMetadata(media) && !missingCoverMetadataWarned_.contains(media.Id)) {
                 missingCoverMetadataWarned_.insert(media.Id);
                 warning_(QStringLiteral("Now watching found no cover metadata for media %1; using the placeholder.")

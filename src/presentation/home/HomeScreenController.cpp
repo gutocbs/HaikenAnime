@@ -748,6 +748,17 @@ void HomeScreenController::RequestCoverWindow(const QString &scope, int firstVis
     covers_->RequestWindow(std::move(visible), std::move(prefetch));
 }
 
+void HomeScreenController::RequestCover(const int mediaId) {
+    if (!covers_) return;
+    const auto media = std::find_if(allMedia_.cbegin(), allMedia_.cend(), [mediaId](const Media &item) {
+        return item.Id == mediaId;
+    });
+    if (media == allMedia_.cend()) return;
+    const auto source = ResolveCoverSource(*media, coverQuality_);
+    if (source.isEmpty()) return;
+    covers_->RequestCover({media->Id, QUrl(source), coverQuality_, CoverPriority::Visible, 0});
+}
+
 void HomeScreenController::ReportCoverLoadFailure(int mediaId) { if (covers_) covers_->ReportMissingFile(mediaId); }
 void HomeScreenController::rebuildMediaModels() {
     QList<Media> filtered;

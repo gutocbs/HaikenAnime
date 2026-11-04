@@ -32,6 +32,7 @@ public:
                              ICoverFileStore &files, CoverSettings settings, QObject *parent = nullptr);
     void setLogger(AsyncLogger *logger);
     void RequestWindow(QList<CoverRequest> visible, QList<CoverRequest> prefetch);
+    void RequestCover(CoverRequest request);
     void ReportMissingFile(int mediaId);
     CoverCacheCleanupResult Clear();
 
@@ -43,7 +44,7 @@ signals:
 private:
     struct Active { quint64 id; CoverRequest request; };
     QString Key(const CoverRequest &request) const;
-    void Enqueue(const CoverRequest &request);
+    void Enqueue(const CoverRequest &request, bool singleRequest = false);
     void Pump();
     void Complete(QString key, quint64 generation, int attempt, CoverDownloadResult result);
 
@@ -55,6 +56,7 @@ private:
     QQueue<CoverRequest> prefetch_;
     QHash<QString, Active> active_;
     QSet<QString> queued_;
+    QSet<QString> singleRequests_;
     QHash<int, CoverCacheEntry> entries_;
     QHash<QString, QDateTime> cooldowns_;
     QHash<QString, int> attempts_;

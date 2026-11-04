@@ -26,21 +26,33 @@ QString CoverDownloadCoordinator::Key(const CoverRequest &r) const
     return QString::number(r.mediaId) + '|' + r.remoteUrl.toString() + '|' + CoverQualityName(r.quality);
 }
 
-void CoverDownloadCoordinator::Enqueue(const CoverRequest &input)
+void CoverDownloadCoordinator::Enqueue(const CoverRequest &input, const bool singleRequest)
 {
     if (input.mediaId <= 0 || !input.remoteUrl.isValid()) return;
     CoverRequest request = input;
     request.generation = generation_;
     const QString key = Key(request);
-    if (queued_.contains(key) || active_.contains(key)) return;
+    if (singleRequest) singleRequests_.insert(key);
+    if (queued_.contains(key)) {
+        return;
+    }
+    if (active_.contains(key)) return;
     const auto current = entries_.value(request.mediaId);
     if (current.mediaId == request.mediaId && current.remoteUrl == request.remoteUrl.toString()
         && current.quality == request.quality && files_.Exists(current.relativePath)) {
+        if (singleRequest && logger_) {
+            logger_->info(LogCategory::Covers,
+                          QStringLiteral("Cached cover available for media %1.").arg(request.mediaId));
+        }
         emit CoverAvailable(request.mediaId, files_.AbsolutePath(current.relativePath));
         emit CoverStateChanged(request.mediaId, CoverState::Available);
+        singleRequests_.remove(key);
         return;
     }
-    if (cooldowns_.value(key) > QDateTime::currentDateTimeUtc()) return;
+    if (cooldowns_.value(key) > QDateTime::currentDateTimeUtc()) {
+        singleRequests_.remove(key);
+        return;
+    }
     queued_.insert(key);
     (request.priority == CoverPriority::Visible ? visible_ : prefetch_).enqueue(request);
     emit CoverStateChanged(request.mediaId, CoverState::Queued);
@@ -59,12 +71,25 @@ void CoverDownloadCoordinator::RequestWindow(QList<CoverRequest> visible, QList<
     for (auto &r : prefetch) { r.priority = CoverPriority::Prefetch; retained.insert(Key(r)); }
     auto prune = [&](QQueue<CoverRequest> &queue) {
         QQueue<CoverRequest> next;
-        while (!queue.isEmpty()) { auto r = queue.dequeue(); if (retained.contains(Key(r))) next.enqueue(r); else queued_.remove(Key(r)); }
+        while (!queue.isEmpty()) {
+            auto r = queue.dequeue();
+            const auto key = Key(r);
+            if (retained.contains(key) || singleRequests_.contains(key)) next.enqueue(r);
+            else queued_.remove(key);
+        }
         queue = next;
     };
     prune(visible_); prune(prefetch_);
     for (const auto &r : visible) Enqueue(r);
     for (const auto &r : prefetch) Enqueue(r);
+    Pump();
+}
+
+void CoverDownloadCoordinator::RequestCover(CoverRequest request)
+{
+    if (cleanupInProgress_) return;
+    request.priority = CoverPriority::Visible;
+    Enqueue(request, true);
     Pump();
 }
 
@@ -130,6 +155,7 @@ void CoverDownloadCoordinator::Complete(QString key, quint64 generation, int att
                                .arg(result.request.mediaId).arg(result.httpStatus).arg(result.error));
         }
         emit CoverStateChanged(result.request.mediaId, CoverState::Failed);
+        singleRequests_.remove(key);
         Pump();
         return;
     }
@@ -139,7 +165,10 @@ void CoverDownloadCoordinator::Complete(QString key, quint64 generation, int att
                         result.mimeType, published, error)) {
         QFile::remove(result.temporaryPath);
         if (logger_) logger_->error(LogCategory::Covers, QStringLiteral("Could not publish cover for media %1: %2").arg(result.request.mediaId).arg(error));
-        emit CoverStateChanged(result.request.mediaId, CoverState::Failed); Pump(); return;
+        emit CoverStateChanged(result.request.mediaId, CoverState::Failed);
+        singleRequests_.remove(key);
+        Pump();
+        return;
     }
     CoverCacheEntry old = entries_.value(result.request.mediaId);
     CoverCacheEntry entry{result.request.mediaId, result.request.remoteUrl.toString(), result.request.quality,
@@ -151,9 +180,13 @@ void CoverDownloadCoordinator::Complete(QString key, quint64 generation, int att
         files_.Remove(published.relativePath, cleanupError);
         QFile::remove(result.temporaryPath);
         if (logger_) logger_->error(LogCategory::Covers, QStringLiteral("Could not persist cover cache for media %1: %2").arg(result.request.mediaId).arg(persistenceError));
-        emit CoverStateChanged(result.request.mediaId, CoverState::Failed); Pump(); return;
+        emit CoverStateChanged(result.request.mediaId, CoverState::Failed);
+        singleRequests_.remove(key);
+        Pump();
+        return;
     }
     entries_[entry.mediaId] = entry;
+    singleRequests_.remove(key);
     attempts_.remove(key);
     if (old.mediaId && old.relativePath != entry.relativePath) files_.Remove(old.relativePath, error);
     QFile::remove(result.temporaryPath);
@@ -187,6 +220,7 @@ CoverCacheCleanupResult CoverDownloadCoordinator::Clear()
     visible_.clear();
     prefetch_.clear();
     queued_.clear();
+    singleRequests_.clear();
     cooldowns_.clear();
     attempts_.clear();
     QList<quint64> activeIds;

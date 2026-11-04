@@ -176,6 +176,7 @@ public:
                                                  const QString &path, const QStringList &alternativeNames);
     Q_INVOKABLE void RequestCoverWindow(const QString &scope, int firstVisibleIndex,
                                         int lastVisibleIndex, int prefetchCount);
+    void RequestCover(int mediaId);
     Q_INVOKABLE void ReportCoverLoadFailure(int mediaId);
 
 signals:

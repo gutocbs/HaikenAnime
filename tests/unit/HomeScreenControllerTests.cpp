@@ -180,6 +180,7 @@ private slots:
     void keepsMediaAndReportsOperationErrorWhenRemovalFails();
     void announcesSavedEditsAndRemovalsForTheHistory();
     void selectedCoverFallsBackWhenCachedFileIsMissing();
+    void requestingOneCoverResolvesAnExistingCacheEntry();
     void updatesOnlyOneCoverRowAndPreservesOldCoverOnFailure();
     void coverQualityChangesFutureRequestsWithoutClearingDisplayedCover();
     void exposesAndOpensNextLocalEpisodeForSelectedAnime();
@@ -1493,6 +1494,30 @@ void HomeScreenControllerTests::selectedCoverFallsBackWhenCachedFileIsMissing() 
 
     QCOMPARE(controller.selectedCoverSource(),
              QStringLiteral("qrc:/qt/qml/HaikenAnime/resources/images/cover-placeholder.svg"));
+}
+
+void HomeScreenControllerTests::requestingOneCoverResolvesAnExistingCacheEntry() {
+    FakeMediaReader reader;
+    Media media;
+    media.Id = 42;
+    media.Name = QStringLiteral("Frieren");
+    media.Type = MediaType::Anime;
+    media.ListStatus = UserListStatus::Current;
+    media.CoverUrl = QStringLiteral("https://example/42.jpg");
+    reader.result.append(media);
+    InertCoverDownloader downloader;
+    MemoryCoverCache cache;
+    cache.entries[42] = {42, media.CoverUrl, CoverQuality::Medium, QStringLiteral("42.jpg"),
+                         QStringLiteral("image/jpeg"), 100};
+    ExistingCoverFiles files;
+    CoverDownloadCoordinator covers(downloader, cache, files, {});
+    HomeScreenController controller(&reader, &covers, CoverQuality::Medium);
+    controller.Reload();
+
+    controller.RequestCover(42);
+
+    QCOMPARE(controller.fullMediaModel()->CoverSource(42), QStringLiteral("file:///C:/covers/42.jpg"));
+    QVERIFY(downloader.requests.isEmpty());
 }
 
 void HomeScreenControllerTests::updatesOnlyOneCoverRowAndPreservesOldCoverOnFailure() {

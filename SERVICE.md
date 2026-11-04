@@ -282,10 +282,11 @@ pela qualidade (`CoverSourceResolver`), baixa com concorrência limitada (`QtCov
 temporário (`CoverTemporaryStore`), valida tamanho/dimensões, move para o cache final (`CoverFileStore`,
 em `AppLocalDataLocation/covers`) e registra em `cover_cache`. Falhas entram em *cooldown*.
 Em "Assistindo agora", o placeholder continua sendo exibido quando não há uma capa local utilizável, mas o
-controller registra uma única advertência por mídia e motivo: metadados de capa ausentes, capa ainda não
-disponível no cache ou falha do QML ao abrir/decodificar o arquivo em cache. O último caso também invalida a
-entrada do cache para permitir um novo download; os logs identificam apenas a mídia e nunca incluem URL ou
-caminho do arquivo.
+controller solicita a capa da mídia ao mesmo coordenador usado pela Home, mesmo que nenhum cartão da biblioteca
+esteja visível. Uma entrada válida já existente no cache é publicada imediatamente e registrada no log como
+cache hit. As advertências distinguem metadados de capa ausentes de uma falha do QML ao abrir/decodificar o
+arquivo em cache; o último caso também invalida a entrada para permitir um novo download. Esses diagnósticos
+identificam apenas a mídia e nunca incluem URL ou caminho do arquivo.
 `ClearLocalCacheUseCase` (botão em Configurações) limpa, de forma síncrona, entradas e arquivos de capa e os
 temporários abandonados, e informa contagens e falhas parciais; nunca toca nos dados principais.
 

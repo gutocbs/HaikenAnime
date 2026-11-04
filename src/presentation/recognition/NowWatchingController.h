@@ -45,6 +45,7 @@ public:
 
 signals:
     void changed();
+    void coverRequested(int mediaId);
     void coverLoadFailed(int mediaId);
 
 private:
@@ -67,7 +68,7 @@ private:
     bool libraryLoaded_ = false;
     bool refreshScheduled_ = false;
     bool readFailureWarned_ = false;
-    QSet<int> missingCachedCoverWarned_;
+    QSet<int> requestedCovers_;
     QSet<int> missingCoverMetadataWarned_;
     QSet<int> coverLoadFailureWarned_;
 };

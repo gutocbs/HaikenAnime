@@ -275,6 +275,8 @@ std::unique_ptr<PresentationContext> CreatePresentationContext(ApplicationContex
             recognition.recognition->activeSessions(), *context.mediaRepository,
             LogSink(context.logger.get(), LogCategory::Application, LogLevel::Warning));
         nowWatchingController->ConfigurePreferredTitle(context.userPreferences.preferredTitleKey);
+        QObject::connect(nowWatchingController.get(), &NowWatchingController::coverRequested,
+                         &homeController, &HomeScreenController::RequestCover, Qt::QueuedConnection);
         nowWatchingController->SetCoverSource([&homeController](const int mediaId) {
             return homeController.fullMediaModel()->CoverSource(mediaId);
         });

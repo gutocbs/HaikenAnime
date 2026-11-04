@@ -69,6 +69,9 @@ private slots:
     void removesTemporaryFileWhenPublicationFails();
     void removesTemporaryFileWhenPersistenceFails();
     void logsCacheReadAndRemovalFailures();
+    void logsSuccessfulCacheHit();
+    void singleCoverRequestPreservesTheQueuedWindow();
+    void windowRefreshPreservesAPendingSingleCoverRequest();
 };
 static CoverRequest Req(int id, CoverPriority p=CoverPriority::Prefetch) { return {id,QUrl("https://example/"+QString::number(id)+".png"),CoverQuality::Medium,p,0}; }
 static CoverDownloadResult Success(CoverRequest r) { CoverDownloadResult x; x.request=r; x.succeeded=true; x.temporaryPath="temp"; x.mimeType="image/png"; return x; }
@@ -216,6 +219,75 @@ void CoverDownloadCoordinatorTests::logsCacheReadAndRemovalFailures()
     const auto text = QString::fromUtf8(log.readAll());
     QVERIFY2(text.contains(QStringLiteral("cache read failure")), qPrintable(text));
     QVERIFY2(text.contains(QStringLiteral("cache remove failure")), qPrintable(text));
+}
+
+void CoverDownloadCoordinatorTests::logsSuccessfulCacheHit()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto logPath = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(
+        QStringLiteral("logs/haikenanime-%1.log").arg(QDate::currentDate().toString(Qt::ISODate)));
+    QFile::remove(logPath);
+    FakeDownloader downloader;
+    FakeCache cache;
+    const auto request = Req(7, CoverPriority::Visible);
+    cache.entries[7] = {7, request.remoteUrl.toString(), CoverQuality::Medium, QStringLiteral("7.png"),
+                        QStringLiteral("image/png"), 100};
+    FakeFiles files;
+    files.existing.insert(QStringLiteral("7.png"));
+    AsyncLogger logger(1);
+    logger.start();
+    CoverDownloadCoordinator coordinator(downloader, cache, files, {});
+    coordinator.setLogger(&logger);
+
+    coordinator.RequestCover(request);
+    logger.stop();
+
+    QFile log(logPath);
+    QVERIFY(log.open(QIODevice::ReadOnly | QIODevice::Text));
+    const auto text = QString::fromUtf8(log.readAll());
+    QVERIFY2(text.contains(QStringLiteral("Cached cover available for media 7")), qPrintable(text));
+}
+
+void CoverDownloadCoordinatorTests::singleCoverRequestPreservesTheQueuedWindow()
+{
+    FakeDownloader downloader;
+    FakeCache cache;
+    FakeFiles files;
+    CoverSettings settings;
+    settings.maxConcurrentDownloads = 1;
+    settings.maxRetries = 0;
+    CoverDownloadCoordinator coordinator(downloader, cache, files, settings);
+    const auto first = Req(1, CoverPriority::Visible);
+    const auto queued = Req(2, CoverPriority::Prefetch);
+    const auto nowWatching = Req(3, CoverPriority::Visible);
+    coordinator.RequestWindow({first}, {queued});
+
+    coordinator.RequestCover(nowWatching);
+    downloader.completions.take(1)(Success(first));
+    downloader.completions.take(3)(Success(nowWatching));
+
+    QCOMPARE(downloader.order, QList<int>({1, 3, 2}));
+}
+
+void CoverDownloadCoordinatorTests::windowRefreshPreservesAPendingSingleCoverRequest()
+{
+    FakeDownloader downloader;
+    FakeCache cache;
+    FakeFiles files;
+    CoverSettings settings;
+    settings.maxConcurrentDownloads = 1;
+    settings.maxRetries = 0;
+    CoverDownloadCoordinator coordinator(downloader, cache, files, settings);
+    const auto active = Req(1, CoverPriority::Visible);
+    const auto nowWatching = Req(3, CoverPriority::Visible);
+    const auto newWindow = Req(4, CoverPriority::Visible);
+    coordinator.RequestWindow({active}, {});
+    coordinator.RequestCover(nowWatching);
+
+    coordinator.RequestWindow({newWindow}, {});
+    downloader.completions.take(1)(Success(active));
+
+    QCOMPARE(downloader.order, QList<int>({1, 3}));
 }
 
 QTEST_MAIN(CoverDownloadCoordinatorTests)

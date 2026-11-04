@@ -65,7 +65,7 @@ private slots:
     void emitsChangedWhenRegistryChanges();
     void destroyedControllerStopsListeningToRegistry();
     void neverExposesRemoteCoverUrls();
-    void placeholderFallbackWarnsOnceWhenCachedCoverIsUnavailable();
+    void requestsCoverOnceWhenItsSourceHasNotBeenResolved();
     void placeholderFallbackWarnsOnceWhenMediaHasNoCoverMetadata();
     void qmlCoverLoadFailureWarnsAndIsForwardedOnce();
     void sessionsCarryCardData();
@@ -245,20 +245,21 @@ void NowWatchingControllerTests::neverExposesRemoteCoverUrls() {
     QVERIFY(!controller.current().contains(QStringLiteral("coverUrl")));
 }
 
-void NowWatchingControllerTests::placeholderFallbackWarnsOnceWhenCachedCoverIsUnavailable() {
+void NowWatchingControllerTests::requestsCoverOnceWhenItsSourceHasNotBeenResolved() {
     registry.start(session(QStringLiteral("a"), Start), candidate(21));
     QStringList warnings;
     NowWatchingController controller(registry, library,
                                      [&warnings](const QString &message) { warnings.append(message); });
+    QSignalSpy coverRequested(&controller, SIGNAL(coverRequested(int)));
+    QVERIFY(coverRequested.isValid());
     controller.SetCoverSource([](int) { return QString(); });
 
     controller.Refresh();
     controller.Refresh();
 
-    QCOMPARE(warnings.size(), 1);
-    QVERIFY(warnings.first().contains(QStringLiteral("21")));
-    QVERIFY(warnings.first().contains(QStringLiteral("cached cover"), Qt::CaseInsensitive));
-    QVERIFY(warnings.first().contains(QStringLiteral("placeholder"), Qt::CaseInsensitive));
+    QCOMPARE(coverRequested.count(), 1);
+    QCOMPARE(coverRequested.first().first().toInt(), 21);
+    QVERIFY(warnings.isEmpty());
 }
 
 void NowWatchingControllerTests::placeholderFallbackWarnsOnceWhenMediaHasNoCoverMetadata() {
