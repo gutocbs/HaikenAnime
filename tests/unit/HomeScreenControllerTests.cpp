@@ -152,6 +152,7 @@ private slots:
     void emitsSortPreferenceOnlyForAcceptedSortChanges();
     void reconcilesActiveCriteriaWhenBackendOptionsChange();
     void appliesListSearchAndSortToBothLibraries();
+    void searchFindsMediaByUserAlternativeName();
     void sortsBySeasonYearAndRankInBothDirections();
     void usesResolvedTitleConsistentlyAfterStartupConfiguration();
     void clearsBrowseCriteriaWithoutChangingMediaType();
@@ -742,6 +743,25 @@ void HomeScreenControllerTests::appliesListSearchAndSortToBothLibraries() {
                                             HomeMediaModel::IdRole).toInt(), 10);
     QCOMPARE(controller.fullMediaModel()->data(controller.fullMediaModel()->index(9, 0),
                                                 HomeMediaModel::IdRole).toInt(), 1);
+}
+
+void HomeScreenControllerTests::searchFindsMediaByUserAlternativeName() {
+    FakeMediaReader reader;
+    Media media;
+    media.Id = 42;
+    media.Name = QStringLiteral("Ryuugajou Nanana no Maizoukin");
+    media.AlternativeNames = {QStringLiteral("Nanana's Buried Treasure")};
+    media.Type = MediaType::Anime;
+    media.ListStatus = UserListStatus::Current;
+    reader.result.append(media);
+
+    HomeScreenController controller(reader);
+    controller.Reload();
+    controller.SetSearchQuery(QStringLiteral("BURIED treasure"));
+
+    QCOMPARE(controller.filteredMediaCount(), 1);
+    QCOMPARE(controller.fullMediaModel()->data(controller.fullMediaModel()->index(0, 0),
+                                                HomeMediaModel::IdRole).toInt(), 42);
 }
 
 void HomeScreenControllerTests::sortsBySeasonYearAndRankInBothDirections() {

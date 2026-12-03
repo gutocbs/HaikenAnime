@@ -118,7 +118,10 @@ QVariantList defaultSortOptions() {
 
 bool matchesSearch(const Media &media, const QString &query, const QString &preferredTitleKey) {
     if (query.isEmpty()) return true;
-    return ResolveMediaTitle(media, preferredTitleKey).contains(query, Qt::CaseInsensitive);
+    if (ResolveMediaTitle(media, preferredTitleKey).contains(query, Qt::CaseInsensitive)) return true;
+    return std::any_of(media.AlternativeNames.cbegin(), media.AlternativeNames.cend(), [&query](const QString &name) {
+        return name.contains(query, Qt::CaseInsensitive);
+    });
 }
 
 bool containsOptionKey(const QVariantList &options, const QString &key) {

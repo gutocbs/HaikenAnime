@@ -201,7 +201,8 @@ abrem sua própria conexão (`SqliteDatabase(databasePath)`). Resultados voltam 
 
 - `HomeScreenController` lê todas as mídias (`IMediaReader::readAll`) e mantém dois `HomeMediaModel`:
   `mediaModel` (filtrado/ordenado) e `fullMediaModel` (biblioteca completa).
-- Filtros, busca e ordenação são aplicados no controller; a ordenação escolhida é salva em
+- Filtros, busca e ordenação são aplicados no controller. A busca compara, sem diferenciar maiúsculas e minúsculas,
+  o título de exibição e os nomes alternativos da mídia; a ordenação escolhida é salva em
   `UserPreferences.homeSortKey` (sinal `sortPreferenceChanged` → `PresentationComposition`).
 - Títulos exibidos seguem `preferredTitleKey` (`MediaTitleResolver`); progresso com total desconhecido é
   exibido como `?` (`FormatProgress`). Rótulos de status/tipo e o mapa do painel de detalhes vêm de
