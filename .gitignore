@@ -39,3 +39,4 @@ cmake*/
 /docs/superpowers
 /dist
 /build*
+/.worktrees
