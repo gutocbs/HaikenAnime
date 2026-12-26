@@ -6,6 +6,7 @@
 #include <QUuid>
 
 #include "../infrastructure/recognition/QtProcessLauncher.h"
+#include "../infrastructure/recognition/crunchyroll/CrunchyrollBridgeClient.h"
 #include "../infrastructure/recognition/mpv/QtLocalSocketMpvTransport.h"
 #include "../infrastructure/secrets/WindowsPluginSecretStore.h"
 
@@ -122,11 +123,26 @@ std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionComposit
         .log = dependencies.info});
     ctx.plex = plex.get();
 
+    ctx.crunchyrollBridge = std::move(dependencies.crunchyrollBridge);
+    if (!ctx.crunchyrollBridge) {
+        ctx.crunchyrollBridge = std::make_unique<CrunchyrollBridgeClient>(
+            CrunchyrollBridgeOptions{.executable = QCoreApplication::applicationDirPath()
+                                                   + QStringLiteral("/crunchyroll-bridge.exe")},
+            dependencies.info);
+    }
+    ctx.crunchyrollAccount = std::make_unique<CrunchyrollAccount>(*ctx.crunchyrollBridge, *ctx.secrets);
+    auto crunchyroll = std::make_unique<CrunchyrollPlugin>(CrunchyrollPluginDependencies{
+        .bridge = ctx.crunchyrollBridge.get(), .account = ctx.crunchyrollAccount.get(), .schedule = schedule,
+        .log = dependencies.info});
+    ctx.crunchyroll = crunchyroll.get();
+
     RegisterSchema(ctx, RecognitionSchema());
     RegisterSchema(ctx, mpv->settingsSchema());
     RegisterSchema(ctx, plex->settingsSchema());
+    RegisterSchema(ctx, crunchyroll->settingsSchema());
     ctx.registry.registerPlugin(std::move(mpv));
     ctx.registry.registerPlugin(std::move(plex));
+    ctx.registry.registerPlugin(std::move(crunchyroll));
 
     ctx.recognition = std::make_unique<EpisodeRecognitionService>(ctx.registry, *ctx.resolver, *ctx.decisions,
                                                                   *ctx.history, RecognitionPolicy(),
@@ -145,6 +161,10 @@ void applyRecognitionSettings(RecognitionContext &context) {
     const auto mpv = context.settings->values(QStringLiteral("mpv"));
     context.mpvEnabled = mpv.value(QStringLiteral("enabled")).toBool();
     context.mpv->setExecutable(mpv.value(QStringLiteral("executablePath")).toString());
+
+    const auto crunchyroll = context.settings->values(CrunchyrollAccount::PluginId);
+    context.crunchyroll->SetPollInterval(crunchyroll.value(QStringLiteral("pollSeconds")).toInt());
+    context.crunchyroll->SetEnabled(crunchyroll.value(QStringLiteral("enabled")).toBool());
 
     const auto plex = context.settings->values(QStringLiteral("plex"));
     context.plex->setPollInterval(plex.value(QStringLiteral("pollSeconds")).toInt());

@@ -5,6 +5,7 @@
 #include "../../src/app/MpvAwareLocalFileOpener.h"
 #include "../../src/app/RecognitionComposition.h"
 #include "../../src/infrastructure/database/SqliteDatabase.h"
+#include "CrunchyrollTestSupport.h"
 #include "PlexTestSupport.h"
 
 namespace {
@@ -82,9 +83,17 @@ private slots:
     void openerLaunchesConfiguredMpvWithIpcWhenEnabled();
     void openerFallsBackWhenMpvCannotStart();
     void stopAndDestructionShutDownCleanly();
+    void crunchyrollIsRegisteredAndDisabledByDefault();
+    void missingBridgeAddsNoWarningWhileDisabled();
+    void savedSettingsReachCrunchyroll();
+    void savedSessionResumesOnStartup();
+    void crunchyrollFailureKeepsMpvAndPlexRunning();
+    void destructionWithPendingLoginIsClean();
 
 private:
     RecognitionCompositionDependencies dependencies(QSqlDatabase connection);
+    /// Stores a Crunchyroll login and turns the plugin on.
+    void EnableCrunchyroll(int pollSeconds = 30);
 
     std::unique_ptr<QTemporaryDir> directory;
     std::unique_ptr<SqliteDatabase> database;
@@ -93,6 +102,8 @@ private:
     std::unique_ptr<PersonalListChangeService> changes;
     FakeSecretStore secrets;
     FakeLauncher *launcher = nullptr;
+    FakeCrunchyrollBridge *bridge = nullptr;
+    QList<int> delays;
     bool launcherFails = false;
 };
 
@@ -104,6 +115,8 @@ void RecognitionCompositionTests::init() {
     changes = std::make_unique<PersonalListChangeService>(changeWriter);
     secrets = FakeSecretStore();
     launcher = nullptr;
+    bridge = nullptr;
+    delays.clear();
     launcherFails = false;
 }
 
@@ -116,13 +129,16 @@ RecognitionCompositionDependencies RecognitionCompositionTests::dependencies(QSq
     auto fakeLauncher = std::make_unique<FakeLauncher>();
     fakeLauncher->fail = launcherFails;
     launcher = fakeLauncher.get();
+    auto fakeBridge = std::make_unique<FakeCrunchyrollBridge>();
+    bridge = fakeBridge.get();
     return {.connection = std::move(connection),
             .mediaReader = &reader,
             .changes = changes.get(),
             .secretStore = std::make_unique<SharedSecrets>(secrets),
             .processLauncher = std::move(fakeLauncher),
+            .crunchyrollBridge = std::move(fakeBridge),
             .openUrl = [](const QUrl &) { return false; },
-            .schedule = [](int, std::function<void()>) {}};
+            .schedule = [this](const int delay, std::function<void()>) { delays.append(delay); }};
 }
 
 void RecognitionCompositionTests::startsWithoutPlexServerOrMpv() {
@@ -132,7 +148,7 @@ void RecognitionCompositionTests::startsWithoutPlexServerOrMpv() {
     QVERIFY2(context->warnings.isEmpty(), qPrintable(context->warnings.join(QStringLiteral("; "))));
     QVERIFY(context->registry.plugin(QStringLiteral("mpv")) != nullptr);
     QVERIFY(context->registry.plugin(QStringLiteral("plex")) != nullptr);
-    QCOMPARE(context->settings->schemas().size(), 3);
+    QCOMPARE(context->settings->schemas().size(), 4);
     QVERIFY(context->recognition->isRunning());
     QVERIFY(!context->isMpvEnabled());
 }
@@ -249,6 +265,79 @@ void RecognitionCompositionTests::stopAndDestructionShutDownCleanly() {
     context->recognition->stop();
     QVERIFY(!context->recognition->isRunning());
     context->recognition->start();
+
+    context.reset();
+
+    QVERIFY(context == nullptr);
+}
+
+void RecognitionCompositionTests::EnableCrunchyroll(const int pollSeconds) {
+    QString error;
+    QVERIFY(secrets.writeSecret(
+        QStringLiteral("crunchyroll"), QStringLiteral("session"),
+        QStringLiteral(R"({"token":"t","deviceId":"d","profileId":"p","profileName":"Ana"})"), error));
+    QSqlQuery query(database->connection());
+    QVERIFY(query.exec(QStringLiteral("INSERT INTO plugin_setting (plugin_id, setting_key, setting_value) "
+                                      "VALUES ('crunchyroll', 'enabled', '[true]'), ('crunchyroll', 'pollSeconds', '[%1]')")
+                           .arg(pollSeconds)));
+}
+
+void RecognitionCompositionTests::crunchyrollIsRegisteredAndDisabledByDefault() {
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+
+    QVERIFY(context->registry.plugin(QStringLiteral("crunchyroll")) != nullptr);
+    QCOMPARE(context->settings->values(QStringLiteral("crunchyroll")).value(QStringLiteral("enabled")), QVariant(false));
+    QVERIFY(bridge->requests.isEmpty());
+}
+
+void RecognitionCompositionTests::missingBridgeAddsNoWarningWhileDisabled() {
+    auto withDefaultBridge = dependencies(database->connection());
+    withDefaultBridge.crunchyrollBridge.reset();
+    const auto context = createRecognitionContext(std::move(withDefaultBridge));
+
+    QVERIFY(!context->crunchyrollBridge->isAvailable());
+    QVERIFY2(context->warnings.isEmpty(), qPrintable(context->warnings.join(QStringLiteral("; "))));
+    QVERIFY(context->recognition->isRunning());
+}
+
+void RecognitionCompositionTests::savedSettingsReachCrunchyroll() {
+    EnableCrunchyroll(45);
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+    bridge->AnswerResume(CrunchyrollError::None, LoginFor(QStringLiteral("t"), QStringLiteral("p")));
+    bridge->AnswerHistory(CrunchyrollError::None);
+    QVERIFY(delays.contains(45000));
+
+    QString error;
+    QVERIFY(context->settings->setValue(QStringLiteral("crunchyroll"), QStringLiteral("enabled"), false, error));
+    QVERIFY(context->settings->save(QStringLiteral("crunchyroll"), error));
+    applyRecognitionSettings(*context);
+    QCOMPARE(bridge->requests.last(), QStringLiteral("shutdown"));
+}
+
+void RecognitionCompositionTests::savedSessionResumesOnStartup() {
+    EnableCrunchyroll();
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+
+    QCOMPARE(bridge->requests, QStringList{QStringLiteral("resume")});
+    QCOMPARE(bridge->resumedSession.token, QStringLiteral("t"));
+    QCOMPARE(context->crunchyrollAccount->displayName(), QStringLiteral("Ana"));
+}
+
+void RecognitionCompositionTests::crunchyrollFailureKeepsMpvAndPlexRunning() {
+    EnableCrunchyroll();
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+    bridge->AnswerResume(CrunchyrollError::BridgeMissing);
+
+    QCOMPARE(context->crunchyrollAccount->state(), PluginAccountState::Unavailable);
+    QVERIFY(context->recognition->isRunning());
+    QVERIFY(context->plex->isPolling());
+    QVERIFY(context->registry.plugin(QStringLiteral("mpv")) != nullptr);
+}
+
+void RecognitionCompositionTests::destructionWithPendingLoginIsClean() {
+    auto context = createRecognitionContext(dependencies(database->connection()));
+    context->crunchyrollAccount->connectAccount();
+    QCOMPARE(bridge->requests, QStringList{QStringLiteral("login")});
 
     context.reset();
 

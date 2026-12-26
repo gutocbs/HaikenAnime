@@ -53,6 +53,98 @@
     </message>
 </context>
 <context>
+    <name>CrunchyrollAccount</name>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="50"/>
+        <source>Sign in to Crunchyroll again.</source>
+        <translation>Sign in to Crunchyroll again.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="52"/>
+        <source>Crunchyroll could not be reached.</source>
+        <translation>Crunchyroll could not be reached.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="54"/>
+        <source>Crunchyroll asked to wait before trying again.</source>
+        <translation>Crunchyroll asked to wait before trying again.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="56"/>
+        <source>Crunchyroll blocked the connection.</source>
+        <translation>Crunchyroll blocked the connection.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="58"/>
+        <source>Crunchyroll changed its answers. HaikenAnime needs an update.</source>
+        <translation>Crunchyroll changed its answers. HaikenAnime needs an update.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="60"/>
+        <source>Microsoft Edge WebView2 is required to sign in.</source>
+        <translation>Microsoft Edge WebView2 is required to sign in.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="62"/>
+        <source>The Crunchyroll component is not installed.</source>
+        <translation>The Crunchyroll component is not installed.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="64"/>
+        <source>The Crunchyroll component does not match this version of HaikenAnime.</source>
+        <translation>The Crunchyroll component does not match this version of HaikenAnime.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="67"/>
+        <source>The Crunchyroll component stopped working.</source>
+        <translation>The Crunchyroll component stopped working.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="81"/>
+        <source>Choose the profile in the Crunchyroll window, then close it.</source>
+        <translation>Choose the profile in the Crunchyroll window, then close it.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="132"/>
+        <source>The Crunchyroll login could not be saved.</source>
+        <translation>The Crunchyroll login could not be saved.</translation>
+    </message>
+</context>
+<context>
+    <name>CrunchyrollPlugin</name>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="49"/>
+        <source>Recognize episodes watched on Crunchyroll</source>
+        <translation>Recognize episodes watched on Crunchyroll</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="50"/>
+        <source>Observes the connected profile while HaikenAnime is open.</source>
+        <translation>Observes the connected profile while HaikenAnime is open.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="54"/>
+        <source>Polling interval (seconds)</source>
+        <translation>Polling interval (seconds)</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="71"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="286"/>
+        <source>The connection test was interrupted.</source>
+        <translation>The connection test was interrupted.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="95"/>
+        <source>Connect your Crunchyroll account first.</source>
+        <translation>Connect your Crunchyroll account first.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="110"/>
+        <source>Connected to Crunchyroll as %1.</source>
+        <translation>Connected to Crunchyroll as %1.</translation>
+    </message>
+</context>
+<context>
     <name>EditMediaPanel</name>
     <message>
         <location filename="../resources/qml/EditMediaPanel.qml" line="71"/>
@@ -885,66 +977,114 @@
         <translation>%1 playbacks in progress</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="200"/>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="404"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="211"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="426"/>
         <source>Pausado</source>
         <translation>Paused</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="232"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="243"/>
         <source>Nada sendo reproduzido no momento</source>
         <translation>Nothing is playing right now</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="233"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="244"/>
         <source>Os episódios em reprodução aparecem aqui.</source>
         <translation>Episodes being played appear here.</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="234"/>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="286"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="245"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="297"/>
         <source>ESTADO VAZIO</source>
         <translation>EMPTY STATE</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="261"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="272"/>
         <source>DETALHES</source>
         <translation>DETAILS</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="269"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="280"/>
         <source>Ver detalhes do anime</source>
         <translation>View anime details</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="284"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="295"/>
         <source>Nenhuma sessão selecionada</source>
         <translation>No session selected</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="285"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="296"/>
         <source>Os detalhes do anime e do episódio aparecem aqui durante a reprodução.</source>
         <translation>Anime and episode details appear here during playback.</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="329"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="351"/>
         <source>Título em reprodução</source>
         <translation>Title being played</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="342"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="364"/>
         <source>não associado à biblioteca</source>
         <translation>not linked to the library</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="351"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="373"/>
         <source>Progresso</source>
         <translation>Progress</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="388"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="410"/>
         <source>EPISÓDIO</source>
         <translation>EPISODE</translation>
+    </message>
+</context>
+<context>
+    <name>PluginAccountSection</name>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="31"/>
+        <source>Aguardando login…</source>
+        <translation>Waiting for login…</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="33"/>
+        <source>Conectado como %1</source>
+        <translation>Connected as %1</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="33"/>
+        <source>Conta conectada</source>
+        <translation>Account connected</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="34"/>
+        <source>Entre novamente</source>
+        <translation>Sign in again</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="35"/>
+        <source>Conta indisponível no momento</source>
+        <translation>Account unavailable at the moment</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="36"/>
+        <source>Conta não conectada</source>
+        <translation>Account not connected</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="59"/>
+        <source>Conectar</source>
+        <translation>Connect</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="65"/>
+        <source>Cancelar</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="72"/>
+        <source>Desconectar</source>
+        <translation>Disconnect</translation>
     </message>
 </context>
 <context>
@@ -968,37 +1108,42 @@
 <context>
     <name>PluginSettingsController</name>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="120"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="159"/>
         <source>Secret removed.</source>
         <translation>Secret removed.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="131"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="170"/>
         <source>Settings saved.</source>
         <translation>Settings saved.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="147"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="191"/>
         <source>Finish the Plex login in your browser.</source>
         <translation>Finish the Plex login in your browser.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="165"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="209"/>
+        <source>Account disconnected.</source>
+        <translation>Account disconnected.</translation>
+    </message>
+    <message>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="219"/>
         <source>Disconnected from Plex.</source>
         <translation>Disconnected from Plex.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="200"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="254"/>
         <source>Plex servers could not be listed.</source>
         <translation>Plex servers could not be listed.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="209"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="263"/>
         <source>The Plex server was not found.</source>
         <translation>The Plex server was not found.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="234"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="288"/>
         <source>Plex users could not be listed.</source>
         <translation>Plex users could not be listed.</translation>
     </message>
@@ -1041,17 +1186,17 @@
         <translation>Choose watched users</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="154"/>
+        <location filename="../resources/qml/PluginSettingsScreen.qml" line="163"/>
         <source>Testar conexão</source>
         <translation>Test connection</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="161"/>
+        <location filename="../resources/qml/PluginSettingsScreen.qml" line="170"/>
         <source>Descartar</source>
         <translation>Discard</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="167"/>
+        <location filename="../resources/qml/PluginSettingsScreen.qml" line="176"/>
         <source>Salvar</source>
         <translation>Save</translation>
     </message>

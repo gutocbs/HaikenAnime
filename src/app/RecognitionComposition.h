@@ -20,6 +20,9 @@
 #include "../infrastructure/database/SqlitePluginSettingsRepository.h"
 #include "../infrastructure/database/SqliteMediaProgressReader.h"
 #include "../infrastructure/database/SqliteRecognitionHistoryRepository.h"
+#include "../infrastructure/recognition/crunchyroll/CrunchyrollAccount.h"
+#include "../infrastructure/recognition/crunchyroll/CrunchyrollPlugin.h"
+#include "../infrastructure/recognition/crunchyroll/ICrunchyrollBridge.h"
 #include "../infrastructure/recognition/mpv/MpvPlugin.h"
 #include "../infrastructure/recognition/plex/PlexPlugin.h"
 
@@ -31,12 +34,14 @@ struct RecognitionCompositionDependencies final {
     std::unique_ptr<IPluginSecretStore> secretStore;
     /// Defaults to detached QProcess.
     std::unique_ptr<IProcessLauncher> processLauncher;
+    /// Defaults to crunchyroll-bridge.exe next to the application.
+    std::unique_ptr<ICrunchyrollBridge> crunchyrollBridge;
     /// Defaults to QDesktopServices::openUrl.
     std::function<bool(const QUrl &)> openUrl;
     /// Defaults to QTimer::singleShot bound to the context lifetime.
     std::function<void(int delayMs, std::function<void()>)> schedule;
     std::function<void(const QString &)> diagnostics;
-    /// Informational plugin events (session start/stop, Plex poll changes); never contain secrets.
+    /// Informational plugin events (session start/stop, Plex poll changes, Crunchyroll failures); never contain secrets.
     std::function<void(const QString &)> info;
     /// Called after automatic progress was saved locally (e.g. to refresh the Home screen).
     std::function<void(const Media &)> progressApplied;
@@ -60,9 +65,12 @@ struct RecognitionContext final {
     std::unique_ptr<IPlexHttp> plexHttp;
     std::unique_ptr<PlexApiClient> plexApi;
     std::unique_ptr<PlexAuthentication> plexAuthentication;
+    std::unique_ptr<ICrunchyrollBridge> crunchyrollBridge;
+    std::unique_ptr<CrunchyrollAccount> crunchyrollAccount;
     PluginRegistry registry;
     MpvPlugin *mpv = nullptr;
     PlexPlugin *plex = nullptr;
+    CrunchyrollPlugin *crunchyroll = nullptr;
     bool mpvEnabled = false;
     /// Non-fatal problems (unreadable settings, unavailable secret store); never contain secrets.
     QStringList warnings;
@@ -80,7 +88,8 @@ struct RecognitionContext final {
 
 /// Builds and starts recognition. Never fails: problems become warnings so the app still opens.
 [[nodiscard]] std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionCompositionDependencies dependencies);
-/// Pushes saved plugin settings (threshold, mpv executable, Plex server/users/interval) into the runtime.
+/// Pushes saved plugin settings (threshold, mpv executable, Plex server/users/interval,
+/// Crunchyroll switch/interval) into the runtime.
 void applyRecognitionSettings(RecognitionContext &context);
 
 #endif // HAIKENANIME_RECOGNITIONCOMPOSITION_H

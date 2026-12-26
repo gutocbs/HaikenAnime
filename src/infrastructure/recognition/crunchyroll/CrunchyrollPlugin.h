@@ -1,6 +1,7 @@
 #ifndef HAIKENANIME_CRUNCHYROLLPLUGIN_H
 #define HAIKENANIME_CRUNCHYROLLPLUGIN_H
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QList>
 #include <QString>
@@ -23,6 +24,8 @@ struct CrunchyrollPluginDependencies final {
 
 /// Polls the watch history of the connected profile while enabled, one request at a time.
 class CrunchyrollPlugin final : public IPlaybackPlugin {
+    Q_DECLARE_TR_FUNCTIONS(CrunchyrollPlugin)
+
 public:
     static constexpr int DefaultPollSeconds = 30;
     static constexpr int MinimumPollSeconds = 15;

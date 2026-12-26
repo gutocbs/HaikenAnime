@@ -1,16 +1,11 @@
 #include "CrunchyrollAccount.h"
 
-#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 
 #include <utility>
 
 namespace {
-QString Translate(const char *text) {
-    return QCoreApplication::translate("CrunchyrollAccount", text);
-}
-
 QString Serialize(const CrunchyrollLogin &login) {
     const QJsonObject object{{QStringLiteral("token"), login.session.token},
                              {QStringLiteral("deviceId"), login.session.deviceId},
@@ -52,24 +47,24 @@ QString CrunchyrollAccount::MessageFor(const CrunchyrollError error) {
         return {};
     case CrunchyrollError::NotAuthenticated:
     case CrunchyrollError::Unauthorized:
-        return Translate("Sign in to Crunchyroll again.");
+        return tr("Sign in to Crunchyroll again.");
     case CrunchyrollError::Network:
-        return Translate("Crunchyroll could not be reached.");
+        return tr("Crunchyroll could not be reached.");
     case CrunchyrollError::RateLimited:
-        return Translate("Crunchyroll asked to wait before trying again.");
+        return tr("Crunchyroll asked to wait before trying again.");
     case CrunchyrollError::Blocked:
-        return Translate("Crunchyroll blocked the connection.");
+        return tr("Crunchyroll blocked the connection.");
     case CrunchyrollError::InvalidResponse:
-        return Translate("Crunchyroll changed its answers. HaikenAnime needs an update.");
+        return tr("Crunchyroll changed its answers. HaikenAnime needs an update.");
     case CrunchyrollError::WebViewUnavailable:
-        return Translate("Microsoft Edge WebView2 is required to sign in.");
+        return tr("Microsoft Edge WebView2 is required to sign in.");
     case CrunchyrollError::BridgeMissing:
-        return Translate("The Crunchyroll component is not installed.");
+        return tr("The Crunchyroll component is not installed.");
     case CrunchyrollError::BridgeIncompatible:
-        return Translate("The Crunchyroll component does not match this version of HaikenAnime.");
+        return tr("The Crunchyroll component does not match this version of HaikenAnime.");
     case CrunchyrollError::Internal:
     case CrunchyrollError::BridgeCrashed:
-        return Translate("The Crunchyroll component stopped working.");
+        return tr("The Crunchyroll component stopped working.");
     }
     return {};
 }
@@ -83,7 +78,7 @@ QString CrunchyrollAccount::displayName() const {
 }
 
 QString CrunchyrollAccount::safeMessage() const {
-    return connecting_ ? Translate("Choose the profile in the Crunchyroll window, then close it.") : message_;
+    return connecting_ ? tr("Choose the profile in the Crunchyroll window, then close it.") : message_;
 }
 
 void CrunchyrollAccount::connectAccount() {
@@ -134,7 +129,7 @@ void CrunchyrollAccount::OnLogin(const CrunchyrollError error, const Crunchyroll
     } else {
         // The bridge already uses the login that could not be kept.
         bridge_.shutdown();
-        SetState(state_, Translate("The Crunchyroll login could not be saved."));
+        SetState(state_, tr("The Crunchyroll login could not be saved."));
     }
     if ((stored || saved_) && connected_) connected_();
 }

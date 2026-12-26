@@ -1,15 +1,9 @@
 #include "CrunchyrollPlugin.h"
 
-#include <QCoreApplication>
-
 #include <algorithm>
 #include <utility>
 
 namespace {
-QString Translate(const char *text) {
-    return QCoreApplication::translate("CrunchyrollPlugin", text);
-}
-
 QString NameOf(const CrunchyrollError error) {
     switch (error) {
     case CrunchyrollError::None: return QStringLiteral("none");
@@ -52,12 +46,12 @@ PluginSettingsSchema CrunchyrollPlugin::settingsSchema() const {
             .displayName = displayName(),
             .fields = {{.key = QStringLiteral("enabled"),
                         .type = PluginSettingType::Boolean,
-                        .label = Translate("Recognize episodes watched on Crunchyroll"),
-                        .description = Translate("Observes the connected profile while HaikenAnime is open."),
+                        .label = tr("Recognize episodes watched on Crunchyroll"),
+                        .description = tr("Observes the connected profile while HaikenAnime is open."),
                         .defaultValue = false},
                        {.key = QStringLiteral("pollSeconds"),
                         .type = PluginSettingType::Number,
-                        .label = Translate("Polling interval (seconds)"),
+                        .label = tr("Polling interval (seconds)"),
                         .defaultValue = DefaultPollSeconds,
                         .minimum = MinimumPollSeconds,
                         .maximum = MaximumPollSeconds}}};
@@ -74,7 +68,7 @@ void CrunchyrollPlugin::stop() {
     observer_ = nullptr;
     resumed_ = false;
     dependencies_.bridge->shutdown();
-    FinishTest(test_, {.succeeded = false, .safeMessage = Translate("The connection test was interrupted.")});
+    FinishTest(test_, {.succeeded = false, .safeMessage = tr("The connection test was interrupted.")});
 }
 
 void CrunchyrollPlugin::SetEnabled(const bool enabled) {
@@ -98,7 +92,7 @@ void CrunchyrollPlugin::SetPollInterval(const int seconds) {
 
 void CrunchyrollPlugin::testConnection(std::function<void(const ConnectionTestResult &)> completion) {
     if (!dependencies_.account->hasSavedSession()) {
-        completion({.succeeded = false, .safeMessage = Translate("Connect your Crunchyroll account first.")});
+        completion({.succeeded = false, .safeMessage = tr("Connect your Crunchyroll account first.")});
         return;
     }
     const auto test = ++test_;
@@ -113,7 +107,7 @@ void CrunchyrollPlugin::testConnection(std::function<void(const ConnectionTestRe
             }
             if (history.session) dependencies_.account->UpdateSession(*history.session);
             FinishTest(test, {.succeeded = true,
-                              .safeMessage = Translate("Connected to Crunchyroll as %1.")
+                              .safeMessage = tr("Connected to Crunchyroll as %1.")
                                                  .arg(dependencies_.account->displayName())});
             if (enabled_ && activity_ == Activity::Idle) Start();
         });
@@ -289,7 +283,7 @@ void CrunchyrollPlugin::OnAccountDisconnected() {
     tracker_.Reset();
     hadItems_ = false;
     resumed_ = false;
-    FinishTest(test_, {.succeeded = false, .safeMessage = Translate("The connection test was interrupted.")});
+    FinishTest(test_, {.succeeded = false, .safeMessage = tr("The connection test was interrupted.")});
 }
 
 void CrunchyrollPlugin::EndBridge() {

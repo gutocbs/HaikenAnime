@@ -1,6 +1,7 @@
 #ifndef HAIKENANIME_CRUNCHYROLLACCOUNT_H
 #define HAIKENANIME_CRUNCHYROLLACCOUNT_H
 
+#include <QCoreApplication>
 #include <QString>
 
 #include <functional>
@@ -12,6 +13,8 @@
 
 /// Crunchyroll login and its single stored secret. The token never leaves here except to the bridge.
 class CrunchyrollAccount final : public IPluginAccount {
+    Q_DECLARE_TR_FUNCTIONS(CrunchyrollAccount)
+
 public:
     static inline const QString PluginId = QStringLiteral("crunchyroll");
     static inline const QString SecretKey = QStringLiteral("session");

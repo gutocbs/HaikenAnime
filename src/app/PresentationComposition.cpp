@@ -269,6 +269,8 @@ std::unique_ptr<PresentationContext> CreatePresentationContext(ApplicationContex
                                 .api = recognition.plexApi.get(),
                                 .plugin = recognition.plex},
             [&recognition] { applyRecognitionSettings(recognition); });
+        pluginSettingsController->SetAccounts(
+            {{CrunchyrollAccount::PluginId, recognition.crunchyrollAccount.get()}});
         recognitionController = std::make_unique<EpisodeRecognitionController>(
             *recognition.history, *context.mediaRepository);
         nowWatchingController = std::make_unique<NowWatchingController>(
