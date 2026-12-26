@@ -26,8 +26,9 @@ public:
 /// Resolves candidate titles against the local catalog with the library title matcher.
 class CatalogEpisodeCandidateResolver final : public IEpisodeCandidateResolver {
 public:
-    /// `log` receives why an item was not associated.
-    explicit CatalogEpisodeCandidateResolver(IMediaReader &reader, std::function<void(const QString &)> log = {});
+    /// `log` receives why an item was not associated; `warning`, why the library could not be read.
+    explicit CatalogEpisodeCandidateResolver(IMediaReader &reader, std::function<void(const QString &)> log = {},
+                                             std::function<void(const QString &)> warning = {});
 
     [[nodiscard]] EpisodeCandidate resolve(const EpisodeCandidate &candidate) override;
     /// Drops the cached catalog; the next resolve reads the library again (call after the library changes).
@@ -42,6 +43,7 @@ private:
 
     IMediaReader &reader_;
     std::function<void(const QString &)> log_;
+    std::function<void(const QString &)> warning_;
     // Reading the whole library costs ~0.35 s; titles only need it again when the library changes.
     LocalMediaCatalogIndex index_;
     bool catalogLoaded_ = false;

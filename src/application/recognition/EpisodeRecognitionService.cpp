@@ -5,8 +5,9 @@
 #include <utility>
 
 CatalogEpisodeCandidateResolver::CatalogEpisodeCandidateResolver(IMediaReader &reader,
-                                                                 std::function<void(const QString &)> log)
-    : reader_(reader), log_(std::move(log)) {}
+                                                                 std::function<void(const QString &)> log,
+                                                                 std::function<void(const QString &)> warning)
+    : reader_(reader), log_(std::move(log)), warning_(std::move(warning)) {}
 
 EpisodeCandidate CatalogEpisodeCandidateResolver::resolve(const EpisodeCandidate &candidate) {
     if (!catalogLoaded_) {
@@ -14,6 +15,7 @@ EpisodeCandidate CatalogEpisodeCandidateResolver::resolve(const EpisodeCandidate
         QString error;
         // A failed read is not cached: the next session tries again.
         if (!reader_.readAll(catalog, error)) {
+            if (warning_) warning_(QStringLiteral("The library could not be read: %1").arg(error));
             if (!candidate.mediaId() || candidate.episode() != 1) return candidate;
             // It may be a movie: the stricter rule cannot complete it after only the minimum time.
             auto unknownType = candidate.data();

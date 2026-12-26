@@ -40,9 +40,11 @@ Media Anime(const int id, const QString &name, const int episodes) {
     return media;
 }
 
-EpisodeCandidate Identify(const QString &path, FakeLibrary library = {}) {
+EpisodeCandidate Identify(const QString &path, FakeLibrary library = {}, QStringList *warnings = nullptr) {
     const AnitomyLocalFileRecognizer recognizer;
-    return LocalPathEpisodeIdentifier(library, recognizer).Identify(path);
+    return LocalPathEpisodeIdentifier(library, recognizer, [warnings](const QString &line) {
+        if (warnings) warnings->append(line);
+    }).Identify(path);
 }
 }
 
@@ -52,6 +54,7 @@ class LocalPathEpisodeIdentifierTests final : public QObject {
 private slots:
     void libraryAssociationWins();
     void unreadableLibraryStillUsesTheName();
+    void fileOutsideTheLibraryIsNotAFailure();
     void everyFileHasATitle_data();
     void everyFileHasATitle();
     void catalogAssociatesTheName_data();
@@ -70,7 +73,17 @@ void LocalPathEpisodeIdentifierTests::unreadableLibraryStillUsesTheName() {
     FakeLibrary library;
     library.fail = true;
 
-    QCOMPARE(Identify(Reviewers, library).episode(), std::optional(1));
+    QStringList warnings;
+
+    QCOMPARE(Identify(Reviewers, library, &warnings).episode(), std::optional(1));
+    QCOMPARE(warnings, QStringList{QStringLiteral("The local library could not be read: locked")});
+}
+
+void LocalPathEpisodeIdentifierTests::fileOutsideTheLibraryIsNotAFailure() {
+    QStringList warnings;
+    (void)Identify(Reviewers, {}, &warnings);
+
+    QVERIFY(warnings.isEmpty());
 }
 
 void LocalPathEpisodeIdentifierTests::everyFileHasATitle_data() {

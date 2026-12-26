@@ -181,6 +181,7 @@ private slots:
     void movieClosedWithoutDurationIsRecordedWithoutProgress();
     void durationReportedDuringPlaybackCompletesTheMovie();
     void seasonTitleEqualToTheSeriesTitleDoesNotBypassTheLabelRule();
+    void failedLibraryReadIsLogged();
     void failedLibraryReadKeepsAFirstEpisodeUnderTheMovieRule();
     void catalogResolverLogsTheChosenMedia();
 
@@ -664,6 +665,15 @@ void EpisodeRecognitionServiceTests::seasonTitleEqualToTheSeriesTitleDoesNotBypa
                                                               .specificTitles = {QStringLiteral("SHOW")}}));
 
     QVERIFY(!resolved.episode().has_value());
+}
+
+void EpisodeRecognitionServiceTests::failedLibraryReadIsLogged() {
+    library.fail = true;
+    QStringList warnings;
+    CatalogEpisodeCandidateResolver catalogResolver(library, {}, [&warnings](const QString &line) { warnings.append(line); });
+
+    (void)catalogResolver.resolve(onePiece(6));
+    QCOMPARE(warnings, QStringList{QStringLiteral("The library could not be read: database is locked")});
 }
 
 void EpisodeRecognitionServiceTests::failedLibraryReadKeepsAFirstEpisodeUnderTheMovieRule() {

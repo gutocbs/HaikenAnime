@@ -89,7 +89,8 @@ std::unique_ptr<MpvPlugin> CreateMpv(RecognitionContext &context, RecognitionCom
         : std::make_unique<MpvWindowScriptFile>(MpvConfigurationFolders::FromEnvironment());
     context.localEpisodes = std::make_unique<SqliteLocalEpisodeReader>(dependencies.connection);
     context.fileNames = std::make_unique<AnitomyLocalFileRecognizer>();
-    context.localPaths = std::make_unique<LocalPathEpisodeIdentifier>(*context.localEpisodes, *context.fileNames);
+    context.localPaths = std::make_unique<LocalPathEpisodeIdentifier>(*context.localEpisodes, *context.fileNames,
+                                                                      dependencies.diagnostics);
     return std::make_unique<MpvPlugin>(MpvPluginDependencies{
         .transportFactory = [] { return std::make_unique<QtLocalSocketMpvTransport>(); },
         .launcher = context.processLauncher.get(),
@@ -179,7 +180,8 @@ std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionComposit
     // The decision reads the one media fresh from SQLite; only title matching uses a cached catalog.
     ctx.progressReader = std::make_unique<SqliteMediaProgressReader>(dependencies.connection);
     ctx.decisions = std::make_unique<ProgressDecisionService>(*ctx.progressReader, RecognitionPolicy());
-    ctx.resolver = std::make_unique<CatalogEpisodeCandidateResolver>(*dependencies.mediaReader, dependencies.info);
+    ctx.resolver = std::make_unique<CatalogEpisodeCandidateResolver>(*dependencies.mediaReader, dependencies.info,
+                                                                     dependencies.diagnostics);
 
     RegisterSchema(ctx, RecognitionSchema());
     ctx.registry.SetStatusLog(dependencies.info);

@@ -2,9 +2,12 @@
 
 #include <QFileInfo>
 
+#include <utility>
+
 LocalPathEpisodeIdentifier::LocalPathEpisodeIdentifier(ILocalEpisodeReader &library,
-                                                       const ILocalFileRecognizer &recognizer)
-    : library_(library), recognizer_(recognizer) {}
+                                                       const ILocalFileRecognizer &recognizer,
+                                                       std::function<void(const QString &)> warning)
+    : library_(library), recognizer_(recognizer), warning_(std::move(warning)) {}
 
 EpisodeCandidate LocalPathEpisodeIdentifier::Identify(const QString &path) const {
     LocalEpisode known;
@@ -12,6 +15,9 @@ EpisodeCandidate LocalPathEpisodeIdentifier::Identify(const QString &path) const
     if (library_.FindByPath(path, known, error)) {
         const auto associated = EpisodeCandidate::create({}, known.mediaId, std::nullopt, known.episode, 1.0);
         if (associated) return *associated;
+    }
+    if (!error.isEmpty() && warning_) {
+        warning_(QStringLiteral("The local library could not be read: %1").arg(error));
     }
     const QFileInfo file(path);
     const auto name = recognizer_.recognize(file.fileName());
