@@ -36,9 +36,11 @@ QVariantMap Item(const QString &id, const QString &name, const bool selected, co
 
 PluginSettingsController::PluginSettingsController(PluginSettingsService &settings, PluginRegistry &registry,
                                                    const QString &rulesSchemaId,
-                                                   std::function<void(const QString &)> settingsApplied, QObject *parent)
+                                                   std::function<void(const QString &)> settingsApplied,
+                                                   std::function<void(const QString &)> warning, QObject *parent)
     : QObject(parent), settings_(settings), registry_(registry), settingsApplied_(std::move(settingsApplied)),
-      page_(new PluginSettingsForm(settings, settingsApplied_, this)),
+      warning_(std::move(warning)),
+      page_(new PluginSettingsForm(settings, [this](const QString &id) { OnPageSaved(id); }, this)),
       rules_(new PluginSettingsForm(settings, settingsApplied_, this)) {
     rules_->SetSchema(rulesSchemaId);
     connect(page_, &PluginSettingsForm::changed, this, &PluginSettingsController::changed);
@@ -113,6 +115,7 @@ void PluginSettingsController::ClosePlugin() {
 
 void PluginSettingsController::ShowPage(const QString &pluginId) {
     openId_ = pluginId;
+    switchErrors_.clear();
     remote_.clear();
     ++test_;
     busy_ = false;
@@ -128,10 +131,16 @@ bool PluginSettingsController::SetEnabled(const QString &pluginId, const bool en
         switchErrors_.remove(pluginId);
         if (settingsApplied_) settingsApplied_(pluginId);
     } else {
-        switchErrors_.insert(pluginId, error);
+        switchErrors_.insert(pluginId, tr("The change could not be saved. Try again."));
+        if (warning_) warning_(QStringLiteral("The switch of '%1' could not be saved: %2").arg(pluginId, error));
     }
     emit changed();
     return saved;
+}
+
+void PluginSettingsController::OnPageSaved(const QString &pluginId) {
+    switchErrors_.remove(pluginId);
+    if (settingsApplied_) settingsApplied_(pluginId);
 }
 
 void PluginSettingsController::Connect() {

@@ -37,8 +37,10 @@ class PluginSettingsController final : public QObject {
 
 public:
     /// `settingsApplied` runs after settings were saved, with the id of the plugin or `rulesSchemaId`.
+    /// `warning` receives technical details that the screen does not show.
     PluginSettingsController(PluginSettingsService &settings, PluginRegistry &registry, const QString &rulesSchemaId,
-                             std::function<void(const QString &schemaId)> settingsApplied, QObject *parent = nullptr);
+                             std::function<void(const QString &schemaId)> settingsApplied,
+                             std::function<void(const QString &)> warning = {}, QObject *parent = nullptr);
     ~PluginSettingsController() override;
 
     [[nodiscard]] QVariantList plugins() const;
@@ -77,6 +79,7 @@ private:
     };
 
     void ShowPage(const QString &pluginId);
+    void OnPageSaved(const QString &pluginId);
     void OnPluginChanged(const QString &pluginId);
     void OnValueChanged(const QString &key);
     void LoadAllOptions();
@@ -95,6 +98,7 @@ private:
     PluginSettingsService &settings_;
     PluginRegistry &registry_;
     std::function<void(const QString &)> settingsApplied_;
+    std::function<void(const QString &)> warning_;
     PluginSettingsForm *page_;
     PluginSettingsForm *rules_;
     QString openId_;

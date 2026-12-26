@@ -35,6 +35,9 @@ private slots:
     void statusChangeNotifiesTheScreen();
     void switchIsSavedAndAppliedAtOnce();
     void failedSwitchKeepsTheRealStateAndExplains();
+    void failedSwitchShowsAPlainMessageAndLogsTheReason();
+    void switchErrorIsClearedAfter_data();
+    void switchErrorIsClearedAfter();
     void savingAPageAppliesOnlyThatPlugin();
     void savingTheRulesAppliesOnlyTheRules();
     void openPluginDescribesThePage();
@@ -84,6 +87,7 @@ private:
     FakePlugin *player = nullptr;
     FakePlugin *stream = nullptr;
     QStringList applied;
+    QStringList warnings;
 };
 
 void PluginSettingsControllerTests::init() {
@@ -92,6 +96,7 @@ void PluginSettingsControllerTests::init() {
     account = FakeAccount();
     options.requests.clear();
     applied.clear();
+    warnings.clear();
     registry = std::make_unique<PluginRegistry>();
     auto playerPlugin = std::make_unique<FakePlugin>(Player);
     auto streamPlugin = std::make_unique<FakePlugin>(Stream);
@@ -125,7 +130,7 @@ std::unique_ptr<PluginSettingsController> PluginSettingsControllerTests::Control
         if (auto *plugin = registry->plugin(id)) {
             plugin->SetEnabled(settings->SavedValues(id).value(PluginEnabledKey).toBool());
         }
-    });
+    }, [this](const QString &message) { warnings.append(message); });
 }
 
 std::unique_ptr<PluginSettingsController> PluginSettingsControllerTests::StreamPage() {
@@ -288,6 +293,43 @@ void PluginSettingsControllerTests::failedSwitchKeepsTheRealStateAndExplains() {
 
     repository.failWrites = false;
     QVERIFY(controller->SetEnabled(Player, false));
+    QVERIFY(Entry(*controller, Player).value(QStringLiteral("error")).toString().isEmpty());
+}
+
+void PluginSettingsControllerTests::failedSwitchShowsAPlainMessageAndLogsTheReason() {
+    const auto controller = Controller();
+    repository.failWrites = true;
+
+    QVERIFY(!controller->SetEnabled(Player, false));
+
+    QCOMPARE(Entry(*controller, Player).value(QStringLiteral("error")).toString(),
+             QStringLiteral("The change could not be saved. Try again."));
+    QCOMPARE(warnings.size(), 1);
+    QVERIFY(warnings.first().contains(Player));
+    QVERIFY2(warnings.first().contains(QStringLiteral("disk full")), qPrintable(warnings.first()));
+}
+
+void PluginSettingsControllerTests::switchErrorIsClearedAfter_data() {
+    QTest::addColumn<QString>("action");
+    QTest::newRow("saving the page") << QStringLiteral("save");
+    QTest::newRow("leaving the page") << QStringLiteral("leave");
+}
+
+void PluginSettingsControllerTests::switchErrorIsClearedAfter() {
+    QFETCH(QString, action);
+    const auto controller = Controller();
+    controller->OpenPlugin(Player);
+    repository.failWrites = true;
+    QVERIFY(!controller->SetEnabled(Player, false));
+    repository.failWrites = false;
+
+    if (action == QStringLiteral("save")) {
+        QVERIFY(Page(*controller).SetValue(QStringLiteral("path"), QStringLiteral("other.exe")));
+        QVERIFY(Page(*controller).Save());
+    } else {
+        controller->ClosePlugin();
+    }
+
     QVERIFY(Entry(*controller, Player).value(QStringLiteral("error")).toString().isEmpty());
 }
 

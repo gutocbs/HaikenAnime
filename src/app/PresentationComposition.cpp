@@ -271,7 +271,8 @@ std::unique_ptr<PresentationContext> CreatePresentationContext(ApplicationContex
                 } else {
                     ApplyPluginSettings(recognition, schemaId);
                 }
-            });
+            },
+            LogSink(context.logger.get(), LogCategory::Application, LogLevel::Warning));
         recognitionController = std::make_unique<EpisodeRecognitionController>(
             *recognition.history, *context.mediaRepository);
         nowWatchingController = std::make_unique<NowWatchingController>(

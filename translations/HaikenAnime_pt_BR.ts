@@ -1116,12 +1116,12 @@
 <context>
     <name>PlexAuthentication</name>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="24"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="22"/>
         <source>Waiting for the login in the browser</source>
         <translation>Aguardando o login no navegador</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="50"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="48"/>
         <source>Plex no longer accepts this login. Sign in again.</source>
         <translation>O Plex não aceita mais este login. Entre de novo.</translation>
     </message>
@@ -1256,58 +1256,59 @@
     </message>
     <message>
         <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="246"/>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="357"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="371"/>
         <source>The selected Plex server is no longer available.</source>
         <translation>O servidor do Plex escolhido não está mais disponível.</translation>
     </message>
     <message>
         <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="257"/>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="331"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="345"/>
         <source>Connect your Plex account first.</source>
         <translation>Conecte sua conta do Plex primeiro.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="263"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="281"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="291"/>
         <source>The Plex account changed. Try again.</source>
         <translation>A conta do Plex mudou. Tente de novo.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="271"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="274"/>
         <source>The Plex login is no longer valid.</source>
         <translation>O login do Plex não é mais válido.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="272"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="275"/>
         <source>plex.tv could not be reached.</source>
         <translation>Não foi possível acessar o plex.tv.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="283"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="297"/>
         <source>Plex users could not be listed.</source>
         <translation>Não foi possível listar os usuários do Plex.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="304"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="318"/>
         <source>No Plex Media Server is available to this account.</source>
         <translation>Nenhum Plex Media Server está disponível para esta conta.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="306"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="320"/>
         <source>Connected to Plex.</source>
         <translation>Conectado ao Plex.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="346"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="360"/>
         <source>Plex servers could not be listed.</source>
         <translation>Não foi possível listar os servidores do Plex.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="427"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="441"/>
         <source>The Plex server rejected the login. Reconnect Plex.</source>
         <translation>O servidor do Plex recusou o login. Conecte o Plex de novo.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="436"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="450"/>
         <source>The Plex server is unavailable.</source>
         <translation>O servidor do Plex está indisponível.</translation>
     </message>
@@ -1394,27 +1395,27 @@
 <context>
     <name>PluginPage</name>
     <message>
-        <location filename="../resources/qml/PluginPage.qml" line="23"/>
+        <location filename="../resources/qml/PluginPage.qml" line="28"/>
         <source>‹  Plugins</source>
         <translation>‹  Plugins</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginPage.qml" line="56"/>
+        <location filename="../resources/qml/PluginPage.qml" line="63"/>
         <source>Ligar %1</source>
         <translation>Ligar %1</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginPage.qml" line="117"/>
+        <location filename="../resources/qml/PluginPage.qml" line="124"/>
         <source>As opções estão bloqueadas para não apagar o que está salvo. Reabra o Haiken Anime para tentar de novo.</source>
         <translation>As opções estão bloqueadas para não apagar o que está salvo. Reabra o Haiken Anime para tentar de novo.</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginPage.qml" line="141"/>
+        <location filename="../resources/qml/PluginPage.qml" line="148"/>
         <source>Testando…</source>
         <translation>Testando…</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginPage.qml" line="141"/>
+        <location filename="../resources/qml/PluginPage.qml" line="148"/>
         <source>Testar conexão</source>
         <translation>Testar conexão</translation>
     </message>
@@ -1463,27 +1464,32 @@
 <context>
     <name>PluginSettingsController</name>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="153"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="134"/>
+        <source>The change could not be saved. Try again.</source>
+        <translation>Não foi possível salvar a mudança. Tente de novo.</translation>
+    </message>
+    <message>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="162"/>
         <source>Account disconnected.</source>
         <translation>Conta desconectada.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="230"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="239"/>
         <source>Connect the account to see the options.</source>
         <translation>Conecte a conta para ver as opções.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="235"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="244"/>
         <source>Choose first: %1</source>
         <translation>Escolha antes: %1</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="254"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="263"/>
         <source>The settings could not be read.</source>
         <translation>As configurações não puderam ser lidas.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="256"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="265"/>
         <source>Off</source>
         <translation>Desligado</translation>
     </message>
@@ -1504,12 +1510,12 @@
 <context>
     <name>PluginSettingsScreen</name>
     <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="82"/>
+        <location filename="../resources/qml/PluginSettingsScreen.qml" line="102"/>
         <source>Regras de reconhecimento</source>
         <translation>Regras de reconhecimento</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="90"/>
+        <location filename="../resources/qml/PluginSettingsScreen.qml" line="110"/>
         <source>As regras salvas não puderam ser lidas; as regras padrão estão em uso.</source>
         <translation>As regras salvas não puderam ser lidas; as regras padrão estão em uso.</translation>
     </message>
@@ -1533,7 +1539,7 @@
     </message>
     <message>
         <location filename="../src/app/RecognitionComposition.cpp" line="35"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="90"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="92"/>
         <source>Movies and single-episode titles (%)</source>
         <translation>Filmes e obras de 1 episódio (%)</translation>
     </message>
@@ -1545,7 +1551,7 @@
     </message>
     <message>
         <location filename="../src/app/RecognitionComposition.cpp" line="45"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="92"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="94"/>
         <source>Series episodes (%)</source>
         <translation>Episódios de séries (%)</translation>
     </message>
@@ -1890,7 +1896,7 @@
     </message>
     <message>
         <location filename="../src/presentation/settings/SettingsController.cpp" line="417"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="39"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="41"/>
         <source>Inglês</source>
         <translation>Inglês</translation>
     </message>
@@ -1905,7 +1911,7 @@
         <translation>Reinicie o aplicativo para aplicar o idioma selecionado.</translation>
     </message>
     <message>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="41"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="43"/>
         <source>Reinicie o aplicativo para aplicar as preferências de aparência selecionadas.</source>
         <translation>Reinicie o aplicativo para aplicar as preferências de aparência selecionadas.</translation>
     </message>
@@ -1921,10 +1927,10 @@
     </message>
     <message>
         <location filename="../src/presentation/settings/SettingsController.cpp" line="503"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="28"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="37"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="69"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="79"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="30"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="39"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="71"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="81"/>
         <source>Alterações salvas.</source>
         <translation>Alterações salvas.</translation>
     </message>
