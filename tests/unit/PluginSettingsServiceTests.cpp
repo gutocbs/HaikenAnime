@@ -135,6 +135,7 @@ private slots:
     void discardDropsDraftsAndPendingSecrets();
     void reportsUnsavedChanges();
     void savedValuesIgnoreTheDraftAndSecrets();
+    void valueEqualToTheSavedOneIsNotAChange();
     void setEnabledKeepsTheDraftAndTheOtherSavedValues();
     void setEnabledReplacesAnUnsavedSwitch();
     void setEnabledWorksWithMissingRequiredFields();
@@ -396,6 +397,23 @@ void PluginSettingsServiceTests::savedValuesIgnoreTheDraftAndSecrets() {
     QCOMPARE(saved.value(QStringLiteral("pollSeconds")).toInt(), 30);
     QCOMPARE(saved.value(QStringLiteral("quality")).toString(), QStringLiteral("auto"));
     QVERIFY(!saved.contains(QStringLiteral("token")));
+}
+
+void PluginSettingsServiceTests::valueEqualToTheSavedOneIsNotAChange() {
+    const auto plex = QStringLiteral("plex");
+    const auto poll = QStringLiteral("pollSeconds");
+    repository->stored.insert(plex, {{poll, 30}});
+    registerPlex();
+    QString error;
+
+    QVERIFY(service->setValue(plex, poll, 30, error));
+    QVERIFY(!service->hasUnsavedChanges(plex));
+
+    QVERIFY(service->setValue(plex, poll, 60, error));
+    QVERIFY(service->hasUnsavedChanges(plex));
+    QVERIFY(service->setValue(plex, poll, 30, error));
+    QVERIFY(!service->hasUnsavedChanges(plex));
+    QCOMPARE(service->values(plex).value(poll).toInt(), 30);
 }
 
 void PluginSettingsServiceTests::setEnabledKeepsTheDraftAndTheOtherSavedValues() {

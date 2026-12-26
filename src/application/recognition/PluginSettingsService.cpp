@@ -96,13 +96,21 @@ PluginSettingsService::PluginState *PluginSettingsService::Writable(const QStrin
     return &*found;
 }
 
+void PluginSettingsService::SetDraft(PluginState &state, const PluginSettingField &field, const QVariant &value) {
+    if (value == state.stored.value(field.key, DefaultValue(field))) {
+        state.draft.remove(field.key);
+    } else {
+        state.draft.insert(field.key, value);
+    }
+}
+
 void PluginSettingsService::ClearDependents(PluginState &state, const QString &key) {
     for (const auto &field : state.schema.fields) {
         if (field.isSecret() || field.dependsOn != key || field.key == key) continue;
         const auto empty = DefaultValue(field);
         const auto current = state.draft.value(field.key, state.stored.value(field.key, empty));
         if (current == empty) continue;
-        state.draft.insert(field.key, empty);
+        SetDraft(state, field, empty);
         ClearDependents(state, field.key);
     }
 }
@@ -129,7 +137,7 @@ bool PluginSettingsService::setValue(const QString &pluginId, const QString &key
         found->pendingSecrets.insert(key, normalized->toString());
     } else {
         const bool changed = values(pluginId).value(key) != *normalized;
-        found->draft.insert(key, *normalized);
+        SetDraft(*found, *field, *normalized);
         if (changed) ClearDependents(*found, key);
     }
     return true;

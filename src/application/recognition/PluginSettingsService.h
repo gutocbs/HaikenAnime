@@ -53,6 +53,8 @@ private:
     /// Returns the plugin when it may be changed; otherwise nullptr with a message.
     PluginState *Writable(const QString &pluginId, QString &error);
     static void ClearDependents(PluginState &state, const QString &key);
+    /// A value equal to the saved one leaves the draft.
+    static void SetDraft(PluginState &state, const PluginSettingField &field, const QVariant &value);
 
     IPluginSettingsRepository &repository_;
     IPluginSecretStore &secrets_;
