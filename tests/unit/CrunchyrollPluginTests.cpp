@@ -8,7 +8,7 @@
 namespace {
 const QDateTime Start(QDate(2026, 12, 25), QTime(20, 0), QTimeZone::UTC);
 
-CrunchyrollHistory HistoryAt(const int playhead, const int playedAt = 0) {
+CrunchyrollHistory HistoryAt(const int playhead, const int playedAt = -3600) {
     return {.items = {{.contentId = QStringLiteral("A"),
                        .kind = CrunchyrollKind::Episode,
                        .seriesTitle = QStringLiteral("Frieren"),
@@ -401,7 +401,7 @@ void CrunchyrollPluginTests::newLoginStartsFromANewReference() {
     QCOMPARE(fixture.bridge.histories.size(), 0);
 
     fixture.bridge.AnswerResume(CrunchyrollError::None, LoginFor("other-token", "other-profile", "Bia"));
-    fixture.bridge.AnswerHistory(CrunchyrollError::None, HistoryAt(1200, 60));
+    fixture.bridge.AnswerHistory(CrunchyrollError::None, HistoryAt(1200));
 
     QCOMPARE(fixture.recorder.events, QStringList{"closed"});
 }

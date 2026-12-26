@@ -18,7 +18,7 @@
 [[nodiscard]] std::optional<EpisodeCandidate> CandidateFor(const CrunchyrollHistoryItem &item);
 
 /// Turns consecutive watch histories into playback events. Only a changed playhead proves playback;
-/// the first history of a run is a reference and never counts.
+/// the first history of a run is a reference, except for an item played moments ago.
 class CrunchyrollPlaybackTracker final {
 public:
     static constexpr int PauseSeconds = 75;
@@ -49,6 +49,9 @@ private:
         QDateTime lastEvidenceAt;
     };
 
+    /// What was playing when observation began. A wrong computer clock only delays it to the next change.
+    [[nodiscard]] static std::optional<CrunchyrollHistoryItem> PlayingNow(const QList<CrunchyrollHistoryItem> &items,
+                                                                          const QDateTime &observedAt);
     [[nodiscard]] std::optional<CrunchyrollHistoryItem> LatestEvidence(
         const QList<CrunchyrollHistoryItem> &items) const;
     void StartSession(const CrunchyrollHistoryItem &item, const QDateTime &observedAt, IPlaybackObserver &observer);

@@ -11,12 +11,13 @@
 
 - Lê os 20 itens mais recentes do histórico do perfil conectado a cada **30 s** (configurável de 15 a 60 s). Vale para
   qualquer aparelho, enquanto o HaikenAnime está aberto.
-- A primeira leitura é só uma **referência**: nada do que já estava no histórico conta.
-- Só a **mudança da posição** do vídeo prova reprodução. A data do item, sozinha, não prova.
+- A primeira leitura é uma **referência**: o que já estava no histórico não conta. A exceção é o item reproduzido há
+  até 75 s, que aparece logo em "Assistindo agora". O tempo só passa a contar a partir dessa leitura.
+- Depois dela, só a **mudança da posição** do vídeo prova reprodução. A data do item, sozinha, não prova.
 
 | Situação | Condição | Evento |
 | --- | --- | --- |
-| Início | a posição de um item mudou, ou surgiu um item mais novo que a referência | `onSessionStarted` e `Playing` |
+| Início | a posição de um item mudou, surgiu um item mais novo que a referência, ou a primeira leitura trouxe um item de até 75 s atrás | `onSessionStarted` e `Playing` |
 | Reprodução | avanço coerente com o tempo passado (até 2×, com folga de 30 s) | `Playing` |
 | Pausa | 75 s sem mudança | `Paused`, com a hora da última mudança |
 | Salto manual | recuo ou avanço incoerente | `Paused` com a hora da última mudança, depois `Playing` |

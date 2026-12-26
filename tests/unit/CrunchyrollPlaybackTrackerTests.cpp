@@ -10,8 +10,9 @@ QDateTime At(const int seconds) {
     return Start.addSecs(seconds);
 }
 
+/// Played long before Start unless told otherwise, so the first history is only a reference.
 CrunchyrollHistoryItem Item(const int playhead, const QString &contentId = QStringLiteral("A"),
-                            const int playedAt = 0) {
+                            const int playedAt = -3600) {
     return {.contentId = contentId,
             .kind = CrunchyrollKind::Episode,
             .seriesTitle = QStringLiteral("Frieren"),
@@ -70,6 +71,10 @@ class CrunchyrollPlaybackTrackerTests final : public QObject {
 
 private slots:
     void firstHistoryIsOnlyAReference();
+    void firstHistoryReportsWhatIsPlayingNow();
+    void firstHistoryChecksThePlayedTime_data();
+    void firstHistoryChecksThePlayedTime();
+    void stoppedBeforeTheFirstHistoryCountsNothing();
     void playheadChangeStartsASession();
     void newItemAfterTheReferenceStartsASession();
     void olderItemEnteringTheHistoryIsNotEvidence();
@@ -102,6 +107,41 @@ void CrunchyrollPlaybackTrackerTests::firstHistoryIsOnlyAReference() {
     QVERIFY(fixture.recorder.events.isEmpty());
 }
 
+void CrunchyrollPlaybackTrackerTests::firstHistoryReportsWhatIsPlayingNow() {
+    Fixture fixture;
+    fixture.Poll(0, {Item(700, "A", -20), Item(100, "B", -4000)});
+    fixture.Poll(30, {Item(730, "A", 10), Item(100, "B", -4000)});
+
+    QCOMPARE(fixture.recorder.events, QStringList({"started A", "playing 0", "playing 30"}));
+}
+
+void CrunchyrollPlaybackTrackerTests::firstHistoryChecksThePlayedTime_data() {
+    QTest::addColumn<int>("playedAt");
+    QTest::addColumn<bool>("playing");
+    QTest::newRow("one update ago") << -30 << true;
+    QTest::newRow("last accepted second") << -75 << true;
+    QTest::newRow("too old") << -76 << false;
+    QTest::newRow("computer clock slightly late") << 75 << true;
+    QTest::newRow("computer clock wrong") << 76 << false;
+}
+
+void CrunchyrollPlaybackTrackerTests::firstHistoryChecksThePlayedTime() {
+    QFETCH(int, playedAt);
+    QFETCH(bool, playing);
+    Fixture fixture;
+    fixture.Poll(0, {Item(700, "A", playedAt)});
+
+    QCOMPARE(!fixture.recorder.events.isEmpty(), playing);
+}
+
+void CrunchyrollPlaybackTrackerTests::stoppedBeforeTheFirstHistoryCountsNothing() {
+    Fixture fixture;
+    for (const int seconds : {0, 30, 60, 90}) fixture.Poll(seconds, {Item(700, "A", -20)});
+
+    // Paused with the time of the start: no playback was proved after it.
+    QCOMPARE(fixture.recorder.events, QStringList({"started A", "playing 0", "paused 0"}));
+}
+
 void CrunchyrollPlaybackTrackerTests::playheadChangeStartsASession() {
     Fixture fixture;
     fixture.Poll(0, 700);
@@ -126,15 +166,15 @@ void CrunchyrollPlaybackTrackerTests::newItemAfterTheReferenceStartsASession() {
 
 void CrunchyrollPlaybackTrackerTests::olderItemEnteringTheHistoryIsNotEvidence() {
     Fixture fixture;
-    fixture.Poll(0, {Item(700, "A", 0)});
-    fixture.Poll(30, {Item(700, "A", 0), Item(100, "B", -500)});
+    fixture.Poll(0, {Item(700)});
+    fixture.Poll(30, {Item(700), Item(100, "B", -7200)});
 
     QVERIFY(fixture.recorder.events.isEmpty());
 }
 
 void CrunchyrollPlaybackTrackerTests::datePlayedAloneIsNotEvidence() {
     Fixture fixture;
-    fixture.Poll(0, {Item(700, "A", 0)});
+    fixture.Poll(0, {Item(700)});
     fixture.Poll(30, {Item(700, "A", 30)});
 
     QVERIFY(fixture.recorder.events.isEmpty());
@@ -212,8 +252,8 @@ void CrunchyrollPlaybackTrackerTests::seekIsNotCounted() {
 
 void CrunchyrollPlaybackTrackerTests::anotherEpisodeReplacesTheSession() {
     Fixture fixture;
-    fixture.Poll(0, {Item(700, "A", 0), Item(10, "B", -60)});
-    fixture.Poll(30, {Item(730, "A", 30), Item(10, "B", -60)});
+    fixture.Poll(0, {Item(700), Item(10, "B", -7200)});
+    fixture.Poll(30, {Item(730, "A", 30), Item(10, "B", -7200)});
     fixture.Poll(60, {Item(40, "B", 60), Item(730, "A", 30)});
 
     QCOMPARE(fixture.recorder.events,
@@ -222,7 +262,7 @@ void CrunchyrollPlaybackTrackerTests::anotherEpisodeReplacesTheSession() {
 
 void CrunchyrollPlaybackTrackerTests::mostRecentItemWins() {
     Fixture fixture;
-    fixture.Poll(0, {Item(700, "A", 0), Item(10, "B", 0)});
+    fixture.Poll(0, {Item(700), Item(10, "B")});
     fixture.Poll(30, {Item(730, "A", 20), Item(40, "B", 30)});
     fixture.Poll(60, {Item(730, "A", 20), Item(70, "B", 60)});
 
@@ -269,9 +309,9 @@ void CrunchyrollPlaybackTrackerTests::suspendedComputerDoesNotCount() {
 
 void CrunchyrollPlaybackTrackerTests::duplicatedItemUsesTheMostRecent() {
     Fixture fixture;
-    fixture.Poll(0, {Item(700, "A", 0), Item(100, "A", -900)});
-    fixture.Poll(30, {Item(100, "A", -900), Item(730, "A", 30)});
-    fixture.Poll(60, {Item(760, "A", 60), Item(100, "A", -900)});
+    fixture.Poll(0, {Item(700), Item(100, "A", -7200)});
+    fixture.Poll(30, {Item(100, "A", -7200), Item(730, "A", 30)});
+    fixture.Poll(60, {Item(760, "A", 60), Item(100, "A", -7200)});
 
     QCOMPARE(fixture.recorder.events, QStringList({"started A", "playing 30", "playing 60"}));
 }

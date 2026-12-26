@@ -1,6 +1,7 @@
 #include "CrunchyrollPlaybackTracker.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 namespace {
@@ -39,6 +40,7 @@ void CrunchyrollPlaybackTracker::Apply(const QList<CrunchyrollHistoryItem> &item
     const auto current = LatestById(items);
     if (!reference_) {
         reference_ = current;
+        if (const auto playing = PlayingNow(current.values(), observedAt)) StartSession(*playing, observedAt, observer);
         return;
     }
     // Checked before new evidence: hours without polling (suspended computer) end the old session.
@@ -76,6 +78,16 @@ void CrunchyrollPlaybackTracker::Reset() {
 }
 
 std::optional<CrunchyrollHistoryItem> CrunchyrollPlaybackTracker::LatestEvidence(
+std::optional<CrunchyrollHistoryItem> CrunchyrollPlaybackTracker::PlayingNow(
+    const QList<CrunchyrollHistoryItem> &items, const QDateTime &observedAt) {
+    std::optional<CrunchyrollHistoryItem> latest;
+    for (const auto &item : items) {
+        if (std::abs(item.datePlayed.secsTo(observedAt)) > PauseSeconds) continue;
+        if (!latest || item.datePlayed > latest->datePlayed) latest = item;
+    }
+    return latest;
+}
+
     const QList<CrunchyrollHistoryItem> &items) const {
     QDateTime newestReference;
     for (const auto &item : *reference_) {
