@@ -52,6 +52,8 @@ private slots:
     void planningMediaMovesToCurrent();
     void episodeBeyondKnownTotalIsUncertain();
     void unknownTotalAcceptsAnyUnseenEpisode();
+    void specialOfAKnownSeriesKeepsProgress();
+    void unidentifiedSpecialIsUncertain();
 
 private:
     FakeMediaProgressReader reader;
@@ -170,6 +172,28 @@ void ProgressDecisionServiceTests::unknownTotalAcceptsAnyUnseenEpisode() {
 
     QCOMPARE(decision.kind, ProgressDecisionKind::MarkWatched);
     QCOMPARE(decision.updated->ListStatus, UserListStatus::Current);
+}
+
+void ProgressDecisionServiceTests::specialOfAKnownSeriesKeepsProgress() {
+    reader.library.insert(21, onePiece(5));
+    const ProgressDecisionService service(reader, RecognitionPolicy());
+
+    const auto decision = service.evaluate(EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .mediaId = 21,
+                                                                     .specialLabel = QStringLiteral("13.5"),
+                                                                     .confidence = 0.9}).value());
+
+    QCOMPARE(decision.kind, ProgressDecisionKind::SpecialWatched);
+    QVERIFY(!decision.updated.has_value());
+}
+
+void ProgressDecisionServiceTests::unidentifiedSpecialIsUncertain() {
+    const ProgressDecisionService service(reader, RecognitionPolicy());
+
+    const auto decision = service.evaluate(
+        EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .confidence = 0.9}).value());
+
+    QCOMPARE(decision.kind, ProgressDecisionKind::Uncertain);
+    QCOMPARE(decision.reason, QStringLiteral("media-not-identified"));
 }
 
 QTEST_MAIN(ProgressDecisionServiceTests)

@@ -53,7 +53,7 @@ class RecordingObserver final : public IPlaybackObserver {
 public:
     void onSessionStarted(const PlaybackSession &session, const EpisodeCandidate &candidate) override {
         started.append(session);
-        episodes.append(candidate.episode());
+        episodes.append(candidate.episode().value_or(0));
     }
     void onSessionUpdated(const PlaybackSessionId &, const PlaybackSnapshot &snapshot) override {
         snapshots.append(snapshot);

@@ -18,7 +18,8 @@ public:
     virtual bool find(int mediaId, std::optional<Media> &media, QString &error) = 0;
 };
 
-enum class ProgressDecisionKind { AlreadyWatched, MarkWatched, Uncertain, Ignored };
+/// SpecialWatched: the series is known, but the item has no episode number, so progress stays as it is.
+enum class ProgressDecisionKind { AlreadyWatched, MarkWatched, Uncertain, Ignored, SpecialWatched };
 
 struct ProgressDecision final {
     ProgressDecisionKind kind = ProgressDecisionKind::Ignored;

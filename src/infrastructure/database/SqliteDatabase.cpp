@@ -12,7 +12,7 @@
 #include <utility>
 
 namespace {
-constexpr int LatestSchemaVersion = 26;
+constexpr int LatestSchemaVersion = 27;
 
 bool ExecuteMigrationScript(QSqlQuery &query, const QString &path, QString &error) {
     QFile file(path);
@@ -34,7 +34,8 @@ bool ExecuteMigrationScript(QSqlQuery &query, const QString &path, QString &erro
 
 /// One idempotent step of the schema chain. Every step runs on every start, in order, inside one transaction.
 struct MigrationStep final {
-    enum class Kind { Script, AddColumn, MarkVersion, RebuildLocalFilesWithRecognitionConstraint };
+    enum class Kind { Script, AddColumn, MarkVersion, RebuildLocalFilesWithRecognitionConstraint,
+                      RebuildRecognitionRecordWithOptionalEpisode };
     Kind kind = Kind::Script;
     /// Script name under :/sqlite/migrations, without the .sql extension.
     QString script;
@@ -136,6 +137,8 @@ const QList<MigrationStep> &MigrationSteps() {
         Script(QStringLiteral("025-create-recognition-history")),
         MarkVersion(25),
         AddColumn(QStringLiteral("user_preferences"), QStringLiteral("library_roots"), QStringLiteral("026-add-library-roots-preference")),
+        MarkVersion(26),
+        {.kind = MigrationStep::Kind::RebuildRecognitionRecordWithOptionalEpisode},
         MarkVersion(LatestSchemaVersion),
     };
     return steps;
@@ -170,6 +173,24 @@ bool RebuildLocalFilesWithRecognitionConstraint(QSqlQuery &query, QString &error
     return true;
 }
 
+// Version 27 recreates recognition_record because SQLite cannot drop the NOT NULL of its episode column.
+bool RebuildRecognitionRecordWithOptionalEpisode(QSqlQuery &query, QString &error) {
+    bool rebuilt = false;
+    if (!HasColumn(query, QStringLiteral("recognition_record"), QStringLiteral("special_label"), rebuilt, error)) {
+        return false;
+    }
+    if (rebuilt) return true;
+    // The legacy indexes keep their names until the legacy table is dropped, so the new ones come last.
+    for (const auto &script : {QStringLiteral("027-rename-legacy-recognition-record-table"),
+                               QStringLiteral("027-create-recognition-record-with-optional-episode"),
+                               QStringLiteral("027-copy-legacy-recognition-records"),
+                               QStringLiteral("027-drop-legacy-recognition-record-table"),
+                               QStringLiteral("027-create-recognition-record-indexes")}) {
+        if (!ExecuteMigrationScript(query, MigrationScriptPath(script), error)) return false;
+    }
+    return true;
+}
+
 bool RunMigrationStep(QSqlQuery &query, const MigrationStep &step, QString &error) {
     switch (step.kind) {
     case MigrationStep::Kind::Script:
@@ -187,6 +208,8 @@ bool RunMigrationStep(QSqlQuery &query, const MigrationStep &step, QString &erro
         return false;
     case MigrationStep::Kind::RebuildLocalFilesWithRecognitionConstraint:
         return RebuildLocalFilesWithRecognitionConstraint(query, error);
+    case MigrationStep::Kind::RebuildRecognitionRecordWithOptionalEpisode:
+        return RebuildRecognitionRecordWithOptionalEpisode(query, error);
     }
     return false;
 }

@@ -57,8 +57,8 @@ class TitleResolver final : public IEpisodeCandidateResolver {
 public:
     EpisodeCandidate resolve(const EpisodeCandidate &candidate) override {
         if (candidate.mediaId() || candidate.title() != QStringLiteral("One Piece")) return candidate;
-        return EpisodeCandidate::create(candidate.title(), 21, candidate.season(), candidate.episode(),
-                                        candidate.confidence()).value();
+        return EpisodeCandidate::create({.title = candidate.title(), .mediaId = 21, .season = candidate.season(),
+                                         .episode = candidate.episode(), .confidence = candidate.confidence()}).value();
     }
 };
 
@@ -309,7 +309,7 @@ void EpisodeRecognitionServiceTests::catalogResolverMatchesTitleToMedia() {
     const auto resolved = catalogResolver.resolve(onePiece(6));
 
     QCOMPARE(resolved.mediaId(), std::optional<int>(21));
-    QCOMPARE(resolved.episode(), 6);
+    QCOMPARE(resolved.episode(), std::optional<int>(6));
 }
 
 void EpisodeRecognitionServiceTests::catalogResolverKeepsUnknownTitlesUnresolved() {

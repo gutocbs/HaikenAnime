@@ -365,7 +365,7 @@ void CrunchyrollPlaybackTrackerTests::candidateUsesTheOriginalNumbers() {
     QVERIFY(candidate.has_value());
     QCOMPARE(candidate->title(), QStringLiteral("Frieren"));
     QCOMPARE(candidate->season(), 1);
-    QCOMPARE(candidate->episode(), 3);
+    QCOMPARE(candidate->episode(), std::optional<int>(3));
     QCOMPARE(candidate->confidence(), 0.9);
 
     auto item = Item(700);

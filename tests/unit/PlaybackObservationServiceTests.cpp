@@ -29,10 +29,10 @@ struct Recorder {
 
     ObservationCallbacks callbacks() {
         return {.completed = [this](const PlaybackSession &, const EpisodeCandidate &value) {
-                    completedEpisodes.append(value.episode());
+                    completedEpisodes.append(value.episode().value_or(0));
                 },
                 .incomplete = [this](const PlaybackSession &, const EpisodeCandidate &value, const StopReason reason) {
-                    incomplete.append({value.episode(), reason});
+                    incomplete.append({value.episode().value_or(0), reason});
                 }};
     }
 };

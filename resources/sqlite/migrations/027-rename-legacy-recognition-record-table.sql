@@ -1,0 +1,1 @@
+ALTER TABLE recognition_record RENAME TO recognition_record_legacy_number;

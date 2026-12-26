@@ -20,7 +20,9 @@ enum class RecognitionStatus {
     /// A manual removal from the personal list (only manual history entries use it).
     Removed,
     /// A manual edit that lowered the progress (only manual history entries use it).
-    ProgressReduced
+    ProgressReduced,
+    /// A special without an episode number of a known series: watched, but it is not series progress.
+    SpecialWatched
 };
 
 /// AniList synchronization state of the local progress change made by a recognition.

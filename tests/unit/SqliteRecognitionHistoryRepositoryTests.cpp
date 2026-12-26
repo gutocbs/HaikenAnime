@@ -41,6 +41,7 @@ private slots:
     void findsQueuedProgressReachingTheEpisode();
     void findSkipsCorruptedRowsAndStillFillsThePage();
     void ignoresSupersededAndOtherProgressWhenLookingForQueuedProgress();
+    void roundTripsASpecialWithoutNumber();
 
 private:
     std::unique_ptr<QTemporaryDir> directory;
@@ -79,7 +80,7 @@ void SqliteRecognitionHistoryRepositoryTests::insertAssignsIdAndRoundTripsFields
     QCOMPARE(stored.candidate().title(), QStringLiteral("One Piece"));
     QCOMPARE(stored.candidate().mediaId(), std::optional<int>(21));
     QCOMPARE(stored.candidate().season(), std::optional<int>(1));
-    QCOMPARE(stored.candidate().episode(), 6);
+    QCOMPARE(stored.candidate().episode(), std::optional<int>(6));
     QCOMPARE(stored.candidate().confidence(), 0.9);
     QCOMPARE(stored.status(), RecognitionStatus::MarkedWatched);
     QCOMPARE(stored.syncState(), RecognitionSyncState::Pending);
@@ -369,6 +370,29 @@ void SqliteRecognitionHistoryRepositoryTests::findSkipsCorruptedRowsAndStillFill
     QCOMPARE(found.size(), 2);
     QCOMPARE(found[0].id(), ids[3]);
     QCOMPARE(found[1].id(), ids[1]);
+}
+
+void SqliteRecognitionHistoryRepositoryTests::roundTripsASpecialWithoutNumber() {
+    auto repository = repositoryFor(*database);
+    const PlaybackSession session{.id = PlaybackSessionId::create(QStringLiteral("plex"), QStringLiteral("s")).value()};
+    auto record = RecognitionRecord::create(
+        session, EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .mediaId = 21,
+                                           .specialLabel = QStringLiteral("13.5"), .confidence = 0.9}).value(), Created);
+    QVERIFY(record.transitionTo(RecognitionStatus::SpecialWatched, Created));
+    QString error;
+    QVERIFY2(repository.insert(record, error), qPrintable(error));
+    QVERIFY2(repository.update(record, error), qPrintable(error));
+    QList<RecognitionRecord> found;
+
+    QVERIFY(repository.find({.recordId = record.id()}, found, error));
+
+    QCOMPARE(found.size(), 1);
+    QVERIFY(!found.first().candidate().episode().has_value());
+    QCOMPARE(found.first().candidate().specialLabel(), QStringLiteral("13.5"));
+    QCOMPARE(found.first().status(), RecognitionStatus::SpecialWatched);
+    QVERIFY(!found.first().correction().has_value());
+    QVERIFY(repository.find({.mediaId = 21, .maxEpisode = 99}, found, error));
+    QVERIFY(found.isEmpty());
 }
 
 QTEST_MAIN(SqliteRecognitionHistoryRepositoryTests)

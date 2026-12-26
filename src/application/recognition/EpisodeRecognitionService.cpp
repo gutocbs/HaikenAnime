@@ -22,9 +22,9 @@ EpisodeCandidate CatalogEpisodeCandidateResolver::resolve(const EpisodeCandidate
     // Only an association carries a media id.
     const auto match = LocalMediaResolver().resolve(recognition, catalog_);
     if (match.mediaId <= 0) return candidate;
-    return EpisodeCandidate::create(candidate.title(), match.mediaId, candidate.season(), candidate.episode(),
-                                    candidate.confidence())
-        .value_or(candidate);
+    auto associated = candidate.data();
+    associated.mediaId = match.mediaId;
+    return EpisodeCandidate::create(std::move(associated)).value_or(candidate);
 }
 
 void CatalogEpisodeCandidateResolver::invalidate() {

@@ -34,7 +34,8 @@ void BindCandidates(QSqlQuery &query, const RecognitionRecord &record) {
     query.bindValue(QStringLiteral(":title"), RequiredText(candidate.title()));
     query.bindValue(QStringLiteral(":media_id"), OptionalInt(candidate.mediaId()));
     query.bindValue(QStringLiteral(":season"), OptionalInt(candidate.season()));
-    query.bindValue(QStringLiteral(":episode"), candidate.episode());
+    query.bindValue(QStringLiteral(":episode"), OptionalInt(candidate.episode()));
+    query.bindValue(QStringLiteral(":special_label"), RequiredText(candidate.specialLabel()));
     query.bindValue(QStringLiteral(":confidence"), candidate.confidence());
 
     const auto &correction = record.correction();
@@ -60,11 +61,14 @@ void BindState(QSqlQuery &query, const RecognitionRecord &record) {
 }
 
 std::optional<RecognitionRecord> ReadRecord(const QSqlQuery &query) {
-    const auto candidate = EpisodeCandidate::create(query.value(QStringLiteral("title")).toString(),
-                                                    ReadOptionalInt(query.value(QStringLiteral("media_id"))),
-                                                    ReadOptionalInt(query.value(QStringLiteral("season"))),
-                                                    query.value(QStringLiteral("episode")).toInt(),
-                                                    query.value(QStringLiteral("confidence")).toDouble());
+    const auto candidate = EpisodeCandidate::create({
+        .title = query.value(QStringLiteral("title")).toString(),
+        .mediaId = ReadOptionalInt(query.value(QStringLiteral("media_id"))),
+        .season = ReadOptionalInt(query.value(QStringLiteral("season"))),
+        .episode = ReadOptionalInt(query.value(QStringLiteral("episode"))),
+        .specialLabel = query.value(QStringLiteral("special_label")).toString(),
+        .confidence = query.value(QStringLiteral("confidence")).toDouble(),
+    });
     std::optional<EpisodeCandidate> correction;
     if (!query.value(QStringLiteral("correction_episode")).isNull()) {
         correction = EpisodeCandidate::create(query.value(QStringLiteral("correction_title")).toString(),

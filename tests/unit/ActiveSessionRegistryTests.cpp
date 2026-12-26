@@ -37,7 +37,7 @@ void ActiveSessionRegistryTests::startAddsSessionAndNotifies() {
     registry.start(session(QStringLiteral("a")), candidate(1));
 
     QCOMPARE(registry.sessions().size(), 1);
-    QCOMPARE(registry.sessions().first().candidate.episode(), 1);
+    QCOMPARE(registry.sessions().first().candidate.episode(), std::optional<int>(1));
     QCOMPARE(changes, 1);
 }
 
@@ -84,7 +84,7 @@ void ActiveSessionRegistryTests::sameSessionNewEpisodeReplacesEntry() {
     registry.start(session(QStringLiteral("a")), candidate(2));
 
     QCOMPARE(registry.sessions().size(), 1);
-    QCOMPARE(registry.sessions().first().candidate.episode(), 2);
+    QCOMPARE(registry.sessions().first().candidate.episode(), std::optional<int>(2));
 }
 
 void ActiveSessionRegistryTests::ignoresDetailsForUnknownSession() {

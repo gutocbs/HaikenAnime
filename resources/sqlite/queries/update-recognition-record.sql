@@ -3,6 +3,7 @@ UPDATE recognition_record SET
     media_id = :media_id,
     season = :season,
     episode = :episode,
+    special_label = :special_label,
     confidence = :confidence,
     correction_title = :correction_title,
     correction_media_id = :correction_media_id,

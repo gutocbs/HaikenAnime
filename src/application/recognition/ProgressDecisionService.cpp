@@ -24,7 +24,8 @@ ProgressDecision ProgressDecisionService::evaluate(const EpisodeCandidate &candi
         return {.kind = ProgressDecisionKind::Ignored, .reason = QStringLiteral("media-not-in-library")};
     }
 
-    const int episode = candidate.episode();
+    if (!candidate.episode().has_value()) return {.kind = ProgressDecisionKind::SpecialWatched, .previous = media};
+    const int episode = *candidate.episode();
     if (episode <= media->ConsumedChapters) {
         return {.kind = ProgressDecisionKind::AlreadyWatched, .previous = media};
     }

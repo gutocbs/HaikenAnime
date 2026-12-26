@@ -49,6 +49,9 @@ std::optional<RecognitionRecord> RecognitionHistoryService::record(const Playbac
     case ProgressDecisionKind::AlreadyWatched:
         record.transitionTo(RecognitionStatus::AlreadyWatched, now());
         break;
+    case ProgressDecisionKind::SpecialWatched:
+        record.transitionTo(RecognitionStatus::SpecialWatched, now());
+        break;
     case ProgressDecisionKind::Uncertain:
     case ProgressDecisionKind::Ignored:
         // Unknown media stays visible as uncertain so the user can pick the right anime.
@@ -227,8 +230,8 @@ bool RecognitionHistoryService::remove(const qint64 recordId, QString &error) {
         || record->syncState() == RecognitionSyncState::Failed;
     const auto &candidate = record->effectiveCandidate();
     std::optional<QueuedProgress> queued;
-    if (appliedProgress && awaitingSync && candidate.mediaId()) {
-        queued = QueuedProgress{.mediaId = *candidate.mediaId(), .episode = candidate.episode()};
+    if (appliedProgress && awaitingSync && candidate.mediaId() && candidate.episode()) {
+        queued = QueuedProgress{.mediaId = *candidate.mediaId(), .episode = *candidate.episode()};
     }
     if (!repository_.remove(recordId, queued, error)) {
         if (error.isEmpty()) error = QStringLiteral("Recognition record %1 could not be removed.").arg(recordId);
@@ -249,9 +252,9 @@ bool RecognitionHistoryService::recoverInterrupted(QString &error) {
         // Failed means the drain already saw the change; only a never-queued Pending sync is a lie.
         if (record.syncState() != RecognitionSyncState::Pending) continue;
         const auto &candidate = record.effectiveCandidate();
-        if (!candidate.mediaId()) continue;
+        if (!candidate.mediaId() || !candidate.episode()) continue;
         bool queued = false;
-        if (!repository_.hasQueuedProgress({.mediaId = *candidate.mediaId(), .episode = candidate.episode()}, queued,
+        if (!repository_.hasQueuedProgress({.mediaId = *candidate.mediaId(), .episode = *candidate.episode()}, queued,
                                            error)) {
             return false;
         }

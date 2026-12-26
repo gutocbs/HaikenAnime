@@ -18,7 +18,7 @@ QVariant RecognitionListModel::data(const QModelIndex &index, const int role) co
     }
     case MediaIdRole: return candidate.mediaId() ? QVariant(*candidate.mediaId()) : QVariant();
     case SeasonRole: return candidate.season() ? QVariant(*candidate.season()) : QVariant();
-    case EpisodeRole: return candidate.episode();
+    case EpisodeRole: return candidate.episode() ? QVariant(*candidate.episode()) : QVariant();
     case StatusRole: return ToString(record.status());
     case PluginRole: return record.sessionId().pluginId();
     case UserRole: return record.userId();

@@ -61,6 +61,11 @@ private slots:
     void restoreRebuildsStoredRecord();
     void restoreRejectsInvalidStoredData();
     void episodeDetailsDefaultEmptyAndCompareByValue();
+    void candidateWithoutNumberIsValidWithATitle();
+    void numberedEpisodeKeyIgnoresTheSpecialFields();
+    void specialsOfTheSameSeriesHaveDifferentKeys();
+    void correctionRequiresAnEpisodeNumber();
+    void specialWatchedIsAnOutcomeWithAStableName();
 };
 
 void RecognitionDomainTests::policyDefaultsToThreeMinutes() {
@@ -152,8 +157,8 @@ void RecognitionDomainTests::recordStartsPendingWithOriginalCandidate() {
     const auto record = RecognitionRecord::create(session(), candidate(1), at(0));
 
     QCOMPARE(record.status(), RecognitionStatus::Pending);
-    QCOMPARE(record.candidate().episode(), 1);
-    QCOMPARE(record.effectiveCandidate().episode(), 1);
+    QCOMPARE(record.candidate().episode(), std::optional<int>(1));
+    QCOMPARE(record.effectiveCandidate().episode(), std::optional<int>(1));
     QCOMPARE(record.createdAt(), at(0));
     QCOMPARE(record.updatedAt(), at(0));
     QCOMPARE(record.sessionId(), session().id);
@@ -194,7 +199,7 @@ void RecognitionDomainTests::recordCorrectsAMarkedWatchedRecognition() {
 
     QVERIFY(record.correct(candidate(2), at(4)));
     QCOMPARE(record.status(), RecognitionStatus::Corrected);
-    QCOMPARE(record.effectiveCandidate().episode(), 2);
+    QCOMPARE(record.effectiveCandidate().episode(), std::optional<int>(2));
     QCOMPARE(record.updatedAt(), at(4));
 }
 
@@ -205,9 +210,9 @@ void RecognitionDomainTests::recordCorrectionKeepsOriginalCandidate() {
     QVERIFY(record.correct(candidate(2), at(5)));
 
     QCOMPARE(record.status(), RecognitionStatus::Corrected);
-    QCOMPARE(record.candidate().episode(), 1);
+    QCOMPARE(record.candidate().episode(), std::optional<int>(1));
     QVERIFY(record.correction().has_value());
-    QCOMPARE(record.effectiveCandidate().episode(), 2);
+    QCOMPARE(record.effectiveCandidate().episode(), std::optional<int>(2));
     QCOMPARE(record.updatedAt(), at(5));
 }
 
@@ -312,7 +317,7 @@ void RecognitionDomainTests::restoreRebuildsStoredRecord() {
     QCOMPARE(record->id(), 7);
     QCOMPARE(record->sessionId().key(), QStringLiteral("plex:abc"));
     QCOMPARE(record->status(), RecognitionStatus::Corrected);
-    QCOMPARE(record->effectiveCandidate().episode(), 5);
+    QCOMPARE(record->effectiveCandidate().episode(), std::optional<int>(5));
     QCOMPARE(record->diagnostic(), QStringLiteral("manual"));
     QCOMPARE(record->syncState(), RecognitionSyncState::Failed);
     QCOMPARE(record->syncError(), QStringLiteral("network"));
@@ -341,6 +346,61 @@ void RecognitionDomainTests::episodeDetailsDefaultEmptyAndCompareByValue() {
     second.summary = QStringLiteral("B");
     QVERIFY(first != second);
     QVERIFY(session().details == EpisodeDetails{});
+}
+
+void RecognitionDomainTests::candidateWithoutNumberIsValidWithATitle() {
+    const auto special = EpisodeCandidate::create({.title = QStringLiteral("One Piece"),
+                                                   .specialLabel = QStringLiteral(" 13.5 "),
+                                                   .specificTitles = {QStringLiteral(" Recap "), QStringLiteral(" ")},
+                                                   .confidence = 0.9});
+
+    QVERIFY(special.has_value());
+    QVERIFY(!special->episode().has_value());
+    QCOMPARE(special->specialLabel(), QStringLiteral("13.5"));
+    QCOMPARE(special->specificTitles(), QStringList{QStringLiteral("Recap")});
+    QVERIFY(!special->isMovie());
+    QVERIFY(!special->isSingleEpisode());
+    QVERIFY(!EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .episode = 0, .confidence = 0.9}));
+}
+
+void RecognitionDomainTests::numberedEpisodeKeyIgnoresTheSpecialFields() {
+    const auto numbered = EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .mediaId = 21, .season = 1,
+                                                    .episode = 5, .specialLabel = QStringLiteral("5"),
+                                                    .specificTitles = {QStringLiteral("Arc")}, .confidence = 0.9});
+
+    QCOMPARE(numbered->episodeKey(), QStringLiteral("media:21|s1|e5"));
+}
+
+void RecognitionDomainTests::specialsOfTheSameSeriesHaveDifferentKeys() {
+    const auto key = [](const QString &label, const QString &title) {
+        return EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .mediaId = 21, .specialLabel = label,
+                                         .specificTitles = {title}, .confidence = 0.9})->episodeKey();
+    };
+
+    QVERIFY(key(QStringLiteral("13.5"), {}) != key(QStringLiteral("SP1"), {}));
+    QVERIFY(key({}, QStringLiteral("Recap")) != key({}, QStringLiteral("Beach")));
+    QCOMPARE(key({}, QStringLiteral("Recap")), key({}, QStringLiteral("RECAP")));
+}
+
+void RecognitionDomainTests::correctionRequiresAnEpisodeNumber() {
+    auto record = RecognitionRecord::create(session(), candidate(1), at(0));
+    QVERIFY(record.transitionTo(RecognitionStatus::Uncertain, at(1)));
+    const auto special = EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .confidence = 1.0}).value();
+
+    QVERIFY(!record.correct(special, at(2)));
+
+    QCOMPARE(record.status(), RecognitionStatus::Uncertain);
+    QVERIFY(!record.correction().has_value());
+}
+
+void RecognitionDomainTests::specialWatchedIsAnOutcomeWithAStableName() {
+    auto record = RecognitionRecord::create(session(), candidate(1), at(0));
+
+    QVERIFY(record.transitionTo(RecognitionStatus::SpecialWatched, at(1)));
+    QVERIFY(!record.transitionTo(RecognitionStatus::MarkedWatched, at(2)));
+    QCOMPARE(ToString(RecognitionStatus::SpecialWatched), QStringLiteral("special-watched"));
+    QCOMPARE(RecognitionStatusFromString(QStringLiteral("special-watched")),
+             std::optional<RecognitionStatus>(RecognitionStatus::SpecialWatched));
 }
 
 QTEST_MAIN(RecognitionDomainTests)

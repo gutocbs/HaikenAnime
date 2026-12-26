@@ -1,0 +1,1 @@
+DROP TABLE recognition_record_legacy_number;

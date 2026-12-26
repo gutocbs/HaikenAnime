@@ -164,6 +164,7 @@ private slots:
     void manualEditWithTheSameProgressRecordsNothing();
     void manualProgressDecreaseIsRecordedAsReduced();
     void manualRemovalIsRecordedAndAwaitsItsSync();
+    void specialIsRecordedWithoutProgressOrSync();
 
 private:
     FakeHistoryRepository repository;
@@ -295,7 +296,7 @@ void RecognitionHistoryServiceTests::correctionAppliesCorrectedProgress() {
 
     const auto stored = repository.records.first();
     QCOMPARE(stored.status(), RecognitionStatus::Corrected);
-    QCOMPARE(stored.effectiveCandidate().episode(), 6);
+    QCOMPARE(stored.effectiveCandidate().episode(), std::optional<int>(6));
     QCOMPARE(stored.syncState(), RecognitionSyncState::Pending);
     QCOMPARE(progress.applied, (QList<QPair<int, int>>{{5, 6}}));
 }
@@ -496,7 +497,7 @@ void RecognitionHistoryServiceTests::manualProgressIncreaseIsRecordedAsMarkedWat
     QVERIFY2(record.has_value(), qPrintable(error));
     QCOMPARE(record->sessionId().pluginId(), ManualPluginId);
     QCOMPARE(record->status(), RecognitionStatus::MarkedWatched);
-    QCOMPARE(record->candidate().episode(), 5);
+    QCOMPARE(record->candidate().episode(), std::optional<int>(5));
     QCOMPARE(record->candidate().mediaId(), std::optional<int>(21));
     QCOMPARE(record->syncState(), RecognitionSyncState::Pending);
     QCOMPARE(repository.records.size(), 1);
@@ -522,11 +523,11 @@ void RecognitionHistoryServiceTests::manualProgressDecreaseIsRecordedAsReduced()
     QVERIFY2(reduced.has_value(), qPrintable(error));
     QCOMPARE(reduced->sessionId().pluginId(), ManualPluginId);
     QCOMPARE(reduced->status(), RecognitionStatus::ProgressReduced);
-    QCOMPARE(reduced->candidate().episode(), 2);
+    QCOMPARE(reduced->candidate().episode(), std::optional<int>(2));
     QCOMPARE(reduced->syncState(), RecognitionSyncState::Pending);
     // The episode column requires >= 1, so a reset to 0 stores 1.
     QVERIFY2(reset.has_value(), qPrintable(error));
-    QCOMPARE(reset->candidate().episode(), 1);
+    QCOMPARE(reset->candidate().episode(), std::optional<int>(1));
     QVERIFY(progress.applied.isEmpty());
 }
 
@@ -538,11 +539,26 @@ void RecognitionHistoryServiceTests::manualRemovalIsRecordedAndAwaitsItsSync() {
     QVERIFY2(record.has_value(), qPrintable(error));
     QCOMPARE(record->sessionId().pluginId(), ManualPluginId);
     QCOMPARE(record->status(), RecognitionStatus::Removed);
-    QCOMPARE(record->candidate().episode(), 1);
+    QCOMPARE(record->candidate().episode(), std::optional<int>(1));
     QList<RecognitionRecord> awaiting;
     QVERIFY2(service->findAwaitingRemovalSync(21, awaiting, error), qPrintable(error));
     QCOMPARE(awaiting.size(), 1);
     QCOMPARE(awaiting.first().id(), record->id());
+}
+
+void RecognitionHistoryServiceTests::specialIsRecordedWithoutProgressOrSync() {
+    QString error;
+    const auto special = EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .mediaId = 21,
+                                                   .specialLabel = QStringLiteral("13.5"), .confidence = 0.9}).value();
+
+    const auto record = service->record(session(), special, {.kind = ProgressDecisionKind::SpecialWatched}, error);
+
+    QVERIFY2(record.has_value(), qPrintable(error));
+    QCOMPARE(record->status(), RecognitionStatus::SpecialWatched);
+    QCOMPARE(record->syncState(), RecognitionSyncState::NotRequired);
+    QVERIFY(progress.applied.isEmpty());
+    QVERIFY(service->remove(record->id(), error));
+    QVERIFY(!repository.removedQueuedProgress.has_value());
 }
 
 QTEST_MAIN(RecognitionHistoryServiceTests)

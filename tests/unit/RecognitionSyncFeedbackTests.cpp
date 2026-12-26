@@ -48,7 +48,7 @@ public:
             if (query.recordId && record->id() != *query.recordId) continue;
             if (!query.deduplicationKey.isEmpty() && record->deduplicationKey() != query.deduplicationKey) continue;
             if (query.mediaId && effective.mediaId() != query.mediaId) continue;
-            if (query.maxEpisode && effective.episode() > *query.maxEpisode) continue;
+            if (query.maxEpisode && (!effective.episode() || *effective.episode() > *query.maxEpisode)) continue;
             if (query.awaitingSync && !IsAwaitingSync(*record)) continue;
             if (found.size() >= query.limit) break;
             found.append(*record);

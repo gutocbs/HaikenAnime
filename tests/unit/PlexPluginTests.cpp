@@ -174,7 +174,7 @@ void PlexPluginTests::normalizesEpisodeCandidateFromMetadata() {
     const auto &candidate = observer.candidates.first();
     QCOMPARE(candidate.title(), QStringLiteral("One Piece"));
     QCOMPARE(candidate.season(), std::optional<int>(1));
-    QCOMPARE(candidate.episode(), 1);
+    QCOMPARE(candidate.episode(), std::optional<int>(1));
     QVERIFY(!candidate.mediaId().has_value());
     QCOMPARE(candidate.confidence(), PlexPlugin::StructuredMetadataConfidence);
     QCOMPARE(observer.updates.first().second.position, std::chrono::seconds(61));
@@ -210,7 +210,7 @@ void PlexPluginTests::nextEpisodeInSameSessionStartsAgain() {
     plugin.pollSessions();
 
     QCOMPARE(observer.started.size(), 2);
-    QCOMPARE(observer.candidates.at(1).episode(), 2);
+    QCOMPARE(observer.candidates.at(1).episode(), std::optional<int>(2));
     QVERIFY(observer.stops.isEmpty());
 }
 

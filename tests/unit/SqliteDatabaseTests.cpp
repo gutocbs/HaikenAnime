@@ -40,6 +40,7 @@ private slots:
     void migrationAddsExtendedMediaMetadataWithoutLosingExistingData();
     void migrationAddsAdultContentWithDisabledFallbackWithoutLosingExistingData();
     void migrationUpgradesRecognitionStateConstraintWithoutLosingExistingData();
+    void migrationUpgradesVersionTwentySixWithoutLosingHistory();
 };
 
 void SqliteDatabaseTests::opensAndCreatesDatabaseFile() {
@@ -114,7 +115,7 @@ void SqliteDatabaseTests::migrationIsIdempotent() {
     QSqlQuery query(database.connection());
     QVERIFY(query.exec(QStringLiteral("SELECT COUNT(*) FROM schema_version")));
     QVERIFY(query.next());
-    QCOMPARE(query.value(0).toInt(), 26);
+    QCOMPARE(query.value(0).toInt(), 27);
 }
 
 void SqliteDatabaseTests::ownerMigrationsPreserveExistingRowsWithDefaultOwner() {
@@ -302,16 +303,16 @@ void SqliteDatabaseTests::unrecordedVersionErrorNamesTheCurrentSchemaRange() {
     QSqlQuery query(database.connection());
     QVERIFY(query.exec(QStringLiteral("CREATE TABLE schema_version (version INTEGER PRIMARY KEY)")));
     QVERIFY(query.exec(QStringLiteral("CREATE TRIGGER reject_version BEFORE INSERT ON schema_version "
-                                      "WHEN NEW.version = 26 BEGIN SELECT RAISE(IGNORE); END")));
+                                      "WHEN NEW.version = 27 BEGIN SELECT RAISE(IGNORE); END")));
 
     QVERIFY(!database.migrate());
 
-    QVERIFY2(database.lastError().contains(QStringLiteral("1 through 26")), qPrintable(database.lastError()));
+    QVERIFY2(database.lastError().contains(QStringLiteral("1 through 27")), qPrintable(database.lastError()));
 }
 
 void SqliteDatabaseTests::migrationRollsBackWhenAVersionIsNotRecorded_data() {
     QTest::addColumn<int>("version");
-    for (int version = 1; version <= 26; ++version) QTest::addRow("version %d", version) << version;
+    for (int version = 1; version <= 27; ++version) QTest::addRow("version %d", version) << version;
 }
 
 void SqliteDatabaseTests::migrationRollsBackWhenAVersionIsNotRecorded() {
@@ -347,7 +348,7 @@ void SqliteDatabaseTests::migrationCreatesCoverCacheVersionTwo() {
     QVERIFY(versions.exec(QStringLiteral("SELECT version FROM schema_version ORDER BY version")));
     QList<int> values;
     while (versions.next()) values.append(versions.value(0).toInt());
-    QCOMPARE(values, QList<int>({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26}));
+    QCOMPARE(values, QList<int>({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27}));
 }
 
 void SqliteDatabaseTests::migrationCreatesUserPreferencesVersionFive() {
@@ -781,6 +782,62 @@ void SqliteDatabaseTests::migrationUpgradesRecognitionStateConstraintWithoutLosi
     QVERIFY(query.exec(QStringLiteral("SELECT COUNT(*) FROM schema_version WHERE version = 17")));
     QVERIFY(query.next());
     QCOMPARE(query.value(0).toInt(), 1);
+}
+
+void SqliteDatabaseTests::migrationUpgradesVersionTwentySixWithoutLosingHistory() {
+    QTemporaryDir directory;
+    SqliteDatabase database(directory.filePath(QStringLiteral("legacy.sqlite")));
+    QVERIFY(database.open());
+    QVERIFY2(database.migrate(), qPrintable(database.lastError()));
+    QSqlQuery query(database.connection());
+    // Back to the version 26 table, as created by migration 025.
+    QVERIFY(query.exec(QStringLiteral("DROP TABLE recognition_record")));
+    QFile script(QStringLiteral(HAIKENANIME_TEST_SOURCE_DIR
+                                "/resources/sqlite/migrations/025-create-recognition-history.sql"));
+    QVERIFY(script.open(QIODevice::ReadOnly | QIODevice::Text));
+    for (const auto &statement : QString::fromUtf8(script.readAll()).split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+        if (!statement.trimmed().isEmpty()) QVERIFY(query.exec(statement));
+    }
+    QVERIFY(query.exec(QStringLiteral("DELETE FROM schema_version WHERE version = 27")));
+    QVERIFY(query.exec(QStringLiteral(
+        "INSERT INTO recognition_record (id, plugin_id, session_key, user_id, device_id, deduplication_key, title, "
+        "media_id, season, episode, confidence, correction_title, correction_media_id, correction_season, "
+        "correction_episode, correction_confidence, status, diagnostic, sync_state, sync_error, created_at, updated_at) "
+        "VALUES (4, 'plex', 'a', 'u', 'd', 'k1', 'One Piece', 21, 1, 6, 0.9, 'Other', 22, 2, 7, 1.0, 'corrected', "
+        "'low', 'failed', 'retryable', 'c1', 'u1'), "
+        "(9, 'mpv', 'b', '', '', 'k2', 'Frieren', NULL, NULL, 3, 0.5, NULL, NULL, NULL, NULL, NULL, 'uncertain', "
+        "'', 'not-required', '', 'c2', 'u2')")));
+    const auto rows = [&query] {
+        QStringList found;
+        query.exec(QStringLiteral(
+            "SELECT id, plugin_id, session_key, user_id, device_id, deduplication_key, title, media_id, season, episode, "
+            "confidence, correction_title, correction_media_id, correction_season, correction_episode, "
+            "correction_confidence, status, diagnostic, sync_state, sync_error, created_at, updated_at "
+            "FROM recognition_record ORDER BY id"));
+        while (query.next()) {
+            QStringList values;
+            for (int column = 0; column < 22; ++column) {
+                values.append(query.value(column).isNull() ? QStringLiteral("NULL") : query.value(column).toString());
+            }
+            found.append(values.join(QLatin1Char('|')));
+        }
+        return found;
+    };
+    const auto before = rows();
+    QCOMPARE(before.size(), 2);
+
+    QVERIFY2(database.migrate(), qPrintable(database.lastError()));
+    QCOMPARE(rows(), before);
+    QVERIFY2(database.migrate(), qPrintable(database.lastError()));
+
+    QCOMPARE(rows(), before);
+    QVERIFY(query.exec(QStringLiteral(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'recognition_record' AND sql IS NOT NULL")));
+    QVERIFY(query.next());
+    QCOMPARE(query.value(0).toInt(), 2);
+    QVERIFY(query.exec(QStringLiteral("SELECT special_label FROM recognition_record WHERE id = 4")));
+    QVERIFY(query.next());
+    QCOMPARE(query.value(0).toString(), QString());
 }
 
 QTEST_MAIN(SqliteDatabaseTests)

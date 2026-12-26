@@ -12,6 +12,7 @@ bool CanTransition(const RecognitionStatus from, const RecognitionStatus to) {
     case RecognitionStatus::Uncertain:
     case RecognitionStatus::Removed:
     case RecognitionStatus::ProgressReduced:
+    case RecognitionStatus::SpecialWatched:
         return from == RecognitionStatus::Pending;
     case RecognitionStatus::Ignored:
         return from != RecognitionStatus::Ignored;
@@ -50,7 +51,8 @@ bool RecognitionRecord::transitionTo(const RecognitionStatus status, const QDate
 }
 
 bool RecognitionRecord::correct(const EpisodeCandidate &correction, const QDateTime &at) {
-    if (!transitionTo(RecognitionStatus::Corrected, at)) return false;
+    // Storage tells a corrected record by the correction's episode number.
+    if (!correction.episode().has_value() || !transitionTo(RecognitionStatus::Corrected, at)) return false;
     m_correction = correction;
     return true;
 }
@@ -82,6 +84,7 @@ constexpr std::pair<RecognitionStatus, const char *> StatusNames[] = {
     {RecognitionStatus::Corrected, "corrected"},
     {RecognitionStatus::Removed, "removed"},
     {RecognitionStatus::ProgressReduced, "progress-reduced"},
+    {RecognitionStatus::SpecialWatched, "special-watched"},
 };
 
 constexpr std::pair<RecognitionSyncState, const char *> SyncStateNames[] = {
