@@ -66,5 +66,7 @@ tests/unit/         Qt Test + CTest; tests/fixtures/ com respostas gravadas
 - Toda mudança concluída tem teste em `tests/unit/`, registrado com `haiken_add_test` (ver `SERVICE.md`).
 - Banco sempre temporário; rede e players sempre falsos (fixtures, transportes e HTTP falsos).
 - QML se testa carregando a tela (`QmlScreensLoadTests` falha em qualquer aviso de QML), nunca procurando
-  texto no arquivo `.qml`.
+  texto no arquivo `.qml`. Única exceção: as guardas de `QmlRecognitionStructureTests` que proíbem algo em todas as telas
+  de reconhecimento e plugins (timers, rede, segredos, botões nativos, nomes de plugins), porque carregar a tela não prova
+  uma ausência.
 - Nome do teste descreve o comportamento e o resultado; um comportamento por teste; cobrir erros.
