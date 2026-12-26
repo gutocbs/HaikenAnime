@@ -92,11 +92,16 @@ private slots:
     void returningSoonReusesTheSessionKey();
     void suspendedComputerDoesNotCount();
     void duplicatedItemUsesTheMostRecent();
-    void specialAndMovieAreTrackedButNotReported();
     void stopKeepsTheReferenceAndResetForgetsIt();
     void candidateUsesTheOriginalNumbers();
     void pausesAndSeeksAddNoTime();
     void episodeCompletesAfterThreeMinutes();
+    void movieBecomesAnUnnumberedMovieCandidate();
+    void fractionalEpisodeBecomesALabelledSpecial();
+    void seasonZeroAndEpisodeZeroAreSpecials();
+    void unknownKindIsLoggedOnceAndNotReported();
+    void consecutiveSpecialsAreSeparateSessions();
+    void startLogTellsTheDuration();
 };
 
 void CrunchyrollPlaybackTrackerTests::firstHistoryIsOnlyAReference() {
@@ -319,31 +324,6 @@ void CrunchyrollPlaybackTrackerTests::duplicatedItemUsesTheMostRecent() {
     QCOMPARE(fixture.recorder.events, QStringList({"started A", "playing 30", "playing 60"}));
 }
 
-void CrunchyrollPlaybackTrackerTests::specialAndMovieAreTrackedButNotReported() {
-    Fixture fixture;
-    const auto unnumbered = [](const int second, const QString &id, const CrunchyrollKind kind) {
-        auto item = Item(second, id, second);
-        item.kind = kind;
-        item.episodeNumber.reset();
-        return item;
-    };
-    fixture.Poll(0, {Item(700)});
-    for (int second = 30; second <= 90; second += 30) {
-        fixture.Poll(second, {unnumbered(second, "S", CrunchyrollKind::Episode)});
-    }
-    for (int second = 120; second <= 180; second += 30) {
-        fixture.Poll(second, {unnumbered(second, "M", CrunchyrollKind::Movie)});
-    }
-
-    QVERIFY(fixture.recorder.events.isEmpty());
-    QCOMPARE(fixture.log.size(), 2);
-
-    // The special still replaces an episode that was being watched.
-    fixture.Poll(210, {Item(10, "B", 210)});
-    fixture.Poll(240, {unnumbered(240, "S", CrunchyrollKind::Episode)});
-    QCOMPARE(fixture.recorder.events, QStringList({"started B", "playing 210", "replaced"}));
-}
-
 void CrunchyrollPlaybackTrackerTests::stopKeepsTheReferenceAndResetForgetsIt() {
     Fixture fixture;
     fixture.Poll(0, 700);
@@ -367,13 +347,8 @@ void CrunchyrollPlaybackTrackerTests::candidateUsesTheOriginalNumbers() {
     QCOMPARE(candidate->season(), 1);
     QCOMPARE(candidate->episode(), std::optional<int>(3));
     QCOMPARE(candidate->confidence(), 0.9);
-
-    auto item = Item(700);
-    item.episodeNumber = 0;
-    QVERIFY(!CandidateFor(item).has_value());
-    item = Item(700);
-    item.kind = CrunchyrollKind::Movie;
-    QVERIFY(!CandidateFor(item).has_value());
+    QVERIFY(candidate->specificTitles().isEmpty());
+    QVERIFY(candidate->specialLabel().isEmpty());
 }
 
 void CrunchyrollPlaybackTrackerTests::pausesAndSeeksAddNoTime() {
@@ -406,6 +381,104 @@ void CrunchyrollPlaybackTrackerTests::episodeCompletesAfterThreeMinutes() {
     QCOMPARE(completed, 1);
     fixture.Poll(240, 940);
     QCOMPARE(completed, 1);
+}
+
+void CrunchyrollPlaybackTrackerTests::movieBecomesAnUnnumberedMovieCandidate() {
+    auto item = Item(0);
+    item.kind = CrunchyrollKind::Movie;
+    item.seriesTitle = QStringLiteral("Your Name");
+    item.title = QStringLiteral("Your Name (Dub)");
+    item.displayNumber.clear();
+    item.seasonNumber.reset();
+    item.episodeNumber.reset();
+
+    const auto candidate = CandidateFor(item);
+
+    QVERIFY(candidate.has_value());
+    QCOMPARE(candidate->title(), QStringLiteral("Your Name"));
+    QCOMPARE(candidate->specificTitles(), QStringList{QStringLiteral("Your Name (Dub)")});
+    QVERIFY(candidate->isMovie());
+    QVERIFY(!candidate->episode().has_value());
+}
+
+void CrunchyrollPlaybackTrackerTests::fractionalEpisodeBecomesALabelledSpecial() {
+    auto item = Item(0);
+    item.seasonTitle = QStringLiteral("Frieren Specials");
+    item.displayNumber = QStringLiteral("13.5");
+    item.episodeNumber.reset();
+
+    const auto candidate = CandidateFor(item);
+
+    QVERIFY(candidate.has_value());
+    QCOMPARE(candidate->title(), QStringLiteral("Frieren"));
+    QCOMPARE(candidate->specificTitles(), QStringList({QStringLiteral("Frieren Specials"), QStringLiteral("Episode A")}));
+    QCOMPARE(candidate->specialLabel(), QStringLiteral("13.5"));
+    QVERIFY(!candidate->episode().has_value());
+    QVERIFY(!candidate->isMovie());
+}
+
+void CrunchyrollPlaybackTrackerTests::seasonZeroAndEpisodeZeroAreSpecials() {
+    auto seasonZero = Item(0);
+    seasonZero.seasonTitle = QStringLiteral("Frieren OVA");
+    seasonZero.seasonNumber = 0;
+    auto episodeZero = Item(0);
+    episodeZero.episodeNumber = 0;
+    episodeZero.displayNumber = QStringLiteral("0");
+
+    const auto fromSeason = CandidateFor(seasonZero);
+    const auto fromEpisode = CandidateFor(episodeZero);
+
+    QCOMPARE(fromSeason->season(), std::optional<int>(0));
+    QCOMPARE(fromSeason->specificTitles(), QStringList({QStringLiteral("Frieren OVA"), QStringLiteral("Episode A")}));
+    QVERIFY(!fromEpisode->episode().has_value());
+    QCOMPARE(fromEpisode->specialLabel(), QStringLiteral("0"));
+}
+
+void CrunchyrollPlaybackTrackerTests::unknownKindIsLoggedOnceAndNotReported() {
+    Fixture fixture;
+    const auto unknown = [](const int second) {
+        auto item = Item(second, "U", second);
+        item.kind = CrunchyrollKind::Unknown;
+        return item;
+    };
+    fixture.Poll(0, {Item(700)});
+    fixture.Poll(30, {unknown(30)});
+    fixture.Poll(60, {unknown(60)});
+
+    QVERIFY(fixture.recorder.events.isEmpty());
+    QCOMPARE(fixture.log.size(), 1);
+    QVERIFY(fixture.log.first().contains("unknown-kind"));
+}
+
+void CrunchyrollPlaybackTrackerTests::consecutiveSpecialsAreSeparateSessions() {
+    Fixture fixture;
+    const auto special = [](const int second, const QString &id, const QString &label) {
+        auto item = Item(5, id, second);
+        item.displayNumber = label;
+        item.episodeNumber.reset();
+        return item;
+    };
+    fixture.Poll(0, {Item(700)});
+    fixture.Poll(30, {special(30, "S", "SP1")});
+    fixture.Poll(60, {special(60, "T", "SP2")});
+
+    QCOMPARE(fixture.recorder.events,
+             QStringList({"started S", "playing 30", "replaced", "started T", "playing 60"}));
+}
+
+void CrunchyrollPlaybackTrackerTests::startLogTellsTheDuration() {
+    Fixture known;
+    known.Poll(0, 700);
+    known.Poll(30, 730);
+    Fixture unknown;
+    auto item = Item(700);
+    item.durationSeconds.reset();
+    unknown.Poll(0, {item});
+    item.playheadSeconds = 730;
+    unknown.Poll(30, {item});
+
+    QVERIFY2(known.log.first().endsWith("duration=1440s"), qPrintable(known.log.first()));
+    QVERIFY2(unknown.log.first().endsWith("duration=unknown"), qPrintable(unknown.log.first()));
 }
 
 QTEST_MAIN(CrunchyrollPlaybackTrackerTests)

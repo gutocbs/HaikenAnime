@@ -185,6 +185,7 @@ private slots:
     void numberedEpisodeOfASingleEpisodeMediaIsFlagged();
     void movieClosedWithoutDurationIsRecordedWithoutProgress();
     void durationReportedDuringPlaybackCompletesTheMovie();
+    void seasonTitleEqualToTheSeriesTitleDoesNotBypassTheLabelRule();
 
 private:
     std::unique_ptr<EpisodeRecognitionService> makeService(RecognitionPolicy policy = RecognitionPolicy());
@@ -619,6 +620,17 @@ void EpisodeRecognitionServiceTests::durationReportedDuringPlaybackCompletesTheM
 
     QCOMPARE(progress.applied, QList<int>({1}));
     QCOMPARE(historyRepository.records.first().status(), RecognitionStatus::MarkedWatched);
+}
+
+void EpisodeRecognitionServiceTests::seasonTitleEqualToTheSeriesTitleDoesNotBypassTheLabelRule() {
+    library.items = {anime(5, QStringLiteral("Show"), 1)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto resolved = catalogResolver.resolve(unnumbered({.title = QStringLiteral("Show"),
+                                                              .specialLabel = QStringLiteral("13.5"),
+                                                              .specificTitles = {QStringLiteral("SHOW")}}));
+
+    QVERIFY(!resolved.episode().has_value());
 }
 
 QTEST_MAIN(EpisodeRecognitionServiceTests)

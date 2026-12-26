@@ -19,6 +19,10 @@ QHash<QString, CrunchyrollHistoryItem> LatestById(const QList<CrunchyrollHistory
     return latest;
 }
 
+QString DurationText(const std::optional<int> seconds) {
+    return seconds ? QStringLiteral("%1s").arg(*seconds) : QStringLiteral("unknown");
+}
+
 /// Continuous playback, allowing double speed and one late playhead update in either direction.
 bool IsContinuous(const qint64 advance, const qint64 elapsed) {
     constexpr auto step = CrunchyrollPlaybackTracker::PlayheadStepSeconds;
@@ -27,9 +31,25 @@ bool IsContinuous(const qint64 advance, const qint64 elapsed) {
 }
 
 std::optional<EpisodeCandidate> CandidateFor(const CrunchyrollHistoryItem &item) {
-    if (item.kind != CrunchyrollKind::Episode || !item.episodeNumber) return std::nullopt;
-    return EpisodeCandidate::create(item.seriesTitle, std::nullopt, item.seasonNumber, *item.episodeNumber,
-                                    StructuredMetadataConfidence);
+    EpisodeCandidateData data{.title = item.seriesTitle, .confidence = StructuredMetadataConfidence};
+    switch (item.kind) {
+    case CrunchyrollKind::Unknown:
+        return std::nullopt;
+    case CrunchyrollKind::Movie:
+        data.specificTitles = {item.title};
+        data.isMovie = true;
+        break;
+    case CrunchyrollKind::Episode:
+        data.season = item.seasonNumber;
+        // Episode 0 is a prologue or special: AniList numbers episodes from 1.
+        if (item.episodeNumber.value_or(0) >= 1) data.episode = item.episodeNumber;
+        if (!data.episode || data.season == 0) {
+            data.specificTitles = {item.seasonTitle, item.title};
+            data.specialLabel = item.displayNumber;
+        }
+        break;
+    }
+    return EpisodeCandidate::create(std::move(data));
 }
 
 CrunchyrollPlaybackTracker::CrunchyrollPlaybackTracker(std::function<void(const QString &)> log)
@@ -114,8 +134,10 @@ void CrunchyrollPlaybackTracker::StartSession(const CrunchyrollHistoryItem &item
     if (!candidate) {
         if (!loggedItems_.contains(item.contentId)) {
             loggedItems_.insert(item.contentId);
-            Log(QStringLiteral("Crunchyroll item not reported: content=%1 number=%2 reason=no-integer-episode")
-                    .arg(item.contentId, item.displayNumber));
+            Log(QStringLiteral("Crunchyroll item not reported: content=%1 number=%2 reason=%3")
+                    .arg(item.contentId, item.displayNumber,
+                         item.kind == CrunchyrollKind::Unknown ? QStringLiteral("unknown-kind")
+                                                               : QStringLiteral("no-title")));
         }
         return;
     }
@@ -128,7 +150,8 @@ void CrunchyrollPlaybackTracker::StartSession(const CrunchyrollHistoryItem &item
     }
     recent.lastEvidenceAt = observedAt;
     session_->id = PlaybackSessionId::create(PluginId, recent.key);
-    Log(QStringLiteral("Crunchyroll session started: %1 episode=%2").arg(session_->id->key(), candidate->episodeKey()));
+    Log(QStringLiteral("Crunchyroll session started: %1 episode=%2 duration=%3")
+            .arg(session_->id->key(), candidate->episodeKey(), DurationText(item.durationSeconds)));
     observer.onSessionStarted({.id = *session_->id,
                                .title = item.title,
                                .startedAt = observedAt,

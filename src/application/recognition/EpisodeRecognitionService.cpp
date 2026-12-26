@@ -43,11 +43,15 @@ EpisodeCandidate CatalogEpisodeCandidateResolver::resolveNumbered(const EpisodeC
 }
 
 EpisodeCandidate CatalogEpisodeCandidateResolver::resolveUnnumbered(const EpisodeCandidate &candidate) const {
-    auto titles = candidate.specificTitles();
-    // The label tells it is one of several specials, so the series title cannot mean "the only episode".
-    if (candidate.specialLabel().isEmpty()) titles.append(candidate.title());
+    const auto mainTitle = LocalMediaCatalogIndex::NormalizeTitle(candidate.title());
+    QStringList titles;
+    for (const auto &title : candidate.specificTitles()) titles.append(LocalMediaCatalogIndex::NormalizeTitle(title));
+    // The label tells it is one of several specials, so the series title cannot mean "the only episode",
+    // even when the source repeats it as the season title.
+    titles.removeAll(mainTitle);
+    if (candidate.specialLabel().isEmpty()) titles.append(mainTitle);
     for (const auto &title : titles) {
-        const auto matches = index_.findSingleEpisodeAnime(LocalMediaCatalogIndex::NormalizeTitle(title));
+        const auto matches = index_.findSingleEpisodeAnime(title);
         if (matches.size() > 1) {
             return leaveUnassociated(candidate, QStringLiteral("Multiple single-episode media match the title."));
         }
