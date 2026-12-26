@@ -21,6 +21,8 @@ ColumnLayout {
         objectName: "backButton"
         variant: "flat"
         text: qsTr("‹  Plugins")
+        // Lines the text up with the page; the padding only shows on hover.
+        Layout.leftMargin: -leftPadding
         onClicked: page.controller.ClosePlugin()
     }
 
