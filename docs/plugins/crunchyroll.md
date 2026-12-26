@@ -65,6 +65,21 @@
 
 Salvar as configurações, conectar de novo ou reabrir o app faz o plugin tentar outra vez.
 
+## Logs
+
+O plugin escreve na categoria `Application` do log do app, em linhas que começam com `Crunchyroll`:
+
+| Linha | Quando |
+| --- | --- |
+| `recognition enabled: account=… poll=…` / `recognition disabled` | ao abrir o app ou salvar as configurações |
+| `login accepted` | a sessão guardada foi aceita |
+| `history: items=… latest=… episode=… position=… played=…s ago` | o item mais recente mudou desde a última leitura |
+| `session started` / `paused` / `resumed` / `stopped` | cada mudança em "Assistindo agora" |
+| `item not reported` | filme ou especial sem número inteiro |
+| `request failed: <motivo> next=<espera>` | falha, com a espera até a próxima tentativa |
+
+Tokens, IDs da conta e nome do perfil nunca são escritos.
+
 ## Bridge
 
 Processo separado, procurado só ao lado do `HaikenAnime.exe` (`crunchyroll-bridge.exe`). O app o inicia no primeiro

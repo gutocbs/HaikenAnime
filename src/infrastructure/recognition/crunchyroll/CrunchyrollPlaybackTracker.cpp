@@ -55,6 +55,7 @@ void CrunchyrollPlaybackTracker::Apply(const QList<CrunchyrollHistoryItem> &item
         }
     } else if (session_ && !session_->paused && session_->lastEvidenceAt.secsTo(observedAt) >= PauseSeconds) {
         session_->paused = true;
+        if (session_->id) Log(QStringLiteral("Crunchyroll session paused: %1").arg(session_->id->key()));
         // The last proof of playback, so the silence since then is not counted.
         Report(PlaybackState::Paused, session_->lastEvidenceAt, observer);
     }
@@ -77,7 +78,6 @@ void CrunchyrollPlaybackTracker::Reset() {
     loggedItems_.clear();
 }
 
-std::optional<CrunchyrollHistoryItem> CrunchyrollPlaybackTracker::LatestEvidence(
 std::optional<CrunchyrollHistoryItem> CrunchyrollPlaybackTracker::PlayingNow(
     const QList<CrunchyrollHistoryItem> &items, const QDateTime &observedAt) {
     std::optional<CrunchyrollHistoryItem> latest;
@@ -88,6 +88,7 @@ std::optional<CrunchyrollHistoryItem> CrunchyrollPlaybackTracker::PlayingNow(
     return latest;
 }
 
+std::optional<CrunchyrollHistoryItem> CrunchyrollPlaybackTracker::LatestEvidence(
     const QList<CrunchyrollHistoryItem> &items) const {
     QDateTime newestReference;
     for (const auto &item : *reference_) {
@@ -145,6 +146,9 @@ void CrunchyrollPlaybackTracker::Advance(const CrunchyrollHistoryItem &item, con
     // A manual seek proves playback now, but not since the last evidence.
     if (!session_->paused && !IsContinuous(advance, elapsed)) {
         Report(PlaybackState::Paused, session_->lastEvidenceAt, observer);
+    }
+    if (session_->paused && session_->id) {
+        Log(QStringLiteral("Crunchyroll session resumed: %1").arg(session_->id->key()));
     }
     session_->item = item;
     session_->lastEvidenceAt = observedAt;

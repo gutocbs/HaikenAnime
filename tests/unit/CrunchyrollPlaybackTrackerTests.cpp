@@ -140,6 +140,9 @@ void CrunchyrollPlaybackTrackerTests::stoppedBeforeTheFirstHistoryCountsNothing(
 
     // Paused with the time of the start: no playback was proved after it.
     QCOMPARE(fixture.recorder.events, QStringList({"started A", "playing 0", "paused 0"}));
+    QVERIFY(fixture.log.last().startsWith("Crunchyroll session paused: "));
+    fixture.Poll(120, {Item(730, "A", 110)});
+    QVERIFY(fixture.log.last().startsWith("Crunchyroll session resumed: "));
 }
 
 void CrunchyrollPlaybackTrackerTests::playheadChangeStartsASession() {

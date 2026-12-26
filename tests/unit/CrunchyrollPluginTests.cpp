@@ -115,6 +115,8 @@ private slots:
     void connectionTestAlwaysCompletes();
     void disablingCompletesTheConnectionTest();
     void connectionTestRestartsStoppedPolling();
+    void logTellsWhetherThePluginObserves();
+    void logShowsWhatEachPollSaw();
     void logNeverContainsSecrets();
 };
 
@@ -539,6 +541,41 @@ void CrunchyrollPluginTests::connectionTestRestartsStoppedPolling() {
     fixture.Answer(700);
 
     QCOMPARE(fixture.bridge.resumes.size(), 1);
+}
+
+void CrunchyrollPluginTests::logTellsWhetherThePluginObserves() {
+    Fixture fixture;
+    fixture.plugin.SetEnabled(false);
+    fixture.plugin.SetEnabled(true);
+    fixture.plugin.SetEnabled(true);
+    fixture.Resumed();
+    QCOMPARE(fixture.log, QStringList({"Crunchyroll recognition disabled",
+                                       "Crunchyroll recognition enabled: account=connected poll=30s",
+                                       "Crunchyroll login accepted"}));
+
+    Fixture withoutLogin(false);
+    withoutLogin.plugin.SetEnabled(true);
+    QCOMPARE(withoutLogin.log, QStringList{"Crunchyroll recognition enabled: account=none poll=30s"});
+}
+
+void CrunchyrollPluginTests::logShowsWhatEachPollSaw() {
+    Fixture fixture;
+    fixture.plugin.SetEnabled(true);
+    fixture.Resumed();
+    fixture.log.clear();
+    fixture.Answer(700);
+    fixture.Elapse();
+    fixture.Answer(700);
+    QCOMPARE(fixture.log, QStringList{"Crunchyroll history: items=1 latest=A episode=3 position=700s played=3600s ago"});
+
+    fixture.Elapse();
+    fixture.Answer(730);
+    QCOMPARE(fixture.log.value(1), QStringLiteral("Crunchyroll history: items=1 latest=A episode=3 position=730s played=3660s ago"));
+
+    fixture.log.clear();
+    fixture.Elapse();
+    fixture.Fail(CrunchyrollError::Network);
+    QCOMPARE(fixture.log, QStringList{"Crunchyroll request failed: network next=60s"});
 }
 
 void CrunchyrollPluginTests::logNeverContainsSecrets() {

@@ -63,6 +63,7 @@ private:
     void Poll();
     void OnHistory(CrunchyrollError error, const CrunchyrollHistory &history);
     void OnFailure(CrunchyrollError error);
+    void HandleFailure(CrunchyrollError error);
     /// Ends the session and shows the reason; polling continues only when delaySeconds is positive.
     void Suspend(CrunchyrollError error, int delaySeconds);
     void ScheduleNext(int delaySeconds);
@@ -75,6 +76,9 @@ private:
     void ResetFailures();
     void EndSession(StopReason reason);
     void Log(const QString &message) const;
+    void LogState();
+    /// Only when something changed, so an idle account does not fill the log.
+    void LogHistory(const QList<CrunchyrollHistoryItem> &items);
     [[nodiscard]] QDateTime Now() const;
 
     CrunchyrollPluginDependencies dependencies_;
@@ -92,6 +96,9 @@ private:
     int invalidAnswers_ = 0;
     bool unauthorizedRetried_ = false;
     QList<QDateTime> crashes_;
+    int nextDelaySeconds_ = 0;
+    QString loggedState_;
+    QString loggedHistory_;
     quint64 test_ = 0;
     std::function<void(const ConnectionTestResult &)> testCompletion_;
 };

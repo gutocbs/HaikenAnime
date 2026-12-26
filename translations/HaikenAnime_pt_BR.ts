@@ -128,17 +128,17 @@
         <translation>Intervalo de consulta (segundos)</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="138"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="139"/>
         <source>The connection test was interrupted.</source>
         <translation>O teste de conexão foi interrompido.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="96"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="97"/>
         <source>Connect your Crunchyroll account first.</source>
         <translation>Conecte sua conta do Crunchyroll primeiro.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="111"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="112"/>
         <source>Connected to Crunchyroll as %1.</source>
         <translation>Conectado ao Crunchyroll como %1.</translation>
     </message>
