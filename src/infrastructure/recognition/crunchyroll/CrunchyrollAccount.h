@@ -1,0 +1,63 @@
+#ifndef HAIKENANIME_CRUNCHYROLLACCOUNT_H
+#define HAIKENANIME_CRUNCHYROLLACCOUNT_H
+
+#include <QString>
+
+#include <functional>
+#include <optional>
+
+#include "../../../application/recognition/IPluginAccount.h"
+#include "../../../application/recognition/IPluginSecretStore.h"
+#include "ICrunchyrollBridge.h"
+
+/// Crunchyroll login and its single stored secret. The token never leaves here except to the bridge.
+class CrunchyrollAccount final : public IPluginAccount {
+public:
+    static inline const QString PluginId = QStringLiteral("crunchyroll");
+    static inline const QString SecretKey = QStringLiteral("session");
+
+    CrunchyrollAccount(ICrunchyrollBridge &bridge, IPluginSecretStore &secrets);
+
+    [[nodiscard]] static QString MessageFor(CrunchyrollError error);
+
+    [[nodiscard]] PluginAccountState state() const override;
+    [[nodiscard]] QString displayName() const override;
+    [[nodiscard]] QString safeMessage() const override;
+    void connectAccount() override;
+    void cancelConnect() override;
+    bool disconnectAccount(QString &error) override;
+    void setChangedCallback(std::function<void()> callback) override;
+
+    [[nodiscard]] bool hasSavedSession() const { return saved_.has_value(); }
+    /// Restores the saved login in the bridge. Completes with NotAuthenticated when only a new login
+    /// can help. Does not complete when the login is replaced or removed meanwhile.
+    void Resume(std::function<void(CrunchyrollError)> completion);
+    /// Stores a token renewed by Crunchyroll. Ignored after a disconnection.
+    void UpdateSession(const CrunchyrollSession &session);
+    void MarkConnected();
+    void MarkNeedsLogin();
+    void MarkUnavailable(const QString &safeMessage);
+    /// connected: another login was stored. disconnected: the login was removed and the bridge ended.
+    void SetSessionCallbacks(std::function<void()> connected, std::function<void()> disconnected);
+
+private:
+    void OnLogin(CrunchyrollError error, const CrunchyrollLogin &login);
+    bool Store(const CrunchyrollLogin &login);
+    void SetState(PluginAccountState state, const QString &message);
+    void NotifyChanged() const;
+
+    ICrunchyrollBridge &bridge_;
+    IPluginSecretStore &secrets_;
+    std::function<void()> changed_;
+    std::function<void()> connected_;
+    std::function<void()> disconnected_;
+    std::optional<CrunchyrollLogin> saved_;
+    PluginAccountState state_ = PluginAccountState::Disconnected;
+    QString message_;
+    /// A login in progress does not change the state of the login it may replace.
+    bool connecting_ = false;
+    /// Changes with every stored or removed login, so late answers about the old one are ignored.
+    quint64 generation_ = 0;
+};
+
+#endif // HAIKENANIME_CRUNCHYROLLACCOUNT_H
