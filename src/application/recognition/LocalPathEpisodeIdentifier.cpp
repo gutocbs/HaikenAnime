@@ -2,8 +2,6 @@
 
 #include <QFileInfo>
 
-#include "../library/LocalMediaResolver.h"
-
 LocalPathEpisodeIdentifier::LocalPathEpisodeIdentifier(ILocalEpisodeReader &library,
                                                        const ILocalFileRecognizer &recognizer)
     : library_(library), recognizer_(recognizer) {}
@@ -23,9 +21,6 @@ EpisodeCandidate LocalPathEpisodeIdentifier::Identify(const QString &path) const
         const auto candidate = EpisodeCandidate::create({.title = name.extractedTitle,
                                                          .season = name.season,
                                                          .episode = name.episode,
-                                                         .specificTitles = isMovie
-                                                             ? SplitAlternativeTitles(name.extractedTitle)
-                                                             : QStringList(),
                                                          .isMovie = isMovie,
                                                          .confidence = 1.0});
         if (candidate) return *candidate;

@@ -2,6 +2,8 @@
 
 #include "../library/LocalMediaResolver.h"
 
+#include <QSet>
+
 #include <utility>
 
 CatalogEpisodeCandidateResolver::CatalogEpisodeCandidateResolver(IMediaReader &reader,
@@ -62,6 +64,21 @@ EpisodeCandidate CatalogEpisodeCandidateResolver::resolveUnnumbered(const Episod
             return leaveUnassociated(candidate, QStringLiteral("Multiple single-episode media match the title."));
         }
         if (matches.size() == 1) return associate(candidate, matches.first(), std::nullopt, 1);
+    }
+    // "Kimi no Na wa (Your Name)": either title, once nothing has the whole text.
+    for (const auto &title : candidate.specificTitles() + QStringList{candidate.title()}) {
+        if (!titles.contains(LocalMediaCatalogIndex::NormalizeTitle(title))) continue;
+        QSet<int> matches;
+        for (const auto &alternative : SplitAlternativeTitles(title)) {
+            const auto normalized = LocalMediaCatalogIndex::NormalizeTitle(alternative);
+            // The same exception as above: the title of the series is not the title of one of its specials.
+            if (!candidate.specialLabel().isEmpty() && normalized == mainTitle) continue;
+            for (const int mediaId : index_.findSingleEpisodeAnime(normalized)) matches.insert(mediaId);
+        }
+        if (matches.size() > 1) {
+            return leaveUnassociated(candidate, QStringLiteral("Multiple single-episode media match the two titles."));
+        }
+        if (matches.size() == 1) return associate(candidate, *matches.cbegin(), std::nullopt, 1);
     }
     if (candidate.isMovie()) {
         return leaveUnassociated(candidate, QStringLiteral("No single-episode media matches the movie title."));

@@ -167,6 +167,8 @@ private slots:
     void seasonZeroEpisodeNeverAdvancesTheSeries();
     void movieMatchesTheSingleEpisodeMediaWithItsTitle();
     void movieIsNeverAssociatedWithASeries();
+    void eitherOfTwoTitlesIsMatchedForEveryPlugin_data();
+    void eitherOfTwoTitlesIsMatchedForEveryPlugin();
     void specificTitlesWinInOrderOverTheSeriesTitle();
     void specialWithoutOwnEntryIsAssociatedWithTheSeriesWithoutNumber();
     void labelledSpecialNeverBecomesTheOnlyEpisodeByTheSeriesTitle();
@@ -472,6 +474,36 @@ void EpisodeRecognitionServiceTests::movieMatchesTheSingleEpisodeMediaWithItsTit
     QCOMPARE(resolved.episode(), std::optional<int>(1));
     QVERIFY(!resolved.season().has_value());
     QVERIFY(resolved.isSingleEpisode());
+}
+
+void EpisodeRecognitionServiceTests::eitherOfTwoTitlesIsMatchedForEveryPlugin_data() {
+    QTest::addColumn<EpisodeCandidateData>("playing");
+    QTest::addColumn<int>("mediaId");
+    const auto series = QStringLiteral("Ishuzoku Reviewers (Interspecies Reviewers)");
+    const auto movie = QStringLiteral("Kimi no Na wa (Your Name)");
+    QTest::newRow("episode") << EpisodeCandidateData{.title = series, .episode = 1, .confidence = 1.0} << 1;
+    QTest::newRow("movie") << EpisodeCandidateData{.title = movie, .isMovie = true, .confidence = 1.0} << 2;
+    QTest::newRow("original title of a movie")
+        << EpisodeCandidateData{.title = QStringLiteral("Film"), .specificTitles = {movie}, .isMovie = true, .confidence = 1.0} << 2;
+    QTest::newRow("special of a series")
+        << EpisodeCandidateData{.title = series, .specialLabel = QStringLiteral("13.5"), .confidence = 1.0} << 1;
+    // The number says it is one of several specials, not the whole work.
+    QTest::newRow("special of a movie")
+        << EpisodeCandidateData{.title = movie, .specialLabel = QStringLiteral("SP1"), .specificTitles = {movie}, .isMovie = true, .confidence = 1.0} << 0;
+    QTest::newRow("second title unknown")
+        << EpisodeCandidateData{.title = QStringLiteral("Kimi no Na wa (Other Name)"), .isMovie = true, .confidence = 1.0} << 2;
+    QTest::newRow("different movies")
+        << EpisodeCandidateData{.title = QStringLiteral("Kimi no Na wa (Sky Castle)"), .isMovie = true, .confidence = 1.0} << 0;
+}
+
+void EpisodeRecognitionServiceTests::eitherOfTwoTitlesIsMatchedForEveryPlugin() {
+    QFETCH(EpisodeCandidateData, playing);
+    QFETCH(int, mediaId);
+    library.items = {anime(1, QStringLiteral("Ishuzoku Reviewers"), 12), anime(2, QStringLiteral("Kimi no Na wa."), 1),
+                     anime(3, QStringLiteral("Sky Castle"), 1)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    QCOMPARE(catalogResolver.resolve(EpisodeCandidate::create(playing).value()).mediaId().value_or(0), mediaId);
 }
 
 void EpisodeRecognitionServiceTests::movieIsNeverAssociatedWithASeries() {

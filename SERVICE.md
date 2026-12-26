@@ -330,7 +330,8 @@ mídia) → `PlaybackObservationService` + `RecognitionPolicy` (reprodução con
 (`recognition_record`) → `PersonalListProgressWriter` → `PersonalListChangeService` (outbox).
 
 **Filmes e especiais sem número** (`EpisodeCandidate` com `episode` vazio; `specialLabel` guarda o número original, como
-"13.5"). O `CatalogEpisodeCandidateResolver` procura, nesta ordem:
+"13.5"). O `CatalogEpisodeCandidateResolver` procura, nesta ordem
+(em todos os plugins, um nome com dois títulos, como "Kimi no Na wa (Your Name)", vale por qualquer um deles):
 1. um anime de **1 episódio** com um dos títulos específicos (temporada, episódio ou título original) e, se não houver
    `specialLabel`, com o título principal: passa a ser o episódio 1 dessa obra;
 2. para especiais, a série de mesmo título: fica associado, mas sem número. Ao ser assistido, o registro recebe
