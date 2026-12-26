@@ -35,8 +35,8 @@ O mpv só pode ser observado se abrir um canal IPC. Com `recognizeWindows` ligad
   mantém a conexão.
 - **Episódio** (`LocalPathEpisodeIdentifier`): a associação da biblioteca pelo caminho; senão, o nome do arquivo comparado
   com o catálogo, como no Plex.
-- **Vídeos que não são um anime conhecido são ignorados**: não viram sessão nem histórico, e o log não diz o nome do arquivo.
-  Endereços da internet também são ignorados.
+- **Todo vídeo local vira uma sessão**, mesmo sem anime correspondente: aparece em "Assistindo agora" com o título lido do nome
+  do arquivo (ou o próprio nome), entra no histórico sem associação e não muda o progresso. Endereços da internet são ignorados.
 
 Limites: uma janela aberta antes de instalar o script só é reconhecida depois de reaberta; um mpv que já tem
 `input-ipc-server` próprio mantém o dele e não é reconhecido; programas com mpv embutido ou outra pasta de configuração não

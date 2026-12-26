@@ -313,7 +313,8 @@ temporários abandonados, e informa contagens e falhas parciais; nunca toca nos 
    arquivo ambíguo. Aberturas, encerramentos, trailers, extras, amostras, vídeos divididos (CD1) e intervalos de
    episódios não entram nessa regra. Em subpastas da pasta da mídia, o título também precisa ser o da obra. "Part 2" só
    é associado à obra com esse número no título, nunca à de título simples. Um ano no fim do título é ignorado quando o
-   título completo não existe na biblioteca.
+   título completo não existe na biblioteca. Um nome com dois títulos, como "Kimi no Na wa (Your Name)", é associado por
+   qualquer um deles, desde que os parênteses não tragam ano, formato, temporada ou uma palavra só.
 3. **Assistir** (`ILocalEpisodeReader`, implementado por `SqliteLocalEpisodeReader`, + `ILocalFileOpener`): a Home mostra o próximo episódio disponível e
    abre o arquivo. `MpvAwareLocalFileOpener` abre pelo mpv (com IPC) quando o plugin mpv está habilitado,
    senão usa o handler padrão do sistema.
@@ -346,7 +347,7 @@ fim da sessão grava `incomplete` com o diagnóstico `duration-unknown`.
 - **mpv** (`infrastructure/recognition/mpv`): lança o mpv com `--input-ipc-server` e lê propriedades pelo
   named pipe (`MpvIpcClient`, `QtLocalSocketMpvTransport`). Com a opção `recognizeWindows`, desligada por padrão, instala um
   script na configuração do mpv (`MpvWindowScriptFile`) e acompanha também as janelas abertas por fora (`MpvWindowWatcher`);
-  `LocalPathEpisodeIdentifier` descobre o episódio pelo arquivo, e um vídeo que não é um anime conhecido é ignorado.
+  `LocalPathEpisodeIdentifier` descobre o episódio pelo arquivo. Um vídeo sem anime correspondente também aparece, sem associação.
 - **Plex** (`infrastructure/recognition/plex`): autenticação por PIN no navegador, descoberta de servidores,
   *polling* de sessões filtrado por usuários selecionados.
 - **Crunchyroll** (`infrastructure/recognition/crunchyroll`): `CrunchyrollBridgeClient` executa
