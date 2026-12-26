@@ -35,6 +35,10 @@ bool TitleEndsWithSeasonMarker(const QString &normalizedTitle, const int season)
     }
     return false;
 }
+
+LocalMediaMatch Associated(const int mediaId, const int episode) {
+    return {.state = LocalRecognitionState::Associated, .mediaId = mediaId, .episode = episode};
+}
 }
 
 LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognition,
@@ -49,17 +53,29 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
     const auto hasValidEpisode = recognition.episode.has_value() && recognition.episode.value() > 0;
     const auto folderMatches = absoluteFilePath.isEmpty() ? QList<int>() : index.findByFolder(absoluteFilePath);
     if (!folderMatches.isEmpty()) {
-        if (!hasValidEpisode) {
+        const auto isOnlyEpisode = recognition.missingEpisode && folderMatches.size() == 1
+            && index.isSingleEpisode(folderMatches.first());
+        if (!hasValidEpisode && !isOnlyEpisode) {
             result.state = LocalRecognitionState::Ambiguous;
             result.diagnostic = QStringLiteral("The recognized local file does not contain one valid episode number.");
         } else if (folderMatches.size() > 1) {
             result.state = LocalRecognitionState::Ambiguous;
             result.diagnostic = QStringLiteral("Multiple catalog media share the folder of the local file.");
         } else {
-            result.state = LocalRecognitionState::Associated;
-            result.mediaId = folderMatches.first();
+            result = Associated(folderMatches.first(), isOnlyEpisode ? 1 : *recognition.episode);
         }
         return result;
+    }
+    if (recognition.missingEpisode) {
+        // A file without a number can only be the whole work: a movie, OVA or special with its own entry.
+        const auto films = index.findSingleEpisodeAnime(
+            LocalMediaCatalogIndex::NormalizeTitle(recognition.extractedTitle));
+        if (films.size() == 1) return Associated(films.first(), 1);
+        if (films.size() > 1) {
+            result.state = LocalRecognitionState::Ambiguous;
+            result.diagnostic = QStringLiteral("Multiple single-episode media match the extracted local title.");
+            return result;
+        }
     }
     if (recognition.state != LocalRecognitionState::Recognized) {
         result.state = recognition.state == LocalRecognitionState::Ambiguous
@@ -116,7 +132,5 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
         result.diagnostic = QStringLiteral("Multiple catalog media match the extracted local title.");
         return result;
     }
-    result.state = LocalRecognitionState::Associated;
-    result.mediaId = matches.first();
-    return result;
+    return Associated(matches.first(), *recognition.episode);
 }

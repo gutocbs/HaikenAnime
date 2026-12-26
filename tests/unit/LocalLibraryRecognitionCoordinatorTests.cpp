@@ -93,6 +93,7 @@ private slots:
     void startForFolderReassociatesAssociatedFilesAndNeverReadsTheRest();
     void concurrentRequestsAreQueuedAndCoalescedIntoOneFollowUpRun();
     void shutdownDuringAFolderRunStopsQuickly();
+    void movieFileIsSavedAsTheOnlyEpisode();
 };
 
 void LocalLibraryRecognitionCoordinatorTests::shutdownDuringALongRunReturnsQuicklyAndKeepsPersistedBatches() {
@@ -222,6 +223,30 @@ void LocalLibraryRecognitionCoordinatorTests::shutdownDuringAFolderRunStopsQuick
     QTest::qWait(50);
     QCOMPARE(completed.count(), 0);
     QVERIFY(!coordinator.startForFolder(QStringLiteral("Q:/Animes")));
+}
+
+void LocalLibraryRecognitionCoordinatorTests::movieFileIsSavedAsTheOnlyEpisode() {
+    SharedState state;
+    Media film;
+    film.Id = 30;
+    film.Name = QStringLiteral("Kimi no Na wa.");
+    film.TotalChapters = 1;
+    state.catalog = {film};
+    LocalFileRecognitionRecord record;
+    record.id = 7;
+    record.fileName = QStringLiteral("[Group] Kimi no Na wa. [1080p].mkv");
+    state.folderRecords = {record};
+    LocalLibraryRecognitionCoordinator coordinator(
+        [&state](QString &) { return std::make_unique<SlowFakeRepository>(state); });
+    QSignalSpy completed(&coordinator, &LocalLibraryRecognitionCoordinator::completed);
+
+    QVERIFY(coordinator.startForFolder(QStringLiteral("Q:/Films")));
+
+    QTRY_COMPARE_WITH_TIMEOUT(completed.count(), 1, 20000);
+    QCOMPARE(state.saved.size(), 1);
+    QCOMPARE(state.saved.first().recognitionState, QStringLiteral("associated"));
+    QCOMPARE(state.saved.first().mediaId, std::optional<int>(30));
+    QCOMPARE(state.saved.first().episode, std::optional<int>(1));
 }
 
 QTEST_GUILESS_MAIN(LocalLibraryRecognitionCoordinatorTests)

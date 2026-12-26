@@ -27,6 +27,8 @@ struct LocalFileRecognition final {
     QString extractedTitle;
     std::optional<int> season;
     std::optional<int> episode;
+    /// The title was read and only the episode number is absent: maybe a movie. False for openings, trailers etc.
+    bool missingEpisode = false;
     QString diagnostic;
 };
 

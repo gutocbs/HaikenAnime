@@ -82,6 +82,14 @@ std::optional<int> FindFallbackEpisode(const QString &cleanName) {
     return std::nullopt;
 }
 
+// Openings, endings and promotional videos also lack an episode number, but they are not the movie.
+// The two short names must be upper case, because "ed" and "op" also end ordinary titles.
+bool IsExtraVideo(const QString &fileName) {
+    static const QRegularExpression expression(QStringLiteral(
+        R"((?<![A-Za-z])(?:OP|ED|(?i:NCOP|NCED|Opening|Ending|PV|Preview|Trailer|Menu))(?![A-Za-z]))"));
+    return expression.match(fileName).hasMatch();
+}
+
 // Removes the season marker (e.g. "Season 2") from the title when Anitomy left it there.
 QString RemoveSeasonMarker(const QString &title, const QRegularExpressionMatch &fileMatch) {
     const QRegularExpression marker(QStringLiteral("\\s*") + QRegularExpression::escape(fileMatch.captured(0)),
@@ -147,6 +155,8 @@ LocalFileRecognition AnitomyLocalFileRecognizer::recognize(const QString &fileNa
         }
         result.episode = FindFallbackEpisode(cleanName);
         if (!result.episode.has_value()) {
+            result.season = season;
+            result.missingEpisode = !IsExtraVideo(fileName);
             result.diagnostic = QStringLiteral("No numeric episode was extracted from the local filename.");
             return result;
         }

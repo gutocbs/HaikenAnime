@@ -98,7 +98,7 @@ void LocalLibraryRecognitionCoordinator::launch(QList<Job> jobs) {
                         record.extractedTitle = recognition.extractedTitle;
                         record.mediaKind = recognition.mediaKind == LocalMediaKind::Anime ? QStringLiteral("anime") : QStringLiteral("unsupported");
                         record.season = recognition.season;
-                        record.episode = recognition.episode;
+                        record.episode = match.episode ? match.episode : recognition.episode;
                         record.mediaId = match.mediaId > 0 ? std::optional<int>(match.mediaId) : std::nullopt;
                         record.diagnostic = match.diagnostic.isEmpty() ? recognition.diagnostic : match.diagnostic;
                         updates.append(record); ++counters.processed;

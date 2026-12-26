@@ -1,5 +1,6 @@
 #include <QtTest>
 
+#include "../../src/application/library/LocalMediaCatalogIndex.h"
 #include "../../src/infrastructure/library/AnitomyLocalFileRecognizer.h"
 
 class AnitomyLocalFileRecognizerTests final : public QObject {
@@ -20,6 +21,10 @@ private slots:
     void recoversEpisodeFromDashWhenAnitomyMissesIt();
     void recoversEpisodeFromEpisodeKeywordWhenAnitomyMissesIt();
     void doesNotAcceptFallbackEpisodeFromUnparseableBatch();
+    void movieFileReportsOnlyTheMissingEpisode();
+    void numberedRangesAndExtrasAreNotMovies_data();
+    void numberedRangesAndExtrasAreNotMovies();
+    void extraWordsInsideOtherWordsAreStillMovies();
 };
 
 void AnitomyLocalFileRecognizerTests::keepsSeasonMarkerOutOfEpisodeRangeCheck() {
@@ -150,6 +155,40 @@ void AnitomyLocalFileRecognizerTests::doesNotAcceptFallbackEpisodeFromUnparseabl
         const auto result = recognizer.recognize(name);
         QVERIFY2(result.state != LocalRecognitionState::Recognized, qPrintable(name));
         QVERIFY(!result.episode.has_value());
+    }
+}
+
+void AnitomyLocalFileRecognizerTests::movieFileReportsOnlyTheMissingEpisode() {
+    const auto result = AnitomyLocalFileRecognizer().recognize(QStringLiteral("[Group] Kimi no Na wa. [1080p].mkv"));
+
+    QVERIFY(result.missingEpisode);
+    QCOMPARE(LocalMediaCatalogIndex::NormalizeTitle(result.extractedTitle), QStringLiteral("kimi no na wa"));
+    QVERIFY(!result.episode.has_value());
+    QCOMPARE(result.state, LocalRecognitionState::Unrecognized);
+}
+
+void AnitomyLocalFileRecognizerTests::numberedRangesAndExtrasAreNotMovies_data() {
+    QTest::addColumn<QString>("fileName");
+    for (const auto *name : {"[Group] Frieren - 01 [1080p].mkv", "[Group] Frieren - 01-02 [1080p].mkv",
+                             "[Group] Frieren - 13.5 [1080p].mkv", "[Group] Frieren NCOP [1080p].mkv",
+                             "[Group] Frieren NCED1 [1080p].mkv", "[Group] Frieren OP [1080p].mkv",
+                             "[Group] Frieren ED2 [1080p].mkv", "[Group] Frieren Opening [1080p].mkv",
+                             "[Group] Frieren Ending [1080p].mkv", "[Group] Frieren PV [1080p].mkv",
+                             "[Group] Frieren Preview [1080p].mkv", "Frieren_Trailer.mkv",
+                             "[Group] Frieren [Menu][1080p].mkv"}) {
+        QTest::newRow(name) << QString::fromLatin1(name);
+    }
+}
+
+void AnitomyLocalFileRecognizerTests::numberedRangesAndExtrasAreNotMovies() {
+    QFETCH(QString, fileName);
+
+    QVERIFY(!AnitomyLocalFileRecognizer().recognize(fileName).missingEpisode);
+}
+
+void AnitomyLocalFileRecognizerTests::extraWordsInsideOtherWordsAreStillMovies() {
+    for (const auto &name : {QStringLiteral("[Group] Redline [1080p].mkv"), QStringLiteral("[Group] Opus [1080p].mkv")}) {
+        QVERIFY2(AnitomyLocalFileRecognizer().recognize(name).missingEpisode, qPrintable(name));
     }
 }
 

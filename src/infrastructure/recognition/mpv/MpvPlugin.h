@@ -36,6 +36,8 @@ struct MpvPluginDependencies final {
     std::function<QString()> pipeNameFactory;
     /// Plain-text operational messages (e.g. mpv never opened its IPC pipe); optional.
     std::function<void(const QString &)> log;
+    /// Routine messages, such as the duration of each session; optional.
+    std::function<void(const QString &)> info;
 };
 
 /// Recognizes episodes played in an mpv instance launched by HaikenAnime with JSON IPC.

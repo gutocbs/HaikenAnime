@@ -10,6 +10,8 @@
 struct LocalMediaMatch final {
     LocalRecognitionState state = LocalRecognitionState::Unrecognized;
     int mediaId = 0;
+    /// Set with an association: the recognized number, or 1 for the file of a single-episode media.
+    std::optional<int> episode;
     QString diagnostic;
 };
 

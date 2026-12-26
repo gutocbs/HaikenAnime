@@ -126,7 +126,8 @@ std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionComposit
         .transportFactory = [] { return std::make_unique<QtLocalSocketMpvTransport>(); },
         .launcher = ctx.processLauncher.get(),
         .schedule = schedule,
-        .log = dependencies.diagnostics});
+        .log = dependencies.diagnostics,
+        .info = dependencies.info});
     ctx.mpv = mpv.get();
 
     ctx.network = std::make_unique<QNetworkAccessManager>();

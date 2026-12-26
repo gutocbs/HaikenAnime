@@ -118,6 +118,7 @@ private slots:
     void detailsAfterSessionEndAreIgnored();
     void sessionCountsFromTheIpcConnection();
     void slowIpcWithinFifteenSecondsIsStillObserved();
+    void logTellsTheDurationOrThatItNeverArrived();
 
 private:
     MpvPluginDependencies dependencies();
@@ -483,6 +484,24 @@ void MpvPluginTests::slowIpcWithinFifteenSecondsIsStillObserved() {
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
     QCOMPARE(observer.started.size(), 1);
+}
+
+void MpvPluginTests::logTellsTheDurationOrThatItNeverArrived() {
+    QStringList log;
+    auto deps = dependencies();
+    deps.info = [&log](const QString &line) { log.append(line); };
+    MpvPlugin plugin(deps);
+    plugin.observe(observer);
+    QString error;
+
+    QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
+    transport->event(R"({"event":"property-change","id":5,"name":"duration","data":1420.6})");
+    QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep02.mkv"), {.candidate = candidate(2)}, error));
+    plugin.stop();
+
+    QCOMPARE(log.size(), 2);
+    QVERIFY2(log.first().endsWith(QStringLiteral("duration=1420s")), qPrintable(log.first()));
+    QVERIFY2(log.last().endsWith(QStringLiteral("duration=unknown")), qPrintable(log.last()));
 }
 
 QTEST_MAIN(MpvPluginTests)

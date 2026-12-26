@@ -212,6 +212,10 @@ void MpvPlugin::onPropertyChanged(const QString &name, const QJsonValue &data) {
             details.durationSeconds = static_cast<int>(data.toDouble());
         }
         if (details == active->session.details) return;
+        if (!active->session.details.durationSeconds && details.durationSeconds && dependencies_.info) {
+            dependencies_.info(QStringLiteral("mpv session: %1 duration=%2s")
+                                   .arg(active->session.id.key()).arg(*details.durationSeconds));
+        }
         active->session.details = details;
         if (observer_) observer_->onSessionDetailsChanged(active->session.id, details);
         return;
@@ -240,6 +244,9 @@ void MpvPlugin::finishSession(const StopReason reason) {
     auto *active = active_.get();
     if (active == nullptr || active->finished) return;
     active->finished = true;
+    if (active->reported && !active->session.details.durationSeconds && dependencies_.info) {
+        dependencies_.info(QStringLiteral("mpv session: %1 duration=unknown").arg(active->session.id.key()));
+    }
     if (active->reported && observer_) observer_->onSessionStopped(active->session.id, reason);
     if (active->client) active->client->close();
 }

@@ -13,10 +13,18 @@ LocalFileRecognition Recognized(const QString &title, const std::optional<int> e
     return recognition;
 }
 
-Media CatalogMedia(const int id, const QString &name) {
+LocalFileRecognition WithoutNumber(const QString &title) {
+    LocalFileRecognition recognition;
+    recognition.extractedTitle = title;
+    recognition.missingEpisode = true;
+    return recognition;
+}
+
+Media CatalogMedia(const int id, const QString &name, const int episodes = 0) {
     Media media;
     media.Id = id;
     media.Name = name;
+    media.TotalChapters = episodes;
     return media;
 }
 }
@@ -72,6 +80,11 @@ private slots:
     void aoNoHakoSeason2WithoutFolderMatchesSeasonMedia();
     void seasonZeroFileIsNotAssociatedByTitle();
     void seasonZeroFileInsideTheMediaFolderKeepsTheFolder();
+    void fileWithoutNumberMatchesASingleEpisodeMedia();
+    void fileWithoutNumberInsideTheFolderOfASingleEpisodeMediaMatchesIt();
+    void fileWithoutNumberIsNeverAssociatedWithASeries();
+    void fileWithoutNumberMatchingTwoMoviesIsAmbiguous();
+    void numberedMatchKeepsTheRecognizedEpisode();
 };
 
 void LocalMediaResolverTests::matchesPrimaryTitle() {
@@ -664,6 +677,58 @@ void LocalMediaResolverTests::seasonZeroFileInsideTheMediaFolderKeepsTheFolder()
 
     QCOMPARE(match.state, LocalRecognitionState::Associated);
     QCOMPARE(match.mediaId, 9);
+}
+
+void LocalMediaResolverTests::fileWithoutNumberMatchesASingleEpisodeMedia() {
+    const auto match = LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Your Name")),
+                                                    {CatalogMedia(1, QStringLiteral("Your Name"), 12),
+                                                     CatalogMedia(2, QStringLiteral("Your Name"), 1)});
+
+    QCOMPARE(match.state, LocalRecognitionState::Associated);
+    QCOMPARE(match.mediaId, 2);
+    QCOMPARE(match.episode, std::optional<int>(1));
+}
+
+void LocalMediaResolverTests::fileWithoutNumberInsideTheFolderOfASingleEpisodeMediaMatchesIt() {
+    auto film = CatalogMedia(2, QStringLiteral("Your Name"), 1);
+    film.LocalPath = QStringLiteral("Q:/Films/Your Name");
+
+    const auto match = LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Other title")),
+                                                    LocalMediaCatalogIndex({film}),
+                                                    QStringLiteral("Q:/Films/Your Name/movie.mkv"));
+
+    QCOMPARE(match.mediaId, 2);
+    QCOMPARE(match.episode, std::optional<int>(1));
+}
+
+void LocalMediaResolverTests::fileWithoutNumberIsNeverAssociatedWithASeries() {
+    auto show = CatalogMedia(1, QStringLiteral("Show"), 12);
+    show.LocalPath = QStringLiteral("Q:/Animes/Show");
+    const LocalMediaCatalogIndex index({show});
+
+    const auto byTitle = LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Show")), index);
+    const auto byFolder = LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Show")), index,
+                                                       QStringLiteral("Q:/Animes/Show/Show.mkv"));
+
+    QCOMPARE(byTitle.mediaId, 0);
+    QCOMPARE(byFolder.mediaId, 0);
+    QVERIFY(!byTitle.episode.has_value());
+}
+
+void LocalMediaResolverTests::fileWithoutNumberMatchingTwoMoviesIsAmbiguous() {
+    const auto match = LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Film")),
+                                                    {CatalogMedia(1, QStringLiteral("Film"), 1),
+                                                     CatalogMedia(2, QStringLiteral("Film"), 1)});
+
+    QCOMPARE(match.state, LocalRecognitionState::Ambiguous);
+    QCOMPARE(match.mediaId, 0);
+}
+
+void LocalMediaResolverTests::numberedMatchKeepsTheRecognizedEpisode() {
+    const auto match = LocalMediaResolver().resolve(Recognized(QStringLiteral("Show"), 7),
+                                                    {CatalogMedia(1, QStringLiteral("Show"))});
+
+    QCOMPARE(match.episode, std::optional<int>(7));
 }
 
 QTEST_MAIN(LocalMediaResolverTests)
