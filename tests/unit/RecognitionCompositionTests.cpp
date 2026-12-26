@@ -553,7 +553,8 @@ void RecognitionCompositionTests::mpvWindowOptionReachesTheScript() {
     QString error;
     QVERIFY(context->settings->SetEnabled(id, true, error));
     ApplyPluginSettings(*context, id);
-    QVERIFY(mpvScriptCalls.isEmpty());
+    QVERIFY(!mpvScriptCalls.contains(QStringLiteral("install")));
+    mpvScriptCalls.clear();
 
     QVERIFY2(context->settings->setValue(id, option, true, error), qPrintable(error));
     QVERIFY2(context->settings->save(id, error), qPrintable(error));

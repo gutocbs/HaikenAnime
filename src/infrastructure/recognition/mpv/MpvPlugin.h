@@ -94,16 +94,17 @@ private:
     /// Installs or removes the window script and starts or ends the observation, as the settings say.
     void UpdateWindows();
     void ObserveWindows();
+    [[nodiscard]] bool WantsWindows() const;
     [[nodiscard]] QDateTime now() const;
 
     MpvPluginDependencies dependencies_;
     IPlaybackObserver *observer_ = nullptr;
     QString executable_ = QStringLiteral("mpv");
     bool enabled_ = false;
-    bool recognizeWindows_ = false;
-    /// The script was asked for in this run, so turning the option off has something to remove.
-    bool windowsActive_ = false;
-    bool scriptFailed_ = false;
+    /// Unknown until the settings are applied; the script is not removed before that.
+    std::optional<bool> recognizeWindows_;
+    /// Why the script is not as the settings say; empty when it is.
+    QString scriptProblem_;
     PluginStatus status_;
     std::function<void()> statusChanged_;
     std::unique_ptr<ActiveSession> active_;

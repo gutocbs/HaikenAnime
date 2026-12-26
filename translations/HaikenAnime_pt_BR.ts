@@ -55,57 +55,57 @@
 <context>
     <name>CrunchyrollAccount</name>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="50"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="55"/>
         <source>Sign in to Crunchyroll again.</source>
         <translation>Entre novamente no Crunchyroll.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="52"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="57"/>
         <source>Crunchyroll could not be reached.</source>
         <translation>Não foi possível acessar o Crunchyroll.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="54"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="59"/>
         <source>Crunchyroll asked to wait before trying again.</source>
         <translation>O Crunchyroll pediu para aguardar antes de tentar de novo.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="56"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="61"/>
         <source>Crunchyroll blocked the connection.</source>
         <translation>O Crunchyroll bloqueou a conexão.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="58"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="63"/>
         <source>Crunchyroll changed its answers. HaikenAnime needs an update.</source>
         <translation>O Crunchyroll mudou suas respostas. O HaikenAnime precisa de uma atualização.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="60"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="65"/>
         <source>Microsoft Edge WebView2 is required to sign in.</source>
         <translation>O Microsoft Edge WebView2 é necessário para entrar.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="62"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="67"/>
         <source>The Crunchyroll component is not installed.</source>
         <translation>O componente do Crunchyroll não está instalado.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="64"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="69"/>
         <source>The Crunchyroll component does not match this version of HaikenAnime.</source>
         <translation>O componente do Crunchyroll não corresponde a esta versão do HaikenAnime.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="67"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="72"/>
         <source>The Crunchyroll component stopped working.</source>
         <translation>O componente do Crunchyroll parou de funcionar.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="81"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="86"/>
         <source>Choose the profile in the Crunchyroll window, then close it.</source>
         <translation>Escolha o perfil na janela do Crunchyroll e feche-a para concluir.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="132"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="137"/>
         <source>The Crunchyroll login could not be saved.</source>
         <translation>Não foi possível salvar o login do Crunchyroll.</translation>
     </message>
@@ -148,7 +148,7 @@
         <translation>Entre de novo na conta</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="176"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="181"/>
         <source>The connection test was interrupted.</source>
         <translation>O teste de conexão foi interrompido.</translation>
     </message>
@@ -158,7 +158,7 @@
         <translation>Conecte sua conta do Crunchyroll primeiro.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="149"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="150"/>
         <source>Connected to Crunchyroll as %1.</source>
         <translation>Conectado ao Crunchyroll como %1.</translation>
     </message>
@@ -978,27 +978,32 @@
         <translation>Adiciona um pequeno script à pasta de configuração do mpv, que o carrega sozinho. Janelas que já estavam abertas são reconhecidas depois de reabertas. Ao desligar, o script é removido.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="144"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="119"/>
         <source>The script could not be added to the mpv settings folder.</source>
         <translation>Não foi possível adicionar o script à pasta de configuração do mpv.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="146"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="131"/>
+        <source>The script could not be removed from the mpv settings folder.</source>
+        <translation>Não foi possível remover o script da pasta de configuração do mpv.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="151"/>
         <source>Ready</source>
         <translation>Pronto</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="140"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="148"/>
         <source>mpv was not found.</source>
         <translation>O mpv não foi encontrado.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="165"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="171"/>
         <source>mpv is available.</source>
         <translation>O mpv está disponível.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="163"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="168"/>
         <source>mpv executable was not found.</source>
         <translation>O executável do mpv não foi encontrado.</translation>
     </message>
@@ -1313,7 +1318,7 @@
         <translation>Conectado ao Plex.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="360"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="359"/>
         <source>Plex servers could not be listed.</source>
         <translation>Não foi possível listar os servidores do Plex.</translation>
     </message>

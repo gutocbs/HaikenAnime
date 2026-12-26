@@ -55,57 +55,57 @@
 <context>
     <name>CrunchyrollAccount</name>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="50"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="55"/>
         <source>Sign in to Crunchyroll again.</source>
         <translation>Sign in to Crunchyroll again.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="52"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="57"/>
         <source>Crunchyroll could not be reached.</source>
         <translation>Crunchyroll could not be reached.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="54"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="59"/>
         <source>Crunchyroll asked to wait before trying again.</source>
         <translation>Crunchyroll asked to wait before trying again.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="56"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="61"/>
         <source>Crunchyroll blocked the connection.</source>
         <translation>Crunchyroll blocked the connection.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="58"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="63"/>
         <source>Crunchyroll changed its answers. HaikenAnime needs an update.</source>
         <translation>Crunchyroll changed its answers. HaikenAnime needs an update.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="60"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="65"/>
         <source>Microsoft Edge WebView2 is required to sign in.</source>
         <translation>Microsoft Edge WebView2 is required to sign in.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="62"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="67"/>
         <source>The Crunchyroll component is not installed.</source>
         <translation>The Crunchyroll component is not installed.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="64"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="69"/>
         <source>The Crunchyroll component does not match this version of HaikenAnime.</source>
         <translation>The Crunchyroll component does not match this version of HaikenAnime.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="67"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="72"/>
         <source>The Crunchyroll component stopped working.</source>
         <translation>The Crunchyroll component stopped working.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="81"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="86"/>
         <source>Choose the profile in the Crunchyroll window, then close it.</source>
         <translation>Choose the profile in the Crunchyroll window, then close it.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="132"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollAccount.cpp" line="137"/>
         <source>The Crunchyroll login could not be saved.</source>
         <translation>The Crunchyroll login could not be saved.</translation>
     </message>
@@ -148,7 +148,7 @@
         <translation>Sign in again</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="176"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="181"/>
         <source>The connection test was interrupted.</source>
         <translation>The connection test was interrupted.</translation>
     </message>
@@ -158,7 +158,7 @@
         <translation>Connect your Crunchyroll account first.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="149"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="150"/>
         <source>Connected to Crunchyroll as %1.</source>
         <translation>Connected to Crunchyroll as %1.</translation>
     </message>
@@ -978,27 +978,32 @@
         <translation>Adds a small script to the mpv settings folder, and mpv loads it by itself. Windows already open are recognized after you reopen them. Turning this off removes the script.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="144"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="119"/>
         <source>The script could not be added to the mpv settings folder.</source>
         <translation>The script could not be added to the mpv settings folder.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="146"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="131"/>
+        <source>The script could not be removed from the mpv settings folder.</source>
+        <translation>The script could not be removed from the mpv settings folder.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="151"/>
         <source>Ready</source>
         <translation>Ready</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="140"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="148"/>
         <source>mpv was not found.</source>
         <translation>mpv was not found.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="165"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="171"/>
         <source>mpv is available.</source>
         <translation>mpv is available.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="163"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="168"/>
         <source>mpv executable was not found.</source>
         <translation>mpv executable was not found.</translation>
     </message>
@@ -1313,7 +1318,7 @@
         <translation>Connected to Plex.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="360"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="359"/>
         <source>Plex servers could not be listed.</source>
         <translation>Plex servers could not be listed.</translation>
     </message>

@@ -28,8 +28,9 @@ O mpv só pode ser observado se abrir um canal IPC. Com `recognizeWindows` ligad
 
 - **Script** (`MpvWindowScriptFile`): fica em `scripts/` dentro de `MPV_HOME`, senão de `portable_config` ao lado do
   executável, senão de `%APPDATA%\mpv`. É instalado ao ligar a opção e a cada início, e removido ao desligar a opção ou o
-  plugin. Fechar o app não o remove. Um arquivo de mesmo nome sem a assinatura `-- HaikenAnime:` na primeira linha não é
-  sobrescrito nem apagado.
+  plugin. Com um dos dois desligado, a remoção é tentada de novo a cada início e a cada vez que as configurações são
+  salvas, exceto se elas não puderem ser lidas. Fechar o app não o remove. Um arquivo de mesmo nome sem a assinatura
+  `-- HaikenAnime:` na primeira linha não é sobrescrito nem apagado.
 - **Busca** (`MpvWindowWatcher`): a cada 3 s procura pipes novos e se conecta. Acompanha várias janelas ao mesmo tempo.
 - **Sessões**: uma por arquivo aberto na janela (`file-loaded`), então playlists funcionam. `end-file` encerra a sessão e
   mantém a conexão.
@@ -54,8 +55,8 @@ carregam o script; o HaikenAnime precisa estar aberto.
 
 | Estado | Quando |
 | --- | --- |
-| `Ready` | o executável existe e, se a opção está ligada, o script está instalado |
-| `ActionNeeded` | o executável não foi encontrado ou o script não pôde ser instalado |
+| `Ready` | o executável existe e o script está como a opção pede |
+| `ActionNeeded` | o executável não foi encontrado, ou o script não pôde ser instalado ou removido |
 
 É verificado ao aplicar as configurações, ao ligar e em "Testar conexão".
 

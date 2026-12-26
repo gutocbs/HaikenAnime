@@ -113,36 +113,41 @@ void MpvPlugin::SetStatusChangedCallback(std::function<void()> callback) {
 void MpvPlugin::UpdateWindows() {
     if (!windows_) return;
     QString error;
-    if (enabled_ && recognizeWindows_) {
-        windowsActive_ = true;
-        scriptFailed_ = !dependencies_.windowScript->Install(executable_, error);
-        if (scriptFailed_ && dependencies_.log) {
-            dependencies_.log(QStringLiteral("The mpv window script could not be installed: %1").arg(error));
+    scriptProblem_.clear();
+    if (WantsWindows()) {
+        if (!dependencies_.windowScript->Install(executable_, error)) {
+            scriptProblem_ = QCoreApplication::translate(
+                "MpvPlugin", "The script could not be added to the mpv settings folder.");
+            if (dependencies_.log) {
+                dependencies_.log(QStringLiteral("The mpv window script could not be installed: %1").arg(error));
+            }
         }
         ObserveWindows();
         return;
     }
     windows_->Stop();
-    scriptFailed_ = false;
-    if (!windowsActive_) return;
-    windowsActive_ = false;
-    if (!dependencies_.windowScript->Remove(executable_, error) && dependencies_.log) {
+    // Also without an installation in this run: a previous removal may have failed.
+    if (!recognizeWindows_ || dependencies_.windowScript->Remove(executable_, error)) return;
+    scriptProblem_ = QCoreApplication::translate(
+        "MpvPlugin", "The script could not be removed from the mpv settings folder.");
+    if (dependencies_.log) {
         dependencies_.log(QStringLiteral("The mpv window script could not be removed: %1").arg(error));
     }
 }
 
+bool MpvPlugin::WantsWindows() const {
+    return enabled_ && recognizeWindows_.value_or(false);
+}
+
 void MpvPlugin::ObserveWindows() {
-    if (windowsActive_ && observer_ != nullptr) windows_->Start(*observer_);
+    if (WantsWindows() && observer_ != nullptr) windows_->Start(*observer_);
 }
 
 PluginStatus MpvPlugin::CurrentStatus() const {
     if (dependencies_.launcher == nullptr || !dependencies_.launcher->canStart(executable_)) {
         return {PluginStatusKind::ActionNeeded, QCoreApplication::translate("MpvPlugin", "mpv was not found.")};
     }
-    if (scriptFailed_) {
-        return {PluginStatusKind::ActionNeeded,
-                QCoreApplication::translate("MpvPlugin", "The script could not be added to the mpv settings folder.")};
-    }
+    if (!scriptProblem_.isEmpty()) return {PluginStatusKind::ActionNeeded, scriptProblem_};
     return {PluginStatusKind::Ready, QCoreApplication::translate("MpvPlugin", "Ready")};
 }
 
@@ -159,8 +164,9 @@ void MpvPlugin::Observe(IPlaybackObserver &observer) {
 
 void MpvPlugin::TestConnection(std::function<void(const ConnectionTestResult &)> completion) {
     const bool ready = RefreshStatus();
-    const auto problem = scriptFailed_ ? status_.safeMessage
-                                       : QCoreApplication::translate("MpvPlugin", "mpv executable was not found.");
+    const auto problem = scriptProblem_.isEmpty()
+                             ? QCoreApplication::translate("MpvPlugin", "mpv executable was not found.")
+                             : status_.safeMessage;
     completion({.succeeded = ready,
                 .safeMessage = ready ? QCoreApplication::translate("MpvPlugin", "mpv is available.") : problem});
 }

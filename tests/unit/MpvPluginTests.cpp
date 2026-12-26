@@ -60,9 +60,10 @@ public:
         if (fail) error = QStringLiteral("denied");
         return !fail;
     }
-    bool Remove(const QString &executable, QString &) override {
+    bool Remove(const QString &executable, QString &error) override {
         calls.append(QStringLiteral("remove ") + executable);
-        return true;
+        if (fail) error = QStringLiteral("denied");
+        return !fail;
     }
     bool fail = false;
     QStringList calls;
@@ -170,6 +171,8 @@ private slots:
     void turningTheWindowsOffRemovesTheScript();
     void closingTheAppKeepsTheScript();
     void failedScriptIsExplainedInTheStatus();
+    void failedRemovalIsExplainedAndTriedAgain();
+    void unknownSettingsKeepTheScript();
     void launchedEpisodeDoesNotEndTheOtherWindows();
 
 private:
@@ -655,7 +658,8 @@ void MpvPluginTests::windowsAreLeftAloneByDefault() {
     plugin.Observe(observer);
     plugin.SetEnabled(false);
 
-    QVERIFY(script.calls.isEmpty());
+    // Only the script a previous run may have left behind is removed.
+    QCOMPARE(script.calls, (QStringList{QStringLiteral("remove mpv"), QStringLiteral("remove mpv")}));
     QVERIFY(observer.started.isEmpty());
 }
 
@@ -688,7 +692,6 @@ void MpvPluginTests::turningTheWindowsOffRemovesTheScript() {
     QCOMPARE(observer.started.size(), 1);
 
     plugin.ApplySettings(Windows(wholePlugin));
-    plugin.SetEnabled(!wholePlugin);
     plugin.SetEnabled(!wholePlugin);
 
     QCOMPARE(observer.stops, QList<StopReason>{StopReason::Closed});
@@ -731,6 +734,35 @@ void MpvPluginTests::failedScriptIsExplainedInTheStatus() {
     plugin.ApplySettings(Windows(true));
     plugin.SetEnabled(true);
     QCOMPARE(plugin.Status().kind, PluginStatusKind::Ready);
+}
+
+void MpvPluginTests::failedRemovalIsExplainedAndTriedAgain() {
+    script.fail = true;
+    QStringList log;
+    auto deps = WindowDependencies();
+    deps.log = [&log](const QString &line) { log.append(line); };
+    MpvPlugin plugin(deps);
+    plugin.ApplySettings(Windows(false));
+    plugin.SetEnabled(true);
+
+    QCOMPARE(plugin.Status().kind, PluginStatusKind::ActionNeeded);
+    QCOMPARE(plugin.Status().safeMessage,
+             QStringLiteral("The script could not be removed from the mpv settings folder."));
+    QCOMPARE(log.size(), 1);
+
+    script.fail = false;
+    plugin.ApplySettings(Windows(false));
+    plugin.SetEnabled(true);
+    QCOMPARE(plugin.Status().kind, PluginStatusKind::Ready);
+}
+
+void MpvPluginTests::unknownSettingsKeepTheScript() {
+    MpvPlugin plugin(WindowDependencies());
+
+    // Settings that cannot be read only turn the plugin off: the option may still be on.
+    plugin.SetEnabled(false);
+
+    QVERIFY(script.calls.isEmpty());
 }
 
 void MpvPluginTests::launchedEpisodeDoesNotEndTheOtherWindows() {
