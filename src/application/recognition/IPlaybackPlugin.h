@@ -10,11 +10,12 @@
 #include "../../domain/recognition/PlaybackSession.h"
 #include "PluginSettingsSchema.h"
 
-/// Optional actions the plugin settings screen offers (login in the browser, connection test, user list).
+/// Optional actions the plugin settings screen offers (login in the browser, connection test, user list, account).
 enum class PluginCapability {
     BrowserAuthentication = 0x01,
     ConnectionTest = 0x02,
     UserSelection = 0x04,
+    AccountConnection = 0x08,
 };
 Q_DECLARE_FLAGS(PluginCapabilities, PluginCapability)
 Q_DECLARE_OPERATORS_FOR_FLAGS(PluginCapabilities)
@@ -37,7 +38,7 @@ public:
     virtual void onSessionDetailsChanged(const PlaybackSessionId &, const EpisodeDetails &) {}
 };
 
-/// Internal player integration (mpv, Plex) compiled with the application.
+/// Internal player integration (mpv, Plex, Crunchyroll) compiled with the application.
 class IPlaybackPlugin {
 public:
     virtual ~IPlaybackPlugin() = default;

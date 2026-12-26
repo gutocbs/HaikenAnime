@@ -54,6 +54,7 @@ private:
     void StartSession(const CrunchyrollHistoryItem &item, const QDateTime &observedAt, IPlaybackObserver &observer);
     void Advance(const CrunchyrollHistoryItem &item, const QDateTime &observedAt, IPlaybackObserver &observer);
     void Report(PlaybackState state, const QDateTime &observedAt, IPlaybackObserver &observer) const;
+    void Log(const QString &message) const;
 
     std::function<void(const QString &)> log_;
     std::optional<QHash<QString, CrunchyrollHistoryItem>> reference_;

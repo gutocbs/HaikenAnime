@@ -1,0 +1,317 @@
+#include "CrunchyrollPlugin.h"
+
+#include <QCoreApplication>
+
+#include <algorithm>
+#include <utility>
+
+namespace {
+QString Translate(const char *text) {
+    return QCoreApplication::translate("CrunchyrollPlugin", text);
+}
+
+QString NameOf(const CrunchyrollError error) {
+    switch (error) {
+    case CrunchyrollError::None: return QStringLiteral("none");
+    case CrunchyrollError::LoginCancelled: return QStringLiteral("login-cancelled");
+    case CrunchyrollError::WebViewUnavailable: return QStringLiteral("webview-unavailable");
+    case CrunchyrollError::NotAuthenticated: return QStringLiteral("not-authenticated");
+    case CrunchyrollError::Unauthorized: return QStringLiteral("unauthorized");
+    case CrunchyrollError::Network: return QStringLiteral("network");
+    case CrunchyrollError::RateLimited: return QStringLiteral("rate-limited");
+    case CrunchyrollError::Blocked: return QStringLiteral("blocked");
+    case CrunchyrollError::InvalidResponse: return QStringLiteral("invalid-response");
+    case CrunchyrollError::Internal: return QStringLiteral("internal");
+    case CrunchyrollError::BridgeMissing: return QStringLiteral("bridge-missing");
+    case CrunchyrollError::BridgeIncompatible: return QStringLiteral("bridge-incompatible");
+    case CrunchyrollError::BridgeCrashed: return QStringLiteral("bridge-crashed");
+    }
+    return {};
+}
+}
+
+CrunchyrollPlugin::CrunchyrollPlugin(CrunchyrollPluginDependencies dependencies)
+    : dependencies_(std::move(dependencies)), tracker_(dependencies_.log) {
+    dependencies_.account->SetSessionCallbacks([this] { OnAccountConnected(); }, [this] { OnAccountDisconnected(); });
+}
+
+QString CrunchyrollPlugin::id() const {
+    return CrunchyrollAccount::PluginId;
+}
+
+QString CrunchyrollPlugin::displayName() const {
+    return QStringLiteral("Crunchyroll");
+}
+
+PluginCapabilities CrunchyrollPlugin::capabilities() const {
+    return PluginCapability::AccountConnection | PluginCapability::ConnectionTest;
+}
+
+PluginSettingsSchema CrunchyrollPlugin::settingsSchema() const {
+    return {.pluginId = id(),
+            .displayName = displayName(),
+            .fields = {{.key = QStringLiteral("enabled"),
+                        .type = PluginSettingType::Boolean,
+                        .label = Translate("Recognize episodes watched on Crunchyroll"),
+                        .description = Translate("Observes the connected profile while HaikenAnime is open."),
+                        .defaultValue = false},
+                       {.key = QStringLiteral("pollSeconds"),
+                        .type = PluginSettingType::Number,
+                        .label = Translate("Polling interval (seconds)"),
+                        .defaultValue = DefaultPollSeconds,
+                        .minimum = MinimumPollSeconds,
+                        .maximum = MaximumPollSeconds}}};
+}
+
+void CrunchyrollPlugin::observe(IPlaybackObserver &observer) {
+    observer_ = &observer;
+    Start();
+}
+
+void CrunchyrollPlugin::stop() {
+    if (observer_ == nullptr) return;
+    Halt(StopReason::Closed);
+    observer_ = nullptr;
+    resumed_ = false;
+    dependencies_.bridge->shutdown();
+    FinishTest(test_, {.succeeded = false, .safeMessage = Translate("The connection test was interrupted.")});
+}
+
+void CrunchyrollPlugin::SetEnabled(const bool enabled) {
+    enabled_ = enabled;
+    if (!enabled_) {
+        if (activity_ == Activity::Idle && !resumed_) return;
+        Halt(StopReason::Closed);
+        tracker_.Reset();
+        EndBridge();
+    } else if (activity_ == Activity::Requesting) {
+        ResetFailures();
+        crashes_.clear();
+    } else {
+        Start();
+    }
+}
+
+void CrunchyrollPlugin::SetPollInterval(const int seconds) {
+    pollSeconds_ = qBound(MinimumPollSeconds, seconds, MaximumPollSeconds);
+}
+
+void CrunchyrollPlugin::testConnection(std::function<void(const ConnectionTestResult &)> completion) {
+    if (!dependencies_.account->hasSavedSession()) {
+        completion({.succeeded = false, .safeMessage = Translate("Connect your Crunchyroll account first.")});
+        return;
+    }
+    const auto test = ++test_;
+    testCompletion_ = std::move(completion);
+    // The answer is only checked: applying it would move the reference between two polls.
+    const auto checkHistory = [this, test] {
+        dependencies_.bridge->history([this, test](const CrunchyrollError error, const CrunchyrollHistory &history) {
+            if (test != test_ || !testCompletion_) return;
+            if (error != CrunchyrollError::None) {
+                FinishTest(test, {.succeeded = false, .safeMessage = CrunchyrollAccount::MessageFor(error)});
+                return;
+            }
+            if (history.session) dependencies_.account->UpdateSession(*history.session);
+            FinishTest(test, {.succeeded = true,
+                              .safeMessage = Translate("Connected to Crunchyroll as %1.")
+                                                 .arg(dependencies_.account->displayName())});
+            if (enabled_ && activity_ == Activity::Idle) Start();
+        });
+    };
+    if (resumed_) {
+        checkHistory();
+        return;
+    }
+    dependencies_.account->Resume([this, test, checkHistory](const CrunchyrollError error) {
+        if (test != test_ || !testCompletion_) return;
+        if (error == CrunchyrollError::None) {
+            checkHistory();
+        } else {
+            FinishTest(test, {.succeeded = false, .safeMessage = CrunchyrollAccount::MessageFor(error)});
+        }
+    });
+}
+
+void CrunchyrollPlugin::FinishTest(const quint64 test, const ConnectionTestResult &result) {
+    if (test != test_ || !testCompletion_) return;
+    std::exchange(testCompletion_, {})(result);
+    // A disabled plugin runs the bridge only for the test.
+    if (!enabled_ && observer_ != nullptr) EndBridge();
+}
+
+void CrunchyrollPlugin::Start() {
+    if (!enabled_ || observer_ == nullptr || !dependencies_.account->hasSavedSession()) return;
+    ++generation_;
+    ResetFailures();
+    crashes_.clear();
+    if (resumed_) {
+        Poll();
+    } else {
+        Resume();
+    }
+}
+
+void CrunchyrollPlugin::Halt(const StopReason reason) {
+    ++generation_;
+    activity_ = Activity::Idle;
+    EndSession(reason);
+}
+
+void CrunchyrollPlugin::Resume() {
+    activity_ = Activity::Requesting;
+    dependencies_.account->Resume([this, generation = generation_](const CrunchyrollError error) {
+        if (generation != generation_) return;
+        if (error == CrunchyrollError::None) {
+            resumed_ = true;
+            Poll();
+        } else if (error == CrunchyrollError::NotAuthenticated) {
+            // The account already asks for a new login.
+            Halt(StopReason::Unavailable);
+        } else {
+            OnFailure(error);
+        }
+    });
+}
+
+void CrunchyrollPlugin::Poll() {
+    activity_ = Activity::Requesting;
+    dependencies_.bridge->history([this, generation = generation_](const CrunchyrollError error,
+                                                                   const CrunchyrollHistory &history) {
+        if (generation == generation_) OnHistory(error, history);
+    });
+}
+
+void CrunchyrollPlugin::OnHistory(const CrunchyrollError error, const CrunchyrollHistory &history) {
+    if (error != CrunchyrollError::None) {
+        OnFailure(error);
+        return;
+    }
+    if (history.session) dependencies_.account->UpdateSession(*history.session);
+    if (history.items.isEmpty() && hadItems_) {
+        OnFailure(CrunchyrollError::InvalidResponse);
+        return;
+    }
+    hadItems_ = !history.items.isEmpty();
+    ResetFailures();
+    if (dependencies_.account->state() == PluginAccountState::Unavailable) dependencies_.account->MarkConnected();
+    ScheduleNext(pollSeconds_);
+    tracker_.Apply(history.items, Now(), *observer_);
+}
+
+void CrunchyrollPlugin::OnFailure(const CrunchyrollError error) {
+    Log(QStringLiteral("Crunchyroll request failed: %1").arg(NameOf(error)));
+    switch (error) {
+    case CrunchyrollError::RateLimited:
+        Suspend(error, RateLimitSeconds);
+        return;
+    case CrunchyrollError::Blocked:
+        Suspend(error, BlockedSeconds);
+        return;
+    case CrunchyrollError::BridgeMissing:
+    case CrunchyrollError::BridgeIncompatible:
+        resumed_ = false;
+        Suspend(error, 0);
+        return;
+    case CrunchyrollError::Unauthorized:
+        resumed_ = false;
+        if (!std::exchange(unauthorizedRetried_, true)) {
+            ScheduleNext(UnauthorizedRetrySeconds);
+            return;
+        }
+        Halt(StopReason::Unavailable);
+        dependencies_.account->MarkNeedsLogin();
+        return;
+    case CrunchyrollError::InvalidResponse:
+        if (++invalidAnswers_ >= FailuresBeforeSessionEnds) {
+            Suspend(error, ChangedFormatSeconds);
+        } else {
+            ScheduleNext(pollSeconds_);
+        }
+        return;
+    case CrunchyrollError::NotAuthenticated:
+        // The bridge ended between two requests, and the new process does not know the login.
+    case CrunchyrollError::BridgeCrashed: {
+        resumed_ = false;
+        crashes_.removeIf([now = Now()](const QDateTime &crash) { return crash.secsTo(now) > CrashWindowSeconds; });
+        crashes_.append(Now());
+        constexpr int delays[] = {5, 30, 120};
+        if (crashes_.size() > std::ssize(delays)) {
+            Suspend(CrunchyrollError::BridgeCrashed, 0);
+        } else {
+            ScheduleNext(delays[crashes_.size() - 1]);
+        }
+        return;
+    }
+    default: {
+        ++networkFailures_;
+        int delay = pollSeconds_;
+        for (int failure = 0; failure < networkFailures_ && delay < MaximumBackoffSeconds; ++failure) delay *= 2;
+        delay = std::min(delay, MaximumBackoffSeconds);
+        if (networkFailures_ >= FailuresBeforeSessionEnds) {
+            Suspend(error, delay);
+        } else {
+            ScheduleNext(delay);
+        }
+    }
+    }
+}
+
+void CrunchyrollPlugin::Suspend(const CrunchyrollError error, const int delaySeconds) {
+    Halt(StopReason::Unavailable);
+    dependencies_.account->MarkUnavailable(CrunchyrollAccount::MessageFor(error));
+    if (delaySeconds > 0) ScheduleNext(delaySeconds);
+}
+
+void CrunchyrollPlugin::ScheduleNext(const int delaySeconds) {
+    activity_ = Activity::Waiting;
+    dependencies_.schedule(delaySeconds * 1000, [this, generation = generation_] {
+        if (generation != generation_) return;
+        if (resumed_) {
+            Poll();
+        } else {
+            Resume();
+        }
+    });
+}
+
+void CrunchyrollPlugin::OnAccountConnected() {
+    // The previous login may belong to another profile.
+    OnAccountDisconnected();
+    if (enabled_) {
+        Start();
+    } else {
+        EndBridge();
+    }
+}
+
+void CrunchyrollPlugin::OnAccountDisconnected() {
+    Halt(StopReason::Closed);
+    tracker_.Reset();
+    hadItems_ = false;
+    resumed_ = false;
+    FinishTest(test_, {.succeeded = false, .safeMessage = Translate("The connection test was interrupted.")});
+}
+
+void CrunchyrollPlugin::EndBridge() {
+    resumed_ = false;
+    // The login window belongs to the same process.
+    if (dependencies_.account->state() != PluginAccountState::Connecting) dependencies_.bridge->shutdown();
+}
+
+void CrunchyrollPlugin::ResetFailures() {
+    networkFailures_ = 0;
+    invalidAnswers_ = 0;
+    unauthorizedRetried_ = false;
+}
+
+void CrunchyrollPlugin::EndSession(const StopReason reason) {
+    if (observer_ != nullptr) tracker_.Stop(reason, *observer_);
+}
+
+void CrunchyrollPlugin::Log(const QString &message) const {
+    if (dependencies_.log) dependencies_.log(message);
+}
+
+QDateTime CrunchyrollPlugin::Now() const {
+    return dependencies_.clock ? dependencies_.clock() : QDateTime::currentDateTimeUtc();
+}

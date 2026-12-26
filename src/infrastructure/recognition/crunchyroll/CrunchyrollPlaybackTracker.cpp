@@ -63,7 +63,9 @@ void CrunchyrollPlaybackTracker::Stop(const StopReason reason, IPlaybackObserver
     if (!session_) return;
     const auto id = session_->id;
     session_.reset();
-    if (id) observer.onSessionStopped(*id, reason);
+    if (!id) return;
+    Log(QStringLiteral("Crunchyroll session stopped: %1").arg(id->key()));
+    observer.onSessionStopped(*id, reason);
 }
 
 void CrunchyrollPlaybackTracker::Reset() {
@@ -97,10 +99,10 @@ void CrunchyrollPlaybackTracker::StartSession(const CrunchyrollHistoryItem &item
     session_ = Session{.item = item, .id = std::nullopt, .lastEvidenceAt = observedAt};
     const auto candidate = CandidateFor(item);
     if (!candidate) {
-        if (log_ && !loggedItems_.contains(item.contentId)) {
+        if (!loggedItems_.contains(item.contentId)) {
             loggedItems_.insert(item.contentId);
-            log_(QStringLiteral("Crunchyroll item not reported: content=%1 number=%2 reason=no-integer-episode")
-                     .arg(item.contentId, item.displayNumber));
+            Log(QStringLiteral("Crunchyroll item not reported: content=%1 number=%2 reason=no-integer-episode")
+                    .arg(item.contentId, item.displayNumber));
         }
         return;
     }
@@ -113,6 +115,7 @@ void CrunchyrollPlaybackTracker::StartSession(const CrunchyrollHistoryItem &item
     }
     recent.lastEvidenceAt = observedAt;
     session_->id = PlaybackSessionId::create(PluginId, recent.key);
+    Log(QStringLiteral("Crunchyroll session started: %1 episode=%2").arg(session_->id->key(), candidate->episodeKey()));
     observer.onSessionStarted({.id = *session_->id,
                                .title = item.title,
                                .startedAt = observedAt,
@@ -144,4 +147,8 @@ void CrunchyrollPlaybackTracker::Report(const PlaybackState state, const QDateTi
     observer.onSessionUpdated(*session_->id, {.position = std::chrono::seconds(session_->item.playheadSeconds),
                                               .state = state,
                                               .observedAt = observedAt});
+}
+
+void CrunchyrollPlaybackTracker::Log(const QString &message) const {
+    if (log_) log_(message);
 }
