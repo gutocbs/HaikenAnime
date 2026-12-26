@@ -8,17 +8,51 @@ basta para escrever um plugin novo; [`mpv.md`](mpv.md), [`plex.md`](plex.md) e
 
 ## Contrato (`src/application/recognition/IPlaybackPlugin.h`)
 
+Todos os plugins seguem a mesma interface. A tela de Configurações, a inicialização e o log os conhecem só por ela.
+
 ```cpp
 class IPlaybackPlugin {
-    QString id() const;                       // estável e único ("mpv", "plex"); vai para o histórico e as settings
-    QString displayName() const;              // nome mostrado nas Configurações
-    PluginCapabilities capabilities() const;  // ações extras que a tela de Configurações oferece
-    PluginSettingsSchema settingsSchema() const;
-    void observe(IPlaybackObserver &observer); // começa a reportar sessões
-    void testConnection(std::function<void(const ConnectionTestResult &)> completion);
-    void stop();                              // para timers/IPC/rede; pode ser chamado mais de uma vez
+    // obrigatório
+    QString Id() const;                       // estável e único ("mpv", "plex"); vai para o histórico e as settings
+    QString DisplayName() const;              // nome mostrado em todas as telas
+    PluginSettingsSchema SettingsSchema() const; // precisa do campo Boolean "enabled" (PluginEnabledKey)
+    void ApplySettings(const QVariantMap &values); // recebe os valores salvos; não faz pedidos
+    void SetEnabled(bool enabled);            // liga (e tenta de novo depois de uma falha) ou desliga
+    bool IsEnabled() const;
+    PluginStatus Status() const;              // último estado conhecido, sem consultar o serviço
+    void SetStatusChangedCallback(std::function<void()> callback);
+    void Observe(IPlaybackObserver &observer); // começa a reportar sessões
+    void TestConnection(std::function<void(const ConnectionTestResult &)> completion); // responde uma vez, sempre
+    void Stop();                              // para timers/IPC/rede; pode ser chamado mais de uma vez
+
+    // opcional: nullptr quando o plugin não tem
+    IPluginAccount *Account();                // o plugin tem login
+    IPluginOptionsSource *OptionsSource();    // o plugin tem campos com opções vindas do serviço
 };
 ```
+
+`PluginContractTests` roda as mesmas verificações em todos os plugins registrados.
+
+### Ligar, desligar e estado
+
+- `ApplySettings` só guarda os valores. `SetEnabled` vem sempre depois e é quem começa ou encerra os pedidos.
+- Desligar encerra as sessões ativas e a observação. A conta e as opções continuam funcionando.
+- A chave é salva e aplicada na hora, separada do resto do formulário (`PluginSettingsService::SetEnabled`).
+- Um plugin com configurações ilegíveis fica desligado, e a tela bloqueia as opções para não apagar o que está salvo.
+
+`Status()` devolve um `PluginStatus` com uma mensagem segura, já traduzida:
+
+| `PluginStatusKind` | Significado |
+| --- | --- |
+| `Ready` | funcionando |
+| `Connecting` | ainda sem resposta do serviço, ou login em andamento |
+| `ActionNeeded` | depende da pessoa: conectar a conta, escolher o servidor, corrigir o executável |
+| `Unavailable` | falha do serviço; o plugin tenta de novo sozinho |
+
+O estado só vale com o plugin ligado; desligado, a tela mostra "Desligado". Cada mudança gera no log
+`Plugin status: id=plex enabled=yes state=action-needed`, sem a mensagem, que pode conter nomes de conta ou servidor.
+
+### Eventos de reprodução
 
 Eventos que o plugin envia ao `IPlaybackObserver`:
 
@@ -51,35 +85,57 @@ Regras do contrato:
 
 ## Configurações
 
-`settingsSchema()` declara os campos (`Text`, `Number`, `Boolean`, `Selection`, `Secret`), com rótulo,
-descrição, *default*, mínimo/máximo e opções. A tela de Configurações renderiza o formulário sozinha, e o
-`PluginSettingsService` valida, grava em `plugin_setting` e guarda os `Secret` no Credential Manager
-(`IPluginSecretStore`, nunca expostos à tela). Os valores salvos chegam ao plugin por
-`applyRecognitionSettings` (`src/app/RecognitionComposition.cpp`), na inicialização e a cada "Salvar".
+`SettingsSchema()` declara os campos, com rótulo, descrição, *default*, mínimo/máximo e opções. A página do plugin
+mostra o formulário sozinha, e o `PluginSettingsService` valida, grava em `plugin_setting` e guarda os `Secret` no
+Credential Manager (`IPluginSecretStore`, nunca expostos à tela). Os valores salvos chegam ao plugin por
+`ApplyPluginSettings` (`src/app/RecognitionComposition.cpp`), na inicialização e a cada "Salvar" dele.
 
-Capacidades (`PluginCapability`) que a tela entende: `BrowserAuthentication` (botão de login no navegador),
-`ConnectionTest` (botão "Testar conexão"), `UserSelection` (lista de usuários do serviço) e `AccountConnection`
-(seção de conta).
+| Tipo | Valor |
+| --- | --- |
+| `Text`, `Number`, `Boolean`, `Selection` | valor simples; `Selection` traz as opções no próprio schema |
+| `Secret` | só escrita; fica no Credential Manager |
+| `RemoteSelection` | id de uma opção vinda do serviço |
+| `RemoteMultiSelection` | ids separados por vírgula |
+
+### Opções vindas do serviço (`IPluginOptionsSource.h`)
+
+- `LoadOptions(key, values, completion)` recebe os valores **na tela**, salvos ou não, e devolve as opções ou uma
+  mensagem segura.
+- `dependsOn` diz de qual campo as opções dependem. Trocar esse campo esvazia o dependente e carrega as opções de novo.
+- A tela pede as opções quando a página abre, quando a conta conecta e em "Tentar de novo". Respostas atrasadas são
+  descartadas por ela.
+- Uma escolha salva que o serviço não lista mais continua marcada, como "Indisponível no momento".
 
 ## Conta (`src/application/recognition/IPluginAccount.h`)
 
-Um plugin com `AccountConnection` oferece um `IPluginAccount`: estado (`Disconnected`, `Connecting`, `Connected`,
-`NeedsLogin`, `Unavailable`), nome da conta, mensagem segura, `connectAccount`, `cancelConnect` e
-`disconnectAccount`. A composição entrega as contas à tela por `PluginSettingsController::SetAccounts`, e
-`PluginAccountSection.qml` mostra a seção sem saber de qual serviço se trata; textos específicos do serviço vêm
-em `safeMessage()`.
+`Account()` devolve estado (`Disconnected`, `Connecting`, `Connected`, `NeedsLogin`, `Unavailable`), nome da conta,
+mensagem segura, `ConnectAccount`, `CancelConnect` e `DisconnectAccount`. `PluginAccountSection.qml` mostra a seção sem
+saber de qual serviço se trata; textos específicos vêm em `SafeMessage()`. O plugin registra o próprio
+`SetChangedCallback` da conta e repassa a mudança pelo `SetStatusChangedCallback`.
 
-Hoje só o Crunchyroll usa essa interface. O Plex mantém o próprio login (`BrowserAuthentication`), com servidores
-e usuários; a migração para uma interface geral é um trabalho separado.
+## Tela
+
+`PluginSettingsController` monta a lista e a página só com as interfaces acima, e `PluginSettingsForm` cuida do
+formulário. Um plugin novo não exige mudança em controller nem em QML.
+
+| Arquivo | Papel |
+| --- | --- |
+| `PluginSettingsScreen.qml` | lista de plugins e regras de reconhecimento, ou a página do plugin aberto |
+| `PluginListRow.qml` | nome, estado, "Alterações não salvas" e chave |
+| `PluginPage.qml` | estado, conta, opções, "Testar conexão", "Descartar" e "Salvar", sempre nesta ordem |
+| `PluginRemoteOptions.qml` | opções vindas do serviço |
 
 ## Como adicionar um plugin
 
 1. Implementar `IPlaybackPlugin` em `src/infrastructure/recognition/<player>/`, recebendo as dependências
-   (transporte/HTTP, `schedule`, `clock`, `log`) por uma struct, para poder testar com versões falsas.
-2. Registrar em `createRecognitionContext` (criar, `RegisterSchema`, `registry.registerPlugin`) e ler as
-   settings em `applyRecognitionSettings`.
-3. Testes em `tests/unit/` com transporte/HTTP falso e respostas gravadas em `tests/fixtures/`. Cubra pelo
-   menos: início, atualização e fim de sessão; troca de episódio na mesma sessão; player indisponível; e que
-   nenhum segredo aparece em mensagens.
-4. Atualizar `SERVICE.md` (§ Reconhecimento de episódios) e criar `docs/plugins/<player>.md` com o que for
+   (transporte/HTTP, `schedule`, `clock`, `log`) por uma struct, para poder testar com versões falsas. Declarar o campo
+   `enabled` no schema e, se for o caso, devolver `Account()` e `OptionsSource()`.
+2. Registrar em `createRecognitionContext` com uma função de criação e `RegisterPlugin`. As configurações, a tela, o
+   histórico e o log passam a funcionar sem outra mudança.
+3. Incluir o plugin em `PluginContractTests` e escrever testes próprios em `tests/unit/`, com transporte/HTTP falso e
+   respostas gravadas em `tests/fixtures/`. Cubra pelo menos: início, atualização e fim de sessão; troca de episódio na
+   mesma sessão; player indisponível; cada estado; e que nenhum segredo aparece em mensagens.
+4. Usar `Q_DECLARE_TR_FUNCTIONS` e `tr("…")` com o texto literal: o `lupdate` não encontra textos passados por uma
+   função auxiliar. Depois, rodar `update_translations`.
+5. Atualizar `SERVICE.md` (§ Reconhecimento de episódios) e criar `docs/plugins/<player>.md` com o que for
    específico do serviço (endpoints, eventos, limites).

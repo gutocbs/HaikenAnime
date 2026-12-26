@@ -20,12 +20,29 @@ Contrato geral: [`README.md`](README.md).
   após **5 min**.
 - Cada mudança no que o servidor reporta gera uma linha de log (sem *tokens*).
 
+## Conta
+
+- **Conectar** abre o login do Plex no navegador (PIN). A tela mostra "Aguardando o login no navegador" e permite cancelar.
+- Ao conectar outra conta, o servidor anterior é esquecido e o plugin procura de novo o servidor salvo com a conta nova.
+  Se ela não o vê, a tela pede outro servidor.
+- **Desconectar** apaga o *token* do Credential Manager e encerra as sessões.
+
+## Estados
+
+| Estado | Quando |
+| --- | --- |
+| `Ready` | o servidor respondeu à última consulta |
+| `Connecting` | login em andamento, ou servidor ainda sem resposta |
+| `ActionNeeded` | falta conectar a conta, refazer o login, escolher o servidor ou os usuários |
+| `Unavailable` | o servidor ou o plex.tv não respondeu, ou o servidor recusou o *token* |
+
 ## Configurações
 
 | Campo | Tipo | Padrão | Uso |
 | --- | --- | --- | --- |
-| `serverId` | Text | — | servidor observado (escolhido na lista da tela) |
-| `selectedUsers` | Text | — | ids dos usuários do Plex, separados por vírgula |
+| `enabled` | Boolean | `true` | liga a observação; quem já usava o Plex continua com ele ligado |
+| `serverId` | RemoteSelection | — | servidor observado |
+| `selectedUsers` | RemoteMultiSelection | — | ids dos usuários do Plex, separados por vírgula; depende de `serverId` |
 | `pollSeconds` | Number (5–60) | 15 | intervalo de consulta |
 
 O `clientIdentifier` (único por instalação) e o *token* ficam no Credential Manager, nunca no banco.

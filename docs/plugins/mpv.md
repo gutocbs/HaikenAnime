@@ -26,6 +26,15 @@ Contrato geral: [`README.md`](README.md).
 | `enabled` | Boolean | `false` | se desligado, "Assistir" abre no programa padrão, sem reconhecimento |
 | `executablePath` | Text (obrigatório) | `mpv` | programa usado; "Testar conexão" verifica se ele existe |
 
+## Estados
+
+| Estado | Quando |
+| --- | --- |
+| `Ready` | o executável existe |
+| `ActionNeeded` | o executável não foi encontrado |
+
+É verificado ao aplicar as configurações, ao ligar e em "Testar conexão".
+
 ## Protocolo (mpv JSON IPC)
 
 Fontes: [ipc.rst](https://github.com/mpv-player/mpv/blob/master/DOCS/man/ipc.rst),

@@ -55,6 +55,15 @@
 
 "Testar conexão" lê o histórico uma vez e mostra o perfil, sem alterar a referência nem as sessões.
 
+## Estados
+
+| Estado | Quando |
+| --- | --- |
+| `Ready` | conta conectada |
+| `Connecting` | janela de login aberta |
+| `ActionNeeded` | sem conta, ou o login precisa ser refeito |
+| `Unavailable` | rede, bloqueio, bridge ausente ou formato inesperado (ver "Falhas") |
+
 ## Falhas
 
 | Falha | Reação |

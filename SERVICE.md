@@ -350,9 +350,18 @@ fim da sessão grava `incomplete` com o diagnóstico `duration-unknown`.
   `crunchyroll-bridge.exe` (Rust, `tools/crunchyroll-bridge`) e troca JSON por stdin/stdout;
   `CrunchyrollPlaybackTracker` transforma históricos consecutivos em início, pausa e fim; `CrunchyrollAccount`
   guarda a sessão no Credential Manager. Sem a bridge, só este plugin fica indisponível.
-- Configurações de plugin são **dinâmicas**: cada plugin declara um `PluginSettingsSchema`;
+- **Interface comum**: todo plugin implementa `IPlaybackPlugin` (configurações, ligar/desligar, estado, teste e
+  observação) e, se precisar, `IPluginAccount` (login) e `IPluginOptionsSource` (opções vindas do serviço).
+  `PluginContractTests` verifica o mesmo contrato em todos.
+- Configurações de plugin são **dinâmicas**: cada plugin declara um `PluginSettingsSchema` com o campo `enabled`;
   `PluginSettingsService` valida e persiste em `plugin_setting` (segredos no Credential Manager via
-  `WindowsPluginSecretStore`); `applyRecognitionSettings` empurra os valores para o runtime.
+  `WindowsPluginSecretStore`); `ApplyPluginSettings` leva os valores salvos a um plugin e `ApplyRecognitionRules`, as
+  regras comuns. A chave ligar/desligar é salva e aplicada na hora. Plugin com configuração ilegível fica desligado.
+- **Tela**: `PluginSettingsController` mostra a lista de plugins, com o estado de cada um, e uma página igual para todos;
+  `PluginSettingsForm` é o formulário de um schema. Nenhum dos dois conhece um plugin específico.
+- Cada mudança de estado gera no log `Plugin status: id=… enabled=… state=…`, sem nome de conta ou servidor.
+- O nome do plugin em "Assistindo agora" e no histórico vem de `PluginRegistry::DisplayName`; um id que não existe
+  mais aparece como foi gravado.
 - `ActiveSessionRegistry` mantém as sessões em andamento, exibidas por `NowWatchingController`.
 - Quando uma capa já solicitada pela Home fica disponível no cache, a composição atualiza também o
   `NowWatchingController`, para que uma sessão aberta não permaneça mostrando o placeholder.
