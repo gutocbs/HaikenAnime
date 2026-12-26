@@ -8,6 +8,7 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
 #include <optional>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
@@ -79,6 +80,12 @@ private:
         EpisodeDetails details;
     };
 
+    /// A list of servers being fetched for one account and everyone waiting for it.
+    struct Discovery {
+        quint64 account = 0;
+        QList<std::function<void(const QString &failure)>> waiting;
+    };
+
     /// Finds the chosen server again and polls it.
     void Start();
     void OnAccountConnected();
@@ -86,6 +93,7 @@ private:
     /// Ends the sessions and drops the server found; the chosen one is remembered.
     void ForgetServer();
     /// Lists the servers of the current account into listedServers_; an empty failure means success.
+    /// Calls made while a request is running share its answer.
     void DiscoverServers(std::function<void(const QString &failure)> completion);
     void LoadUsers(const PlexServer &server, std::function<void(const PluginOptionsResult &)> completion);
     /// Records what plex.tv thinks of the account token.
@@ -107,6 +115,7 @@ private:
     std::optional<PlexServer> server_;
     /// Last list shown on the settings page; only for the current account.
     QList<PlexServer> listedServers_;
+    std::shared_ptr<Discovery> discovery_;
     /// The current server already answered a poll.
     bool answered_ = false;
     QSet<QString> selectedUsers_;

@@ -257,19 +257,28 @@ void PlexPlugin::DiscoverServers(std::function<void(const QString &)> completion
         completion(tr("Connect your Plex account first."));
         return;
     }
-    dependencies_.api->discoverServers(token, [this, account = account_, completion = std::move(completion)](
-                                                  const PlexApiError result, const QList<PlexServer> &servers) {
-        if (account != account_) {
-            completion(tr("The Plex account changed. Try again."));
-            return;
+    if (discovery_ && discovery_->account == account_) {
+        discovery_->waiting.append(std::move(completion));
+        return;
+    }
+    const auto discovery = std::make_shared<Discovery>(Discovery{.account = account_, .waiting = {std::move(completion)}});
+    discovery_ = discovery;
+    dependencies_.api->discoverServers(token, [this, discovery](const PlexApiError result,
+                                                                const QList<PlexServer> &servers) {
+        QString failure;
+        if (discovery->account == account_) {
+            MarkAccount(result);
+            if (result == PlexApiError::None) {
+                listedServers_ = servers;
+            } else {
+                failure = result == PlexApiError::Unauthorized ? tr("The Plex login is no longer valid.")
+                                                               : tr("plex.tv could not be reached.");
+            }
         }
-        MarkAccount(result);
-        if (result == PlexApiError::None) {
-            listedServers_ = servers;
-            completion({});
-        } else {
-            completion(result == PlexApiError::Unauthorized ? tr("The Plex login is no longer valid.")
-                                                            : tr("plex.tv could not be reached."));
+        if (discovery_ == discovery) discovery_.reset();
+        for (const auto &waiting : std::exchange(discovery->waiting, {})) {
+            // Checked for each one: the previous one may have changed the account.
+            waiting(discovery->account == account_ ? failure : tr("The Plex account changed. Try again."));
         }
     });
 }

@@ -126,6 +126,7 @@ private slots:
     void newLoginForgetsThePreviousServer();
     void optionsRequestedWhenTheLoginEndsUseTheNewAccount();
     void usersOfThePreviousAccountAreNotReported();
+    void optionsAskedTogetherShareOneServerRequest();
     void lateAnswerOfThePreviousAccountIsIgnored();
     void disconnectingStopsPollingAndForgetsTheServer();
     void applySettingsWhileDisabledMakesNoRequest();
@@ -960,6 +961,26 @@ void PlexPluginTests::usersOfThePreviousAccountAreNotReported() {
     QCOMPARE(results.size(), 1);
     QVERIFY(!results.first().succeeded);
     QVERIFY(results.first().options.isEmpty());
+}
+
+void PlexPluginTests::optionsAskedTogetherShareOneServerRequest() {
+    Login();
+    RouteServer();
+    http.route(UsersKey, {.status = 200, .body = PlexFixture(QStringLiteral("plex-users.json"))});
+    PlexPlugin plugin(dependencies());
+    http.hold = true;
+    QList<PluginOptionsResult> results;
+    for (const auto *key : {"serverId", "selectedUsers"}) {
+        plugin.LoadOptions(QString::fromLatin1(key), settings(),
+                           [&](const PluginOptionsResult &result) { results.append(result); });
+    }
+
+    while (!http.held.isEmpty()) http.Release();
+
+    QCOMPARE(results.size(), 2);
+    for (const auto &result : results) QVERIFY2(result.succeeded, qPrintable(result.safeMessage));
+    // One for the servers and one for the users.
+    QCOMPARE(http.requests.size(), 2);
 }
 
 void PlexPluginTests::lateAnswerOfThePreviousAccountIsIgnored() {
