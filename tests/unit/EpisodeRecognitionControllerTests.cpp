@@ -93,6 +93,7 @@ private slots:
     void modelExposesStatusAndCorrectability();
     void removeDeletesRowFromTheList();
     void removeUnknownRecordShowsError();
+    void rowsTellSpecialsAndSingleEpisodesApart();
 
 private:
     void addUncertain(const QString &key, int episode);
@@ -190,6 +191,33 @@ void EpisodeRecognitionControllerTests::removeUnknownRecordShowsError() {
     QVERIFY(!controller.Remove(99));
 
     QVERIFY(!controller.errorMessage().isEmpty());
+}
+
+void EpisodeRecognitionControllerTests::rowsTellSpecialsAndSingleEpisodesApart() {
+    auto film = entry(40, QStringLiteral("Film"), 0);
+    film.Type = MediaType::Anime;
+    film.TotalChapters = 1;
+    library.items.append(film);
+    QString error;
+    const auto record = [this, &error](const QString &key, const EpisodeCandidateData &data) {
+        return history->record(session(key), EpisodeCandidate::create(data).value(),
+                               {.kind = ProgressDecisionKind::AlreadyWatched}, error).has_value();
+    };
+    QVERIFY(record(QStringLiteral("a"), {.title = QStringLiteral("Film"), .mediaId = 40, .episode = 1, .confidence = 1}));
+    QVERIFY(record(QStringLiteral("b"), {.title = QStringLiteral("One Piece"), .mediaId = 21,
+                                         .specialLabel = QStringLiteral("13.5"), .confidence = 1}));
+    EpisodeRecognitionController controller(*history, library);
+
+    controller.Reload();
+
+    const auto value = [&controller](const int row, const RecognitionListModel::Role role) {
+        return controller.model().data(controller.model().index(row), role);
+    };
+    QVERIFY(!value(0, RecognitionListModel::EpisodeRole).isValid());
+    QCOMPARE(value(0, RecognitionListModel::SpecialLabelRole).toString(), QStringLiteral("13.5"));
+    QCOMPARE(value(0, RecognitionListModel::SingleEpisodeRole).toBool(), false);
+    QCOMPARE(value(1, RecognitionListModel::EpisodeRole).toInt(), 1);
+    QCOMPARE(value(1, RecognitionListModel::SingleEpisodeRole).toBool(), true);
 }
 
 QTEST_MAIN(EpisodeRecognitionControllerTests)

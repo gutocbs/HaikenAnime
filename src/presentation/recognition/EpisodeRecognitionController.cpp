@@ -11,7 +11,7 @@ void EpisodeRecognitionController::Reload() {
     QList<RecognitionRecord> records;
     if (readPage(std::nullopt, records)) {
         errorMessage_.clear();
-        model_.SetRecords(records, mediaTitles_);
+        model_.SetRecords(records, mediaTitles_, singleEpisodeMediaIds_);
     }
     emit changed();
 }
@@ -19,7 +19,9 @@ void EpisodeRecognitionController::Reload() {
 void EpisodeRecognitionController::LoadMore() {
     if (!hasMore_ || model_.records().isEmpty()) return;
     QList<RecognitionRecord> records;
-    if (readPage(model_.records().last().id(), records)) model_.AppendRecords(records, mediaTitles_);
+    if (readPage(model_.records().last().id(), records)) {
+        model_.AppendRecords(records, mediaTitles_, singleEpisodeMediaIds_);
+    }
     emit changed();
 }
 
@@ -54,7 +56,9 @@ void EpisodeRecognitionController::refreshMedia() {
         return QString::localeAwareCompare(left.Name, right.Name) < 0;
     });
     mediaTitles_.clear();
+    singleEpisodeMediaIds_.clear();
     for (const auto &item : media) {
         mediaTitles_.insert(item.Id, item.Name);
+        if (item.Type == MediaType::Anime && item.TotalChapters == 1) singleEpisodeMediaIds_.insert(item.Id);
     }
 }

@@ -19,33 +19,35 @@ const auto EpisodePercentKey = QStringLiteral("episodeCompletionPercent");
 const auto ClientIdentifierKey = QStringLiteral("clientIdentifier");
 constexpr int PlexHttpTimeoutMs = 15000;
 
-QString Translate(const char *text) {
-    return QCoreApplication::translate("RecognitionComposition", text);
-}
-
 PluginSettingsSchema RecognitionSchema() {
     return {.pluginId = RecognitionSettingsId,
-            .displayName = Translate("Automatic recognition"),
+            .displayName = QCoreApplication::translate("RecognitionComposition", "Automatic recognition"),
             .fields = {{.key = QStringLiteral("minimumPlaybackSeconds"),
                         .type = PluginSettingType::Number,
-                        .label = Translate("Minimum playback (seconds)"),
-                        .description = Translate("Continuous playback needed before an unseen episode is marked watched."),
+                        .label = QCoreApplication::translate("RecognitionComposition", "Minimum playback (seconds)"),
+                        .description = QCoreApplication::translate(
+                            "RecognitionComposition",
+                            "Continuous playback needed before an unseen episode is marked watched."),
                         .defaultValue = RecognitionPolicy::DefaultMinimumPlaybackSeconds,
                         .minimum = 30,
                         .maximum = 3600},
                        {.key = SingleEpisodePercentKey,
                         .type = PluginSettingType::Number,
-                        .label = Translate("Movies and single-episode titles (%)"),
-                        .description = Translate("How far into the video you must be. 0 uses only the minimum playback; "
-                                                 "100 means the end. Without a known duration, progress does not change."),
+                        .label = QCoreApplication::translate("RecognitionComposition", "Movies and single-episode titles (%)"),
+                        .description = QCoreApplication::translate(
+                            "RecognitionComposition",
+                            "How far into the video you must be. 0 uses only the minimum playback; "
+                            "100 means the end. Without a known duration, progress does not change."),
                         .defaultValue = CompletionPercents().singleEpisode,
                         .minimum = 0,
                         .maximum = 100},
                        {.key = EpisodePercentKey,
                         .type = PluginSettingType::Number,
-                        .label = Translate("Series episodes (%)"),
-                        .description = Translate("How far into the video you must be. 0 uses only the minimum playback; "
-                                                 "100 means the end. Without a known duration, progress does not change."),
+                        .label = QCoreApplication::translate("RecognitionComposition", "Series episodes (%)"),
+                        .description = QCoreApplication::translate(
+                            "RecognitionComposition",
+                            "How far into the video you must be. 0 uses only the minimum playback; "
+                            "100 means the end. Without a known duration, progress does not change."),
                         .defaultValue = CompletionPercents().episode,
                         .minimum = 0,
                         .maximum = 100}}};

@@ -187,6 +187,9 @@ QVariantMap NowWatchingController::buildCurrent(const ActiveSession &entry, cons
     }
     if (candidate.season()) card.insert(QStringLiteral("season"), *candidate.season());
     if (candidate.episode()) card.insert(QStringLiteral("episode"), *candidate.episode());
+    InsertText(card, QStringLiteral("specialLabel"), candidate.specialLabel());
+    card.insert(QStringLiteral("singleEpisode"), candidate.isSingleEpisode());
+    card.insert(QStringLiteral("movie"), candidate.isMovie());
     InsertText(card, QStringLiteral("sourceTitle"), details.sourceTitle.isEmpty() ? candidate.title() : details.sourceTitle);
     InsertText(card, QStringLiteral("episodeTitle"), details.title);
     InsertText(card, QStringLiteral("summary"), details.summary);

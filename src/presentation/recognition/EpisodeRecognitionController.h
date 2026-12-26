@@ -42,6 +42,7 @@ private:
     IMediaReader &media_;
     RecognitionListModel model_;
     QHash<int, QString> mediaTitles_;
+    QSet<int> singleEpisodeMediaIds_;
     QString errorMessage_;
     bool hasMore_ = false;
 };

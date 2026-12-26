@@ -78,6 +78,7 @@ private slots:
     void persistentReadFailureWarnsOnce();
     void currentCarriesMediaIdAndAnimeSynopsisOnlyWhenAssociated();
     void currentCarriesAnimeDetailsForTheDetailsPanel();
+    void cardsTellMoviesSpecialsAndSingleEpisodesApart();
 
 private:
     ActiveSessionRegistry registry;
@@ -440,6 +441,35 @@ void NowWatchingControllerTests::currentCarriesAnimeDetailsForTheDetailsPanel() 
                             "selectedStatusLabel", "selectedTypeLabel"}) {
         QVERIFY2(details.contains(QString::fromLatin1(key)), key);
     }
+}
+
+void NowWatchingControllerTests::cardsTellMoviesSpecialsAndSingleEpisodesApart() {
+    registry.start(session(QStringLiteral("a"), Start),
+                   EpisodeCandidate::create({.title = QStringLiteral("Film"), .mediaId = 21, .episode = 1, .isMovie = true,
+                                             .isSingleEpisode = true, .confidence = 0.9}).value());
+    registry.start(session(QStringLiteral("b"), Start),
+                   EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .mediaId = 21,
+                                             .specialLabel = QStringLiteral("13.5"), .confidence = 0.9}).value());
+    registry.start(session(QStringLiteral("c"), Start),
+                   EpisodeCandidate::create({.title = QStringLiteral("Film"), .isMovie = true, .confidence = 0.9}).value());
+    registry.start(session(QStringLiteral("d"), Start), candidate(21));
+    NowWatchingController controller(registry, library);
+
+    controller.Refresh();
+
+    const auto card = [&controller](const QString &key) {
+        for (const auto &value : controller.sessions()) {
+            if (value.toMap().value(QStringLiteral("key")) == QStringLiteral("plex:") + key) return value.toMap();
+        }
+        return QVariantMap();
+    };
+    QVERIFY(card(QStringLiteral("a")).value(QStringLiteral("singleEpisode")).toBool());
+    QVERIFY(!card(QStringLiteral("b")).contains(QStringLiteral("episode")));
+    QCOMPARE(card(QStringLiteral("b")).value(QStringLiteral("specialLabel")).toString(), QStringLiteral("13.5"));
+    QVERIFY(!card(QStringLiteral("b")).value(QStringLiteral("singleEpisode")).toBool());
+    QVERIFY(card(QStringLiteral("c")).value(QStringLiteral("movie")).toBool());
+    QVERIFY(!card(QStringLiteral("d")).value(QStringLiteral("singleEpisode")).toBool());
+    QVERIFY(!card(QStringLiteral("d")).value(QStringLiteral("movie")).toBool());
 }
 
 QTEST_MAIN(NowWatchingControllerTests)

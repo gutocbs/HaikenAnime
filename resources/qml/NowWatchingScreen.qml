@@ -26,8 +26,23 @@ Item {
         return item.animeTitle !== undefined ? item.animeTitle : (item.sourceTitle || "")
     }
 
+    // What replaces the episode number; empty for a regular episode.
+    function unnumberedKind(item) {
+        if (item.singleEpisode === true) return qsTr("Episódio único")
+        if (item.episode !== undefined) return ""
+        if (item.specialLabel !== undefined) return qsTr("Especial %1").arg(item.specialLabel)
+        return item.movie === true ? qsTr("Filme") : qsTr("Especial")
+    }
+
     function episodeLine(item) {
-        if (item.episode === undefined) return ""
+        // No session is selected yet.
+        if (item.key === undefined) return ""
+        const kind = unnumberedKind(item)
+        if (kind !== "") {
+            // Movies usually carry the title of the work, which is already right above this line.
+            const repeated = (item.episodeTitle || "").trim().toLowerCase() === titleOf(item).trim().toLowerCase()
+            return item.episodeTitle !== undefined && !repeated ? kind + " — " + item.episodeTitle : kind
+        }
         const episode = item.season !== undefined ? qsTr("T%1 · E%2").arg(item.season).arg(item.episode)
                                                   : qsTr("Episódio %1").arg(item.episode)
         return item.episodeTitle !== undefined ? episode + " — " + item.episodeTitle : episode

@@ -241,127 +241,152 @@
 <context>
     <name>EpisodeRecognitionScreen</name>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="16"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="34"/>
         <source>Em observação</source>
         <translation>Em observação</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="17"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="35"/>
         <source>Encerrado antes do tempo mínimo</source>
         <translation>Encerrado antes do tempo mínimo</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="18"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="36"/>
         <source>Marcado como assistido</source>
         <translation>Marcado como assistido</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="19"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="37"/>
         <source>Já estava assistido</source>
         <translation>Já estava assistido</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="20"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="38"/>
         <source>Reconhecimento incerto</source>
         <translation>Reconhecimento incerto</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="21"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="39"/>
         <source>Ignorado</source>
         <translation>Ignorado</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="22"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="40"/>
         <source>Corrigido</source>
         <translation>Corrigido</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="23"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="41"/>
         <source>Removido da lista</source>
         <translation>Removido da lista</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="24"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="42"/>
         <source>Progresso reduzido</source>
         <translation>Progresso reduzido</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="31"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="43"/>
+        <source>Assistido, sem alterar o progresso</source>
+        <translation>Assistido, sem alterar o progresso</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="50"/>
         <source>Manual</source>
         <translation>Manual</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="36"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="55"/>
         <source>falha temporária de comunicação; nova tentativa automática</source>
         <translation>falha temporária de comunicação; nova tentativa automática</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="37"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="56"/>
         <source>conta do AniList não autorizada; reconecte a conta</source>
         <translation>conta do AniList não autorizada; reconecte a conta</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="38"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="57"/>
         <source>o AniList recusou a alteração de progresso</source>
         <translation>o AniList recusou a alteração de progresso</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="39"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="58"/>
         <source>falha ao registrar o envio localmente</source>
         <translation>falha ao registrar o envio localmente</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="40"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="59"/>
         <source>falha desconhecida ao enviar o progresso</source>
         <translation>falha desconhecida ao enviar o progresso</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="47"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="66"/>
         <source>Sincronização com o AniList pendente</source>
         <translation>Sincronização com o AniList pendente</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="48"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="67"/>
         <source>Falha ao sincronizar com o AniList: %1</source>
         <translation>Falha ao sincronizar com o AniList: %1</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="49"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="68"/>
         <source>Sincronizado com o AniList</source>
         <translation>Sincronizado com o AniList</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="59"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="78"/>
         <source>Histórico de atualizações</source>
         <translation>Histórico de atualizações</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="66"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="85"/>
         <source>Atualizar</source>
         <translation>Atualizar</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="83"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="102"/>
         <source>Nenhuma atualização registrada ainda.</source>
         <translation>Nenhuma atualização registrada ainda.</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="129"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="23"/>
         <source>%1 — T%2 E%3</source>
         <translation>%1 — T%2 E%3</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="130"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="21"/>
+        <source>%1 — Episódio único</source>
+        <translation>%1 — Episódio único</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="24"/>
         <source>%1 — Episódio %2</source>
         <translation>%1 — Episódio %2</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="152"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="26"/>
+        <source>%1 — Especial %2</source>
+        <translation>%1 — Especial %2</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="28"/>
+        <source>%1 — Especial</source>
+        <translation>%1 — Especial</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="32"/>
+        <source>Duração desconhecida; progresso não alterado</source>
+        <translation>Duração desconhecida; progresso não alterado</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="171"/>
         <source>Excluir</source>
         <translation>Excluir</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="163"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="182"/>
         <source>Carregar mais</source>
         <translation>Carregar mais</translation>
     </message>
@@ -937,103 +962,123 @@
     <name>NowWatchingScreen</name>
     <message>
         <location filename="../resources/qml/NowWatchingScreen.qml" line="31"/>
+        <source>Episódio único</source>
+        <translation>Episódio único</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="33"/>
+        <source>Especial %1</source>
+        <translation>Especial %1</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="34"/>
+        <source>Filme</source>
+        <translation>Filme</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="34"/>
+        <source>Especial</source>
+        <translation>Especial</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="46"/>
         <source>T%1 · E%2</source>
         <translation>T%1 · E%2</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="32"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="47"/>
         <source>Episódio %1</source>
         <translation>Episódio %1</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="69"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="84"/>
         <source>HAIKEN ANIME</source>
         <translation>HAIKEN ANIME</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="76"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="91"/>
         <source>Assistindo agora</source>
         <translation>Assistindo agora</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="83"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="98"/>
         <source>‹  Biblioteca</source>
         <translation>‹  Biblioteca</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="119"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="134"/>
         <source>Sessões abertas</source>
         <translation>Sessões abertas</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="125"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="140"/>
         <source>1 reprodução em andamento</source>
         <translation>1 reprodução em andamento</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="126"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="141"/>
         <source>%1 reproduções em andamento</source>
         <translation>%1 reproduções em andamento</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="211"/>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="426"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="226"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="441"/>
         <source>Pausado</source>
         <translation>Pausado</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="243"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="258"/>
         <source>Nada sendo reproduzido no momento</source>
         <translation>Nada sendo reproduzido no momento</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="244"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="259"/>
         <source>Os episódios em reprodução aparecem aqui.</source>
         <translation>Os episódios em reprodução aparecem aqui.</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="245"/>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="297"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="260"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="312"/>
         <source>ESTADO VAZIO</source>
         <translation>ESTADO VAZIO</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="272"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="287"/>
         <source>DETALHES</source>
         <translation>DETALHES</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="280"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="295"/>
         <source>Ver detalhes do anime</source>
         <translation>Ver detalhes do anime</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="295"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="310"/>
         <source>Nenhuma sessão selecionada</source>
         <translation>Nenhuma sessão selecionada</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="296"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="311"/>
         <source>Os detalhes do anime e do episódio aparecem aqui durante a reprodução.</source>
         <translation>Os detalhes do anime e do episódio aparecem aqui durante a reprodução.</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="351"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="366"/>
         <source>Título em reprodução</source>
         <translation>Título em reprodução</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="364"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="379"/>
         <source>não associado à biblioteca</source>
         <translation>não associado à biblioteca</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="373"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="388"/>
         <source>Progresso</source>
         <translation>Progresso</translation>
     </message>
     <message>
-        <location filename="../resources/qml/NowWatchingScreen.qml" line="410"/>
+        <location filename="../resources/qml/NowWatchingScreen.qml" line="425"/>
         <source>EPISÓDIO</source>
         <translation>EPISÓDIO</translation>
     </message>
@@ -1198,6 +1243,42 @@
         <location filename="../resources/qml/PluginSettingsScreen.qml" line="176"/>
         <source>Salvar</source>
         <translation>Salvar</translation>
+    </message>
+</context>
+<context>
+    <name>RecognitionComposition</name>
+    <message>
+        <location filename="../src/app/RecognitionComposition.cpp" line="24"/>
+        <source>Automatic recognition</source>
+        <translation>Reconhecimento automático</translation>
+    </message>
+    <message>
+        <location filename="../src/app/RecognitionComposition.cpp" line="27"/>
+        <source>Minimum playback (seconds)</source>
+        <translation>Reprodução mínima (segundos)</translation>
+    </message>
+    <message>
+        <location filename="../src/app/RecognitionComposition.cpp" line="28"/>
+        <source>Continuous playback needed before an unseen episode is marked watched.</source>
+        <translation>Reprodução contínua necessária para marcar um episódio ainda não visto como assistido.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/RecognitionComposition.cpp" line="36"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="90"/>
+        <source>Movies and single-episode titles (%)</source>
+        <translation>Filmes e obras de 1 episódio (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/app/RecognitionComposition.cpp" line="37"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="47"/>
+        <source>How far into the video you must be. 0 uses only the minimum playback; 100 means the end. Without a known duration, progress does not change.</source>
+        <translation>Até que ponto do vídeo você precisa chegar. 0 usa só a reprodução mínima; 100 significa o fim. Sem a duração conhecida, o progresso não muda.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/RecognitionComposition.cpp" line="46"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="92"/>
+        <source>Series episodes (%)</source>
+        <translation>Episódios de séries (%)</translation>
     </message>
 </context>
 <context>
@@ -1540,7 +1621,7 @@
     </message>
     <message>
         <location filename="../src/presentation/settings/SettingsController.cpp" line="417"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="38"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="39"/>
         <source>Inglês</source>
         <translation>Inglês</translation>
     </message>
@@ -1555,7 +1636,7 @@
         <translation>Reinicie o aplicativo para aplicar o idioma selecionado.</translation>
     </message>
     <message>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="40"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="41"/>
         <source>Reinicie o aplicativo para aplicar as preferências de aparência selecionadas.</source>
         <translation>Reinicie o aplicativo para aplicar as preferências de aparência selecionadas.</translation>
     </message>
@@ -1571,10 +1652,10 @@
     </message>
     <message>
         <location filename="../src/presentation/settings/SettingsController.cpp" line="503"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="27"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="36"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="68"/>
-        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="78"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="28"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="37"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="69"/>
+        <location filename="../tests/unit/TranslationLoaderTests.cpp" line="79"/>
         <source>Alterações salvas.</source>
         <translation>Alterações salvas.</translation>
     </message>

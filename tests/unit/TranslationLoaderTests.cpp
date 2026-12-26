@@ -17,6 +17,7 @@ private slots:
     void installsEnglishCatalogBeforeQmlComponentCreation();
     void invalidKeyFallsBackToPortuguese();
     void missingCatalogReportsErrorAndKeepsDefaultLanguage();
+    void recognitionSettingsAreTranslatedToPortuguese();
 };
 
 void TranslationLoaderTests::installsPortugueseCatalog() {
@@ -79,6 +80,17 @@ void TranslationLoaderTests::missingCatalogReportsErrorAndKeepsDefaultLanguage()
              QStringLiteral("Alterações salvas."));
     if (originalOverride.isNull()) qunsetenv("HAIKENANIME_TRANSLATIONS_DIR");
     else qputenv("HAIKENANIME_TRANSLATIONS_DIR", originalOverride);
+}
+
+void TranslationLoaderTests::recognitionSettingsAreTranslatedToPortuguese() {
+    QString error;
+    QVERIFY2(TranslationLoader::Install(*QCoreApplication::instance(), QStringLiteral("pt-BR"), error),
+             qPrintable(error));
+
+    QCOMPARE(QCoreApplication::translate("RecognitionComposition", "Movies and single-episode titles (%)"),
+             QStringLiteral("Filmes e obras de 1 episódio (%)"));
+    QCOMPARE(QCoreApplication::translate("RecognitionComposition", "Series episodes (%)"),
+             QStringLiteral("Episódios de séries (%)"));
 }
 
 QTEST_GUILESS_MAIN(TranslationLoaderTests)

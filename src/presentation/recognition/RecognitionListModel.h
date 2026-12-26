@@ -4,6 +4,7 @@
 #include <QAbstractListModel>
 #include <QHash>
 #include <QList>
+#include <QSet>
 
 #include "../../domain/recognition/RecognitionRecord.h"
 
@@ -27,7 +28,9 @@ public:
         SyncErrorRole,
         UpdatedAtRole,
         CorrectableRole,
-        CorrectedRole
+        CorrectedRole,
+        SpecialLabelRole,
+        SingleEpisodeRole
     };
 
     explicit RecognitionListModel(QObject *parent = nullptr);
@@ -36,13 +39,17 @@ public:
     [[nodiscard]] QVariant data(const QModelIndex &index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
-    void SetRecords(const QList<RecognitionRecord> &records, const QHash<int, QString> &mediaTitles);
-    void AppendRecords(const QList<RecognitionRecord> &records, const QHash<int, QString> &mediaTitles);
+    /// singleEpisodeMediaIds holds the anime with one episode, whose rows do not show an episode number.
+    void SetRecords(const QList<RecognitionRecord> &records, const QHash<int, QString> &mediaTitles,
+                    const QSet<int> &singleEpisodeMediaIds);
+    void AppendRecords(const QList<RecognitionRecord> &records, const QHash<int, QString> &mediaTitles,
+                       const QSet<int> &singleEpisodeMediaIds);
     [[nodiscard]] const QList<RecognitionRecord> &records() const { return records_; }
 
 private:
     QList<RecognitionRecord> records_;
     QHash<int, QString> mediaTitles_;
+    QSet<int> singleEpisodeMediaIds_;
 };
 
 #endif // HAIKENANIME_RECOGNITIONLISTMODEL_H

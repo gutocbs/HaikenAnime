@@ -11,7 +11,25 @@ ColumnLayout {
 
     readonly property Theme theme: Theme {}
 
-    function statusLabel(key) {
+    function isKnown(value) {
+        return value !== undefined && value !== null
+    }
+
+    function entryTitle(row) {
+        // A removal or a reduction concerns the whole entry, not an episode.
+        if (row.statusKey === "removed" || row.statusKey === "progress-reduced") return row.title
+        if (row.singleEpisode) return qsTr("%1 — Episódio único").arg(row.title)
+        if (isKnown(row.episode)) {
+            return isKnown(row.season) ? qsTr("%1 — T%2 E%3").arg(row.title).arg(row.season).arg(row.episode)
+                                       : qsTr("%1 — Episódio %2").arg(row.title).arg(row.episode)
+        }
+        if (row.specialLabel.length > 0) return qsTr("%1 — Especial %2").arg(row.title).arg(row.specialLabel)
+        // Without a library entry it may be a movie, so only the title is certain.
+        return isKnown(row.mediaId) ? qsTr("%1 — Especial").arg(row.title) : row.title
+    }
+
+    function statusLabel(key, diagnostic) {
+        if (diagnostic === "duration-unknown") return qsTr("Duração desconhecida; progresso não alterado")
         switch (key) {
         case "pending": return qsTr("Em observação")
         case "incomplete": return qsTr("Encerrado antes do tempo mínimo")
@@ -22,6 +40,7 @@ ColumnLayout {
         case "corrected": return qsTr("Corrigido")
         case "removed": return qsTr("Removido da lista")
         case "progress-reduced": return qsTr("Progresso reduzido")
+        case "special-watched": return qsTr("Assistido, sem alterar o progresso")
         }
         return key
     }
@@ -99,7 +118,11 @@ ColumnLayout {
             required property var recordId
             required property string title
             required property var season
-            required property int episode
+            required property var episode
+            required property var mediaId
+            required property string specialLabel
+            required property bool singleEpisode
+            required property string diagnostic
             required property string statusKey
             required property string pluginId
             required property string syncState
@@ -123,11 +146,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 3
                     Label {
-                        // A removal or a reduction concerns the whole entry, not an episode.
-                        text: row.statusKey === "removed" || row.statusKey === "progress-reduced" ? row.title
-                              : row.season !== undefined && row.season !== null
-                              ? qsTr("%1 — T%2 E%3").arg(row.title).arg(row.season).arg(row.episode)
-                              : qsTr("%1 — Episódio %2").arg(row.title).arg(row.episode)
+                        text: recognitionScreen.entryTitle(row)
                         color: theme.ink
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -135,7 +154,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                     }
                     Label {
-                        text: recognitionScreen.statusLabel(row.statusKey) + " · "
+                        text: recognitionScreen.statusLabel(row.statusKey, row.diagnostic) + " · "
                               + recognitionScreen.pluginLabel(row.pluginId) + " · " + row.updatedAt
                         color: theme.muted
                         font.pixelSize: 11
