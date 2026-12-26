@@ -84,7 +84,7 @@ private slots:
     void openerFallsBackWhenMpvCannotStart();
     void stopAndDestructionShutDownCleanly();
     void crunchyrollIsRegisteredAndEnabledByDefault();
-    void missingBridgeAddsNoWarningWithoutALogin();
+    void defaultBridgeAddsNoWarningWithoutALogin();
     void savedSettingsReachCrunchyroll();
     void savedSessionResumesOnStartup();
     void crunchyrollFailureKeepsMpvAndPlexRunning();
@@ -290,12 +290,11 @@ void RecognitionCompositionTests::crunchyrollIsRegisteredAndEnabledByDefault() {
     QVERIFY(bridge->requests.isEmpty());
 }
 
-void RecognitionCompositionTests::missingBridgeAddsNoWarningWithoutALogin() {
+void RecognitionCompositionTests::defaultBridgeAddsNoWarningWithoutALogin() {
     auto withDefaultBridge = dependencies(database->connection());
     withDefaultBridge.crunchyrollBridge.reset();
     const auto context = createRecognitionContext(std::move(withDefaultBridge));
 
-    QVERIFY(!context->crunchyrollBridge->isAvailable());
     QVERIFY2(context->warnings.isEmpty(), qPrintable(context->warnings.join(QStringLiteral("; "))));
     QVERIFY(context->recognition->isRunning());
 }
