@@ -13,6 +13,8 @@
 
 struct MpvIpcCallbacks final {
     std::function<void(const QString &name, const QJsonValue &data)> propertyChanged;
+    /// file-loaded event: another file started playing.
+    std::function<void()> fileLoaded;
     /// end-file event; reason is one of eof, stop, quit, error, redirect, unknown.
     std::function<void(const QString &reason)> fileEnded;
     std::function<void()> shutdown;

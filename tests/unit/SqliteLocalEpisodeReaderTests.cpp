@@ -13,6 +13,8 @@ private slots:
     void skipsUnavailableAndNonAssociatedFiles();
     void returnsNoEpisodeWhenProgressIsCurrent();
     void episodeCountRejectsInvalidMediaWithAMessage();
+    void findsTheEpisodeOfAFile_data();
+    void findsTheEpisodeOfAFile();
 };
 
 namespace {
@@ -78,6 +80,40 @@ void SqliteLocalEpisodeReaderTests::returnsNoEpisodeWhenProgressIsCurrent() {
     seedFile(database.connection(), 1, 10, 3, QStringLiteral("03.mkv"));
     auto episodeReader = reader(database.connection()); LocalEpisode episode; QString error;
     QVERIFY(!episodeReader.readNextEpisode(10, 3, episode, error)); QVERIFY(error.isEmpty());
+}
+
+void SqliteLocalEpisodeReaderTests::findsTheEpisodeOfAFile_data() {
+    QTest::addColumn<QString>("path");
+    QTest::addColumn<int>("episode");
+    QTest::newRow("as stored") << QStringLiteral("Q:\\A\\03.mkv") << 3;
+    QTest::newRow("other separators and case") << QStringLiteral("q:/a/03.MKV") << 3;
+    QTest::newRow("same name in another folder") << QStringLiteral("Q:/B/03.mkv") << 4;
+    QTest::newRow("same name outside the library") << QStringLiteral("D:/A/03.mkv") << 0;
+    QTest::newRow("not associated") << QStringLiteral("Q:/A/05.mkv") << 0;
+}
+
+void SqliteLocalEpisodeReaderTests::findsTheEpisodeOfAFile() {
+    QFETCH(QString, path);
+    QFETCH(int, episode);
+    QTemporaryDir directory;
+    SqliteDatabase database(directory.filePath(QStringLiteral("library.sqlite")));
+    QVERIFY(database.open());
+    QVERIFY(database.migrate());
+    seedScan(database.connection());
+    seedMedia(database.connection(), 10);
+    seedFile(database.connection(), 1, 10, 3, QStringLiteral("A/03.mkv"));
+    seedFile(database.connection(), 2, 10, 4, QStringLiteral("B/03.mkv"));
+    seedFile(database.connection(), 3, 10, 5, QStringLiteral("A/05.mkv"), QStringLiteral("ambiguous"));
+    QSqlQuery names(database.connection());
+    QVERIFY(names.exec(QStringLiteral("UPDATE local_files SET file_name = substr(relative_path, 3)")));
+    LocalEpisode found;
+    QString error;
+
+    QCOMPARE(reader(database.connection()).FindByPath(path, found, error), episode > 0);
+
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(found.episode, episode);
+    QCOMPARE(found.mediaId, episode > 0 ? 10 : 0);
 }
 
 void SqliteLocalEpisodeReaderTests::episodeCountRejectsInvalidMediaWithAMessage() {

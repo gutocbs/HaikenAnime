@@ -79,6 +79,8 @@ void MpvIpcClient::dispatch(const QByteArray &line) {
                 callbacks_.propertyChanged(message.value(QStringLiteral("name")).toString(),
                                            message.value(QStringLiteral("data")));
             }
+        } else if (event == QStringLiteral("file-loaded")) {
+            if (callbacks_.fileLoaded) callbacks_.fileLoaded();
         } else if (event == QStringLiteral("end-file")) {
             if (callbacks_.fileEnded) callbacks_.fileEnded(message.value(QStringLiteral("reason")).toString());
         } else if (event == QStringLiteral("shutdown")) {

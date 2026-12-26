@@ -21,6 +21,7 @@ inline const QString MarkLocalFilesUnavailable = QStringLiteral(":/sqlite/querie
 inline const QString MarkMediaPersonalListRemoved = QStringLiteral(":/sqlite/queries/mark-media-personal-list-removed.sql");
 inline const QString MarkMediaSourceRemoved = QStringLiteral(":/sqlite/queries/mark-media-source-removed.sql");
 inline const QString ReadActiveMediaIds = QStringLiteral(":/sqlite/queries/read-active-media-ids.sql");
+inline const QString ReadAssociatedFilesByName = QStringLiteral(":/sqlite/queries/read-associated-files-by-name.sql");
 inline const QString ReadAvailableEpisodeCount = QStringLiteral(":/sqlite/queries/read-available-episode-count.sql");
 inline const QString ReadCatalogMediaForRecognition = QStringLiteral(":/sqlite/queries/read-catalog-media-for-recognition.sql");
 inline const QString ReadCoverCache = QStringLiteral(":/sqlite/queries/read-cover-cache.sql");

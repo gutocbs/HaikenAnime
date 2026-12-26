@@ -75,6 +75,7 @@ public:
         episode = result; return failure.isEmpty() && result.episode > 0;
     }
     bool readAvailableEpisodeCount(int, int &count, QString &error) override { count = availableCount; error.clear(); return true; }
+    bool FindByPath(const QString &, LocalEpisode &, QString &) override { return false; }
     LocalEpisode result;
     QString failure;
     int requestedMediaId = 0;

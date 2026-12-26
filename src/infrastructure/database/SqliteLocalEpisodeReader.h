@@ -11,6 +11,7 @@ public:
     bool readNextEpisode(int mediaId, int consumedEpisode,
                          LocalEpisode &episode, QString &error) override;
     bool readAvailableEpisodeCount(int mediaId, int &count, QString &error) override;
+    bool FindByPath(const QString &path, LocalEpisode &episode, QString &error) override;
 private:
     QSqlDatabase database_;
 };

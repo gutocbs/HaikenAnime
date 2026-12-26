@@ -1,5 +1,7 @@
 #include "SqliteLocalEpisodeReader.h"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QSqlError>
 #include <QSqlQuery>
 
@@ -60,4 +62,29 @@ bool SqliteLocalEpisodeReader::readNextEpisode(int mediaId, int consumedEpisode,
         return false;
     }
     return true;
+}
+
+bool SqliteLocalEpisodeReader::FindByPath(const QString &path, LocalEpisode &episode, QString &error) {
+    error.clear();
+    episode = {};
+    const auto wanted = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    QString querySource;
+    if (!SqlQueryStore::loadSource(SqliteQueries::ReadAssociatedFilesByName, querySource, error)) return false;
+    QSqlQuery query(database_);
+    if (!query.prepare(querySource)) {
+        error = query.lastError().text();
+        return false;
+    }
+    query.bindValue(QStringLiteral(":file_name"), QFileInfo(wanted).fileName());
+    if (!query.exec()) {
+        error = query.lastError().text();
+        return false;
+    }
+    while (query.next()) {
+        const auto stored = query.value(2).toString();
+        if (QDir::cleanPath(QDir::fromNativeSeparators(stored)).compare(wanted, Qt::CaseInsensitive) != 0) continue;
+        episode = {.mediaId = query.value(0).toInt(), .episode = query.value(1).toInt(), .path = stored};
+        return episode.mediaId > 0 && episode.episode > 0;
+    }
+    return false;
 }
