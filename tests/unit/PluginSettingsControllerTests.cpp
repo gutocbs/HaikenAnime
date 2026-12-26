@@ -50,6 +50,39 @@ public:
     void stop() override {}
 };
 
+class AccountPlugin final : public IPlaybackPlugin {
+public:
+    [[nodiscard]] QString id() const override { return QStringLiteral("stream"); }
+    [[nodiscard]] QString displayName() const override { return QStringLiteral("Stream"); }
+    [[nodiscard]] PluginCapabilities capabilities() const override { return PluginCapability::AccountConnection; }
+    [[nodiscard]] PluginSettingsSchema settingsSchema() const override {
+        return {.pluginId = id(), .displayName = displayName(), .fields = {}};
+    }
+    void observe(IPlaybackObserver &) override {}
+    void testConnection(std::function<void(const ConnectionTestResult &)>) override {}
+    void stop() override {}
+};
+
+class FakeAccount final : public IPluginAccount {
+public:
+    [[nodiscard]] PluginAccountState state() const override { return currentState; }
+    [[nodiscard]] QString displayName() const override { return QStringLiteral("Ana"); }
+    [[nodiscard]] QString safeMessage() const override { return QStringLiteral("Reason"); }
+    void connectAccount() override { calls.append(QStringLiteral("connect")); }
+    void cancelConnect() override { calls.append(QStringLiteral("cancel")); }
+    bool disconnectAccount(QString &error) override {
+        calls.append(QStringLiteral("disconnect"));
+        error = disconnectError;
+        return error.isEmpty();
+    }
+    void setChangedCallback(std::function<void()> callback) override { changed = std::move(callback); }
+
+    PluginAccountState currentState = PluginAccountState::Connected;
+    QString disconnectError;
+    QStringList calls;
+    std::function<void()> changed;
+};
+
 class NullObserver final : public IPlaybackObserver {
 public:
     void onSessionStarted(const PlaybackSession &, const EpisodeCandidate &) override {}
@@ -82,9 +115,17 @@ private slots:
     void selectingUsersUpdatesObservedUsers();
     void messagesNeverContainTheToken();
     void reconnectingResumesPlexPolling();
+    void genericAccountExposesStateAndName();
+    void connectUsesTheGenericAccount();
+    void cancelConnectReachesTheAccount();
+    void disconnectUsesTheGenericAccount();
+    void accountChangeNotifiesTheScreen();
+    void plexIgnoresTheGenericAccounts();
 
 private:
     std::unique_ptr<PluginSettingsController> makeController();
+    /// Also registers a plugin with a generic account and selects it.
+    std::unique_ptr<PluginSettingsController> makeAccountController();
 
     MemorySettings repository;
     FakeSecretStore secrets;
@@ -95,6 +136,7 @@ private:
     std::unique_ptr<PlexAuthentication> authentication;
     PlexPlugin *plex = nullptr;
     int applied = 0;
+    FakeAccount account;
 };
 
 void PluginSettingsControllerTests::init() {
@@ -102,6 +144,7 @@ void PluginSettingsControllerTests::init() {
     secrets = FakeSecretStore();
     http = FakePlexHttp();
     applied = 0;
+    account = FakeAccount();
     settings = std::make_unique<PluginSettingsService>(repository, secrets);
     registry = std::make_unique<PluginRegistry>();
     api = std::make_unique<PlexApiClient>(http, PlexClientIdentity{.clientIdentifier = QStringLiteral("client-1")});
@@ -359,6 +402,92 @@ void PluginSettingsControllerTests::reconnectingResumesPlexPolling() {
 
     QCOMPARE(controller->connectionState(), QStringLiteral("connected"));
     QVERIFY(plex->isPolling());
+}
+
+std::unique_ptr<PluginSettingsController> PluginSettingsControllerTests::makeAccountController() {
+    auto plugin = std::make_unique<AccountPlugin>();
+    QString error;
+    settings->registerSchema(plugin->settingsSchema(), error);
+    registry->registerPlugin(std::move(plugin));
+    auto controller = makeController();
+    controller->SetAccounts({{QStringLiteral("stream"), &account}});
+    controller->SelectPlugin(QStringLiteral("stream"));
+    return controller;
+}
+
+void PluginSettingsControllerTests::genericAccountExposesStateAndName() {
+    const auto controller = makeAccountController();
+    QVERIFY(controller->plugins().at(2).toMap().value(QStringLiteral("accountConnection")).toBool());
+    QVERIFY(!controller->plugins().at(1).toMap().value(QStringLiteral("accountConnection")).toBool());
+
+    const QList<QPair<PluginAccountState, QString>> states{
+        {PluginAccountState::Disconnected, QStringLiteral("disconnected")},
+        {PluginAccountState::Connecting, QStringLiteral("connecting")},
+        {PluginAccountState::Connected, QStringLiteral("connected")},
+        {PluginAccountState::NeedsLogin, QStringLiteral("needsLogin")},
+        {PluginAccountState::Unavailable, QStringLiteral("unavailable")}};
+    for (const auto &[state, name] : states) {
+        account.currentState = state;
+        QCOMPARE(controller->accountState(), name);
+    }
+    QCOMPARE(controller->accountName(), QStringLiteral("Ana"));
+    QCOMPARE(controller->accountMessage(), QStringLiteral("Reason"));
+
+    controller->SelectPlugin(QStringLiteral("mpv"));
+    QCOMPARE(controller->accountState(), QStringLiteral("disconnected"));
+    QVERIFY(controller->accountName().isEmpty());
+}
+
+void PluginSettingsControllerTests::connectUsesTheGenericAccount() {
+    const auto controller = makeAccountController();
+    controller->Connect();
+
+    QCOMPARE(account.calls, QStringList{QStringLiteral("connect")});
+}
+
+void PluginSettingsControllerTests::cancelConnectReachesTheAccount() {
+    const auto controller = makeAccountController();
+    controller->CancelConnect();
+
+    QCOMPARE(account.calls, QStringList{QStringLiteral("cancel")});
+}
+
+void PluginSettingsControllerTests::disconnectUsesTheGenericAccount() {
+    const auto controller = makeAccountController();
+    controller->Disconnect();
+    QCOMPARE(account.calls, QStringList{QStringLiteral("disconnect")});
+    QVERIFY(controller->errorMessage().isEmpty());
+    QVERIFY(!controller->statusMessage().isEmpty());
+
+    account.disconnectError = QStringLiteral("store-unavailable");
+    controller->Disconnect();
+    QCOMPARE(controller->errorMessage(), QStringLiteral("store-unavailable"));
+    QVERIFY(controller->statusMessage().isEmpty());
+}
+
+void PluginSettingsControllerTests::accountChangeNotifiesTheScreen() {
+    auto controller = makeAccountController();
+    QSignalSpy changes(controller.get(), &PluginSettingsController::changed);
+    account.changed();
+    QCOMPARE(changes.count(), 1);
+
+    // The account may outlive the screen.
+    controller.reset();
+    account.changed();
+}
+
+void PluginSettingsControllerTests::plexIgnoresTheGenericAccounts() {
+    const auto controller = makeAccountController();
+    controller->SelectPlugin(QStringLiteral("plex"));
+    http.route(QStringLiteral("POST https://plex.tv/api/v2/pins"), json(R"({"id":7,"code":"c","expiresIn":60})", 201));
+    http.route(QStringLiteral("GET https://plex.tv/api/v2/pins/7"),
+               json(QStringLiteral(R"({"id":7,"authToken":"%1"})").arg(Token).toUtf8()));
+    controller->Connect();
+
+    QVERIFY(account.calls.isEmpty());
+    QCOMPARE(controller->connectionState(), QStringLiteral("connected"));
+    controller->Disconnect();
+    QVERIFY(account.calls.isEmpty());
 }
 
 QTEST_MAIN(PluginSettingsControllerTests)

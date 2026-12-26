@@ -156,6 +156,7 @@ qt_add_qml_module(HaikenAnime
         resources/qml/SyncProgressBar.qml
         resources/qml/PluginSettingsScreen.qml
         resources/qml/PluginSettingField.qml
+        resources/qml/PluginAccountSection.qml
         resources/qml/EpisodeRecognitionScreen.qml
         resources/qml/NowWatchingScreen.qml
         resources/qml/Theme.qml

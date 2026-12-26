@@ -60,6 +60,27 @@ public:
     Q_INVOKABLE void SetUserSelected(const QString &, bool) {}
 };
 
+class FakeAccountController final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString accountState MEMBER accountState NOTIFY changed)
+    Q_PROPERTY(QString accountName MEMBER accountName NOTIFY changed)
+    Q_PROPERTY(QString accountMessage MEMBER accountMessage NOTIFY changed)
+
+public:
+    QString accountState = QStringLiteral("disconnected");
+    QString accountName = QStringLiteral("<b>Ana</b>");
+    QString accountMessage = QStringLiteral("Reason");
+
+    Q_INVOKABLE void Connect() { calls.append(QStringLiteral("connect")); }
+    Q_INVOKABLE void CancelConnect() { calls.append(QStringLiteral("cancel")); }
+    Q_INVOKABLE void Disconnect() { calls.append(QStringLiteral("disconnect")); }
+
+    QStringList calls;
+
+signals:
+    void changed();
+};
+
 class FakeRecognitionController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QObject *records READ records CONSTANT)
@@ -115,7 +136,8 @@ QUrl url(const QString &name) {
 }
 
 const QStringList RecognitionFiles{QStringLiteral("PluginSettingsScreen.qml"), QStringLiteral("PluginSettingField.qml"),
-                                   QStringLiteral("EpisodeRecognitionScreen.qml"), QStringLiteral("NowWatchingScreen.qml")};
+                                   QStringLiteral("EpisodeRecognitionScreen.qml"), QStringLiteral("NowWatchingScreen.qml"),
+                                   QStringLiteral("PluginAccountSection.qml")};
 }
 
 class QmlRecognitionStructureTests final : public QObject {
@@ -123,6 +145,8 @@ class QmlRecognitionStructureTests final : public QObject {
 
 private slots:
     void pluginSettingsScreenLoadsWithController();
+    void accountSectionLoadsInEveryState_data();
+    void accountSectionLoadsInEveryState();
     void recognitionScreenLoadsWithController();
     void qmlHasNoTimersNetworkOrPlayerParsing();
     void qmlNeverDisplaysSecretsOrUsesNativeButtons();
@@ -140,6 +164,38 @@ void QmlRecognitionStructureTests::pluginSettingsScreenLoadsWithController() {
     std::unique_ptr<QObject> object(component.create());
 
     QVERIFY2(object, qPrintable(component.errorString()));
+}
+
+void QmlRecognitionStructureTests::accountSectionLoadsInEveryState_data() {
+    QTest::addColumn<QString>("title");
+    QTest::addColumn<QStringList>("actions");
+    const auto text = [](const char *value) { return QString::fromUtf8(value); };
+    QTest::newRow("disconnected") << text("Conta não conectada") << QStringList{"connect"};
+    QTest::newRow("connecting") << text("Aguardando login…") << QStringList{"cancel"};
+    QTest::newRow("connected") << text("Conectado como <b>Ana</b>") << QStringList{"disconnect"};
+    QTest::newRow("needsLogin") << text("Entre novamente") << QStringList({"connect", "disconnect"});
+    QTest::newRow("unavailable") << text("Conta indisponível no momento") << QStringList({"connect", "disconnect"});
+}
+
+void QmlRecognitionStructureTests::accountSectionLoadsInEveryState() {
+    QFETCH(QString, title);
+    QFETCH(QStringList, actions);
+    QTest::failOnWarning(QRegularExpression(QStringLiteral(".+")));
+    QQmlEngine engine;
+    FakeAccountController controller;
+    controller.accountState = QString::fromLatin1(QTest::currentDataTag());
+    QQmlComponent component(&engine, url(QStringLiteral("PluginAccountSection.qml")));
+
+    std::unique_ptr<QObject> object(
+        component.createWithInitialProperties({{QStringLiteral("controller"), QVariant::fromValue(&controller)}}));
+
+    QVERIFY2(object, qPrintable(component.errorString()));
+    QCOMPARE(object->findChild<QObject *>(QStringLiteral("accountTitle"))->property("text").toString(), title);
+    for (const auto &name : {"connectButton", "cancelButton", "disconnectButton"}) {
+        auto *button = object->findChild<QObject *>(QLatin1StringView(name));
+        if (button->property("visible").toBool()) QMetaObject::invokeMethod(button, "clicked");
+    }
+    QCOMPARE(controller.calls, actions);
 }
 
 void QmlRecognitionStructureTests::recognitionScreenLoadsWithController() {

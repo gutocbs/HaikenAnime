@@ -1,5 +1,7 @@
 #include "PluginSettingsController.h"
 
+#include <QPointer>
+
 #include <algorithm>
 #include <utility>
 
@@ -26,6 +28,17 @@ QString TypeName(const PluginSettingType type) {
     }
     return QStringLiteral("text");
 }
+
+QString StateName(const PluginAccountState state) {
+    switch (state) {
+    case PluginAccountState::Disconnected: return QStringLiteral("disconnected");
+    case PluginAccountState::Connecting: return QStringLiteral("connecting");
+    case PluginAccountState::Connected: return QStringLiteral("connected");
+    case PluginAccountState::NeedsLogin: return QStringLiteral("needsLogin");
+    case PluginAccountState::Unavailable: return QStringLiteral("unavailable");
+    }
+    return QStringLiteral("disconnected");
+}
 }
 
 PluginSettingsController::PluginSettingsController(PluginSettingsService &settings, PluginRegistry &registry,
@@ -37,6 +50,16 @@ PluginSettingsController::PluginSettingsController(PluginSettingsService &settin
     if (!schemas.isEmpty()) selectedPluginId_ = schemas.first().pluginId;
 }
 
+void PluginSettingsController::SetAccounts(const QHash<QString, IPluginAccount *> &accounts) {
+    pluginAccounts_ = accounts;
+    for (auto *account : accounts) {
+        account->setChangedCallback([controller = QPointer(this)] {
+            if (controller) emit controller->changed();
+        });
+    }
+    emit changed();
+}
+
 QVariantList PluginSettingsController::plugins() const {
     QVariantList result;
     for (const auto &schema : settings_.schemas()) {
@@ -46,6 +69,7 @@ QVariantList PluginSettingsController::plugins() const {
             {QStringLiteral("id"), schema.pluginId},
             {QStringLiteral("displayName"), schema.displayName},
             {QStringLiteral("browserAuthentication"), capabilities.testFlag(PluginCapability::BrowserAuthentication)},
+            {QStringLiteral("accountConnection"), capabilities.testFlag(PluginCapability::AccountConnection)},
             {QStringLiteral("connectionTest"), capabilities.testFlag(PluginCapability::ConnectionTest)},
             {QStringLiteral("userSelection"), capabilities.testFlag(PluginCapability::UserSelection)}});
     }
@@ -87,6 +111,21 @@ QString PluginSettingsController::connectionState() const {
     if (!isPlexSelected() || plex_.authentication == nullptr) return QStringLiteral("disconnected");
     if (connecting_) return QStringLiteral("connecting");
     return plex_.authentication->hasToken() ? QStringLiteral("connected") : QStringLiteral("disconnected");
+}
+
+QString PluginSettingsController::accountState() const {
+    const auto *account = SelectedAccount();
+    return StateName(account ? account->state() : PluginAccountState::Disconnected);
+}
+
+QString PluginSettingsController::accountName() const {
+    const auto *account = SelectedAccount();
+    return account ? account->displayName() : QString();
+}
+
+QString PluginSettingsController::accountMessage() const {
+    const auto *account = SelectedAccount();
+    return account ? account->safeMessage() : QString();
 }
 
 QVariantList PluginSettingsController::users() const {
@@ -142,6 +181,11 @@ void PluginSettingsController::Discard() {
 }
 
 void PluginSettingsController::Connect() {
+    if (auto *account = SelectedAccount()) {
+        setMessages({}, {});
+        account->connectAccount();
+        return;
+    }
     if (!isPlexSelected() || plex_.authentication == nullptr) return;
     connecting_ = true;
     setMessages({}, tr("Finish the Plex login in your browser."));
@@ -154,7 +198,17 @@ void PluginSettingsController::Connect() {
     });
 }
 
+void PluginSettingsController::CancelConnect() {
+    if (auto *account = SelectedAccount()) account->cancelConnect();
+}
+
 void PluginSettingsController::Disconnect() {
+    if (auto *account = SelectedAccount()) {
+        QString error;
+        const bool disconnected = account->disconnectAccount(error);
+        setMessages(disconnected ? QString() : error, disconnected ? tr("Account disconnected.") : QString());
+        return;
+    }
     if (!isPlexSelected() || plex_.authentication == nullptr) return;
     QString error;
     const bool disconnected = plex_.authentication->disconnect(error);
@@ -248,6 +302,10 @@ void PluginSettingsController::setMessages(const QString &error, const QString &
     errorMessage_ = error;
     statusMessage_ = status;
     emit changed();
+}
+
+IPluginAccount *PluginSettingsController::SelectedAccount() const {
+    return pluginAccounts_.value(selectedPluginId_);
 }
 
 bool PluginSettingsController::isPlexSelected() const {

@@ -129,6 +129,15 @@ ColumnLayout {
         }
     }
 
+    Loader {
+        active: pluginScreen.selectedPlugin.accountConnection === true
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: PluginAccountSection {
+            controller: pluginScreen.controller
+        }
+    }
+
     Label {
         visible: pluginScreen.controller.errorMessage.length > 0
         text: pluginScreen.controller.errorMessage
