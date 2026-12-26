@@ -1,3 +1,4 @@
+#include <QDir>
 #include <QFile>
 #include <QSqlQuery>
 #include <QTemporaryDir>
@@ -22,6 +23,10 @@ class LocalLibraryRecognitionCompositionTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase() {
+        // The real composition removes the window script: never from the mpv of this computer.
+        qputenv("MPV_HOME", QDir::temp().filePath(QStringLiteral("haikenanime-test-mpv")).toUtf8());
+    }
     void composesOneRecognitionCoordinatorWithTheApplicationContext();
     void successfulStartupScanStartsRecognitionForTheScannedRoot();
     void failedStartupScanDoesNotStartRecognition();

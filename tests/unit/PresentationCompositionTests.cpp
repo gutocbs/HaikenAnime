@@ -31,7 +31,11 @@ class PresentationCompositionTests final : public QObject {
 
 private slots:
     void languageIsInstalledBeforeThePluginsAreCreated();
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        // The real composition removes the window script: never from the mpv of this computer.
+        qputenv("MPV_HOME", QDir::temp().filePath(QStringLiteral("haikenanime-test-mpv")).toUtf8());
+    }
     void homeSortChangeIsStoredInTheUserPreferences();
     void completedUserListSynchronizationReloadsTheHome();
     void manualHomeEditsAreRecordedInTheHistory();

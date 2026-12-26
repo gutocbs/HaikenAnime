@@ -30,7 +30,11 @@ QString scanLogPath() {
 class ApplicationCompositionTests final : public QObject {
     Q_OBJECT
 private slots:
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        // The real composition removes the window script: never from the mpv of this computer.
+        qputenv("MPV_HOME", QDir::temp().filePath(QStringLiteral("haikenanime-test-mpv")).toUtf8());
+    }
     void persistedPreferencesOverrideDefaultsAfterRestart();
     void invalidPreferredTitleFallsBackAndLogsConfigurationWarning();
     void restartPreservesExternalHomeSortForControllerFallback();
