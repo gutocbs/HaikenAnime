@@ -25,6 +25,16 @@ fn episode_keeps_original_titles_numbers_and_playhead() {
 }
 
 #[test]
+fn season_zero_is_sent_because_it_marks_specials() {
+    let mut value = fixture();
+    value[0]["panel"]["episode_metadata"]["season_number"] = json!(0);
+
+    let items = convert(&entries(value)).unwrap();
+
+    assert_eq!((items[0].season_number, items[0].episode_number), (Some(0), Some(2)));
+}
+
+#[test]
 fn special_keeps_its_number_without_becoming_an_integer() {
     let items = convert(&entries(fixture())).unwrap();
 

@@ -48,7 +48,8 @@ fn item(entry: &WatchHistoryEntry) -> Result<HistoryItem, ErrorCode> {
             series_title: episode.series_title.clone(),
             season_title: episode.season_title.clone(),
             title: episode.title.clone(),
-            season_number: Some(episode.season_number).filter(|number| *number > 0),
+            // Zero is kept: it marks specials, whose numbers are not episodes of the series.
+            season_number: Some(episode.season_number),
             episode_number: episode.episode_number,
             display_number: episode.episode.clone(),
             sequence_number: Some(episode.sequence_number),
