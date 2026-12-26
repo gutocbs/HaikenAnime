@@ -1,12 +1,13 @@
 # Plugin mpv
 
-`src/infrastructure/recognition/mpv/` — `MpvPlugin`, `MpvIpcClient`, `QtLocalSocketMpvTransport`.
+`src/infrastructure/recognition/mpv/` — `MpvPlugin`, `MpvSessionReporter`, `MpvWindowWatcher`, `MpvWindowScriptFile`,
+`MpvIpcClient`, `QtLocalSocketMpvTransport`.
 Contrato geral: [`README.md`](README.md).
 
 ## Comportamento
 
-- Só reconhece o mpv **aberto pelo HaikenAnime** ("Assistir" na Home, com o plugin habilitado). Um mpv aberto
-  por fora, sem IPC, nunca é reportado.
+- Sempre reconhece o mpv **aberto pelo HaikenAnime** ("Assistir" na Home, com o plugin habilitado). O mpv aberto
+  por fora só é reconhecido com a opção `recognizeWindows` (ver "Janelas abertas por fora").
 - `launchEpisode` inicia `mpv --input-ipc-server=\\.\pipe\haikenanime-mpv-<uuid> -- <arquivo>` sem esperar o
   processo. O episódio já vem da biblioteca, com `mediaId` e confiança 1.
 - Conecta ao *named pipe* com até **60 tentativas a cada 250 ms** (~15 s, porque o mpv demora no primeiro
@@ -19,19 +20,42 @@ Contrato geral: [`README.md`](README.md).
   `stop`/`quit`, evento `shutdown` ou desconexão → `Closed`. Abrir outro episódio pelo app encerra a sessão
   anterior como `Replaced`.
 
+## Janelas abertas por fora
+
+O mpv só pode ser observado se abrir um canal IPC. Com `recognizeWindows` ligada, o plugin instala o script
+[`haikenanime.lua`](../../resources/mpv/haikenanime.lua), que o mpv carrega sozinho e que faz cada janela abrir o pipe
+`haikenanime-mpv-window-<pid>`.
+
+- **Script** (`MpvWindowScriptFile`): fica em `scripts/` dentro de `MPV_HOME`, senão de `portable_config` ao lado do
+  executável, senão de `%APPDATA%\mpv`. É instalado ao ligar a opção e a cada início, e removido ao desligar a opção ou o
+  plugin. Fechar o app não o remove. Um arquivo de mesmo nome sem a assinatura `-- HaikenAnime:` na primeira linha não é
+  sobrescrito nem apagado.
+- **Busca** (`MpvWindowWatcher`): a cada 3 s procura pipes novos e se conecta. Acompanha várias janelas ao mesmo tempo.
+- **Sessões**: uma por arquivo aberto na janela (`file-loaded`), então playlists funcionam. `end-file` encerra a sessão e
+  mantém a conexão.
+- **Episódio** (`LocalPathEpisodeIdentifier`): a associação da biblioteca pelo caminho; senão, o nome do arquivo comparado
+  com o catálogo, como no Plex.
+- **Vídeos que não são um anime conhecido são ignorados**: não viram sessão nem histórico, e o log não diz o nome do arquivo.
+  Endereços da internet também são ignorados.
+
+Limites: uma janela aberta antes de instalar o script só é reconhecida depois de reaberta; um mpv que já tem
+`input-ipc-server` próprio mantém o dele e não é reconhecido; programas com mpv embutido ou outra pasta de configuração não
+carregam o script; o HaikenAnime precisa estar aberto.
+
 ## Configurações
 
 | Campo | Tipo | Padrão | Uso |
 | --- | --- | --- | --- |
 | `enabled` | Boolean | `false` | se desligado, "Assistir" abre no programa padrão, sem reconhecimento |
 | `executablePath` | Text (obrigatório) | `mpv` | programa usado; "Testar conexão" verifica se ele existe |
+| `recognizeWindows` | Boolean | `false` | reconhece também o mpv aberto fora do app; instala o script |
 
 ## Estados
 
 | Estado | Quando |
 | --- | --- |
-| `Ready` | o executável existe |
-| `ActionNeeded` | o executável não foi encontrado |
+| `Ready` | o executável existe e, se a opção está ligada, o script está instalado |
+| `ActionNeeded` | o executável não foi encontrado ou o script não pôde ser instalado |
 
 É verificado ao aplicar as configurações, ao ligar e em "Testar conexão".
 

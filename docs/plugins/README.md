@@ -66,7 +66,7 @@ Eventos que o plugin envia ao `IPlaybackObserver`:
 Regras do contrato:
 
 - **Identidade**: `PlaybackSessionId::create(pluginId, chave)`. A chave deve ser única dentro do plugin
-  (o Plex usa `servidor:sessionKey`; o mpv, o nome do *pipe*).
+  (o Plex usa `servidor:sessionKey`; o mpv, o nome do *pipe*, com um número por arquivo nas janelas abertas por fora).
 - **Episódio**: `EpisodeCandidate::create(título, mediaId, temporada, episódio, confiança)`. Mande o título
   como o player o vê; o app associa à biblioteca. Se o plugin já conhece a mídia (o mpv abre arquivos da
   biblioteca), mande o `mediaId`. A confiança vai de 0 a 1 e é comparada com o mínimo de 0,8.

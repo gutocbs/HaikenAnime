@@ -344,7 +344,9 @@ intervalos. Sem duração conhecida e com porcentagem acima de 0, o progresso n�
 fim da sessão grava `incomplete` com o diagnóstico `duration-unknown`.
 
 - **mpv** (`infrastructure/recognition/mpv`): lança o mpv com `--input-ipc-server` e lê propriedades pelo
-  named pipe (`MpvIpcClient`, `QtLocalSocketMpvTransport`).
+  named pipe (`MpvIpcClient`, `QtLocalSocketMpvTransport`). Com a opção `recognizeWindows`, desligada por padrão, instala um
+  script na configuração do mpv (`MpvWindowScriptFile`) e acompanha também as janelas abertas por fora (`MpvWindowWatcher`);
+  `LocalPathEpisodeIdentifier` descobre o episódio pelo arquivo, e um vídeo que não é um anime conhecido é ignorado.
 - **Plex** (`infrastructure/recognition/plex`): autenticação por PIN no navegador, descoberta de servidores,
   *polling* de sessões filtrado por usuários selecionados.
 - **Crunchyroll** (`infrastructure/recognition/crunchyroll`): `CrunchyrollBridgeClient` executa
