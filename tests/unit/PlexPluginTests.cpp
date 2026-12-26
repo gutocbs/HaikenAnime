@@ -131,6 +131,14 @@ private slots:
     void changingTheServerEndsTheSessionsOfThePreviousOne();
     void failedSelectionIsReportedAsAWarning();
     void statusCallbackRunsOnlyOnChange();
+    void remoteFieldsTakeTheirOptionsFromThePlugin();
+    void loadsServersAsOptions();
+    void loadsUsersOfTheServerOnScreen();
+    void unknownServerIsDiscoveredBeforeItsUsers();
+    void optionFailuresAreExplainedWithoutTokens_data();
+    void optionFailuresAreExplainedWithoutTokens();
+    void optionsLoadWhileTheAccountIsRefusedOrThePluginIsOff();
+    void optionsOfThePreviousAccountAreNotReused();
 
 private:
     /// Stores an account token, as if the login had been done before the application started.
@@ -994,6 +1002,146 @@ void PlexPluginTests::statusCallbackRunsOnlyOnChange() {
     QCOMPARE(changes, 1);
     authentication->MarkNeedsLogin();
     QCOMPARE(changes, 2);
+}
+
+namespace {
+const auto UsersKey = QStringLiteral("GET https://10-0-0-20.server-abc.plex.direct:32400/accounts");
+const auto FriendUsersKey = QStringLiteral("GET https://relay.server-friend.plex.direct:8443/accounts");
+
+PluginOptionsResult loadOptions(PlexPlugin &plugin, const QString &key, const QVariantMap &values = {}) {
+    PluginOptionsResult result{.safeMessage = QStringLiteral("no answer")};
+    plugin.LoadOptions(key, values, [&result](const PluginOptionsResult &value) { result = value; });
+    return result;
+}
+
+QVariantMap onScreen(const QString &serverId) {
+    return {{QStringLiteral("serverId"), serverId}};
+}
+}
+
+void PlexPluginTests::remoteFieldsTakeTheirOptionsFromThePlugin() {
+    PlexPlugin plugin(dependencies());
+    const auto schema = plugin.SettingsSchema();
+
+    QCOMPARE(schema.field(QStringLiteral("serverId"))->type, PluginSettingType::RemoteSelection);
+    QCOMPARE(schema.field(QStringLiteral("selectedUsers"))->type, PluginSettingType::RemoteMultiSelection);
+    QCOMPARE(schema.field(QStringLiteral("selectedUsers"))->dependsOn, QStringLiteral("serverId"));
+    QCOMPARE(plugin.OptionsSource(), static_cast<IPluginOptionsSource *>(&plugin));
+}
+
+void PlexPluginTests::loadsServersAsOptions() {
+    Login();
+    RouteServer();
+    PlexPlugin plugin(dependencies());
+
+    const auto result = loadOptions(plugin, QStringLiteral("serverId"));
+
+    QVERIFY(result.succeeded);
+    QCOMPARE(result.options.size(), 2);
+    QCOMPARE(result.options.at(0).value, QStringLiteral("server-abc"));
+    QCOMPARE(result.options.at(0).label, QStringLiteral("Living Room PMS"));
+    QCOMPARE(result.options.at(1).value, QStringLiteral("server-friend"));
+}
+
+void PlexPluginTests::loadsUsersOfTheServerOnScreen() {
+    Login();
+    RouteServer();
+    http.route(FriendUsersKey, {.status = 200, .body = PlexFixture(QStringLiteral("plex-users.json"))});
+    PlexPlugin plugin(dependencies());
+    StartPlugin(plugin);
+
+    const auto result = loadOptions(plugin, QStringLiteral("selectedUsers"), onScreen(QStringLiteral("server-friend")));
+
+    QVERIFY(result.succeeded);
+    QVERIFY(!result.options.isEmpty());
+    QCOMPARE(http.requests.last().url.host(), QStringLiteral("relay.server-friend.plex.direct"));
+    QCOMPARE(plugin.server()->clientIdentifier, QStringLiteral("server-abc"));
+    QVERIFY(observer.stops.isEmpty());
+}
+
+void PlexPluginTests::unknownServerIsDiscoveredBeforeItsUsers() {
+    Login();
+    RouteServer();
+    http.route(UsersKey, {.status = 200, .body = PlexFixture(QStringLiteral("plex-users.json"))});
+    PlexPlugin plugin(dependencies());
+
+    QVERIFY(loadOptions(plugin, QStringLiteral("selectedUsers"), onScreen(QStringLiteral("server-abc"))).succeeded);
+    QCOMPARE(http.requests.size(), 2);
+    QCOMPARE(http.requests.first().url.host(), QStringLiteral("clients.plex.tv"));
+
+    // The list just loaded is enough for the next request.
+    QVERIFY(loadOptions(plugin, QStringLiteral("selectedUsers"), onScreen(QStringLiteral("server-abc"))).succeeded);
+    QCOMPARE(http.requests.size(), 3);
+}
+
+void PlexPluginTests::optionFailuresAreExplainedWithoutTokens_data() {
+    QTest::addColumn<QString>("key");
+    QTest::addColumn<QString>("server");
+    QTest::addColumn<int>("plexTv");
+    QTest::addColumn<int>("mediaServer");
+    QTest::addColumn<QString>("message");
+    const auto servers = QStringLiteral("serverId");
+    const auto users = QStringLiteral("selectedUsers");
+    const auto known = QStringLiteral("server-abc");
+    QTest::newRow("no account") << servers << QString() << -1 << 200 << "Connect your Plex account first.";
+    QTest::newRow("refused") << servers << QString() << 401 << 200 << "The Plex login is no longer valid.";
+    QTest::newRow("offline") << servers << QString() << 0 << 200 << "plex.tv could not be reached.";
+    QTest::newRow("users offline") << users << known << 0 << 200 << "plex.tv could not be reached.";
+    QTest::newRow("no server chosen") << users << QString() << 200 << 200 << "Choose a server first.";
+    QTest::newRow("missing server") << users << QStringLiteral("server-old") << 200 << 200
+                                    << "The selected Plex server is no longer available.";
+    QTest::newRow("server refused") << users << known << 200 << 401 << "Plex users could not be listed.";
+    QTest::newRow("server offline") << users << known << 200 << 0 << "Plex users could not be listed.";
+    QTest::newRow("unknown key") << QStringLiteral("other") << QString() << 200 << 200
+                                 << "This setting has no options to load.";
+}
+
+void PlexPluginTests::optionFailuresAreExplainedWithoutTokens() {
+    QFETCH(QString, key);
+    QFETCH(QString, server);
+    QFETCH(int, plexTv);
+    QFETCH(int, mediaServer);
+    QFETCH(QString, message);
+    if (plexTv >= 0) {
+        Login();
+        http.route(ResourcesKey, {.status = plexTv, .body = PlexFixture(QStringLiteral("plex-resources.json"))});
+    }
+    http.route(UsersKey, {.status = mediaServer, .body = PlexFixture(QStringLiteral("plex-users.json"))});
+    PlexPlugin plugin(dependencies());
+
+    const auto result = loadOptions(plugin, key, onScreen(server));
+
+    QVERIFY(!result.succeeded);
+    QCOMPARE(result.safeMessage, message);
+    QVERIFY(result.options.isEmpty());
+}
+
+void PlexPluginTests::optionsLoadWhileTheAccountIsRefusedOrThePluginIsOff() {
+    Login();
+    http.route(ResourcesKey, {.status = 401});
+    RouteServer();
+    PlexPlugin plugin(dependencies());
+    plugin.SetEnabled(false);
+
+    QVERIFY(!loadOptions(plugin, QStringLiteral("serverId")).succeeded);
+    QCOMPARE(authentication->State(), PluginAccountState::NeedsLogin);
+    QVERIFY(loadOptions(plugin, QStringLiteral("serverId")).succeeded);
+    QCOMPARE(authentication->State(), PluginAccountState::Connected);
+}
+
+void PlexPluginTests::optionsOfThePreviousAccountAreNotReused() {
+    Login();
+    RouteServer();
+    PlexPlugin plugin(dependencies());
+    QVERIFY(loadOptions(plugin, QStringLiteral("serverId")).succeeded);
+    QString error;
+    QVERIFY(authentication->DisconnectAccount(error));
+    const auto requests = http.requests.size();
+
+    const auto result = loadOptions(plugin, QStringLiteral("selectedUsers"), onScreen(QStringLiteral("server-abc")));
+
+    QVERIFY(!result.succeeded);
+    QCOMPARE(http.requests.size(), requests);
 }
 
 QTEST_MAIN(PlexPluginTests)

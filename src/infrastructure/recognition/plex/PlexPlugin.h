@@ -10,6 +10,7 @@
 #include <optional>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
+#include "../../../application/recognition/IPluginOptionsSource.h"
 #include "../../../application/recognition/PluginStatus.h"
 #include "PlexApiClient.h"
 #include "PlexAuthentication.h"
@@ -26,7 +27,7 @@ struct PlexPluginDependencies final {
 };
 
 /// Polls /status/sessions of the selected server and reports episodes of the selected users only.
-class PlexPlugin final : public IPlaybackPlugin {
+class PlexPlugin final : public IPlaybackPlugin, public IPluginOptionsSource {
 public:
     static constexpr int DefaultPollSeconds = 15;
     static constexpr int MaximumPollSeconds = 60;
@@ -51,6 +52,10 @@ public:
     [[nodiscard]] PluginStatus Status() const;
     void SetStatusChangedCallback(std::function<void()> callback);
     [[nodiscard]] IPluginAccount *Account() { return dependencies_.authentication; }
+    [[nodiscard]] IPluginOptionsSource *OptionsSource() { return this; }
+    /// "serverId": servers of the account. "selectedUsers": users of the server in `values`.
+    void LoadOptions(const QString &key, const QVariantMap &values,
+                     std::function<void(const PluginOptionsResult &)> completion) override;
     void Observe(IPlaybackObserver &observer) override;
     void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
     void Stop() override;
@@ -82,6 +87,9 @@ private:
     void OnAccountDisconnected();
     /// Ends the sessions and drops the server found; the chosen one is remembered.
     void ForgetServer();
+    /// Lists the servers of the current account into listedServers_; an empty failure means success.
+    void DiscoverServers(std::function<void(const QString &failure)> completion);
+    void LoadUsers(const PlexServer &server, std::function<void(const PluginOptionsResult &)> completion);
     /// Records what plex.tv thinks of the account token.
     void MarkAccount(PlexApiError result);
     void NotifyIfChanged();
@@ -99,6 +107,8 @@ private:
     /// Changes with every login or disconnection, so late answers about the previous account are ignored.
     quint64 account_ = 0;
     std::optional<PlexServer> server_;
+    /// Last list shown on the settings page; only for the current account.
+    QList<PlexServer> listedServers_;
     /// The current server already answered a poll.
     bool answered_ = false;
     QSet<QString> selectedUsers_;

@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
 #include <utility>
 
 namespace {
@@ -103,13 +104,14 @@ PluginSettingsSchema PlexPlugin::SettingsSchema() const {
                         .description = Translate("Observes the chosen server while HaikenAnime is open."),
                         .defaultValue = true},
                        {.key = QStringLiteral("serverId"),
-                        .type = PluginSettingType::Text,
+                        .type = PluginSettingType::RemoteSelection,
                         .label = Translate("Server"),
                         .description = Translate("Plex Media Server whose sessions are observed.")},
                        {.key = QStringLiteral("selectedUsers"),
-                        .type = PluginSettingType::Text,
+                        .type = PluginSettingType::RemoteMultiSelection,
                         .label = Translate("Observed users"),
-                        .description = Translate("Plex accounts whose playback updates this profile.")},
+                        .description = Translate("Plex accounts whose playback updates this profile."),
+                        .dependsOn = QStringLiteral("serverId")},
                        {.key = QStringLiteral("pollSeconds"),
                         .type = PluginSettingType::Number,
                         .label = Translate("Polling interval (seconds)"),
@@ -202,6 +204,7 @@ void PlexPlugin::OnAccountConnected() {
 void PlexPlugin::OnAccountDisconnected() {
     ++account_;
     ++generation_;
+    listedServers_.clear();
     ForgetServer();
 }
 
@@ -217,6 +220,86 @@ void PlexPlugin::MarkAccount(const PlexApiError result) {
     if (result == PlexApiError::None) dependencies_.authentication->MarkConnected();
 }
 
+void PlexPlugin::LoadOptions(const QString &key, const QVariantMap &values,
+                             std::function<void(const PluginOptionsResult &)> completion) {
+    if (key == QStringLiteral("serverId")) {
+        DiscoverServers([this, completion = std::move(completion)](const QString &failure) {
+            PluginOptionsResult result{.succeeded = failure.isEmpty(), .safeMessage = failure};
+            if (result.succeeded) {
+                for (const auto &server : listedServers_) result.options.append({server.clientIdentifier, server.name});
+            }
+            completion(result);
+        });
+        return;
+    }
+    if (key != QStringLiteral("selectedUsers")) {
+        completion({.safeMessage = Translate("This setting has no options to load.")});
+        return;
+    }
+    const auto serverId = values.value(QStringLiteral("serverId")).toString();
+    if (serverId.isEmpty()) {
+        completion({.safeMessage = Translate("Choose a server first.")});
+        return;
+    }
+    const auto listed = [this, serverId] {
+        const auto found = std::ranges::find(listedServers_, serverId, &PlexServer::clientIdentifier);
+        return found == listedServers_.end() ? std::nullopt : std::optional<PlexServer>(*found);
+    };
+    if (const auto server = listed()) {
+        LoadUsers(*server, std::move(completion));
+        return;
+    }
+    DiscoverServers([this, listed, completion = std::move(completion)](const QString &failure) {
+        const auto server = failure.isEmpty() ? listed() : std::nullopt;
+        if (server) {
+            LoadUsers(*server, completion);
+        } else {
+            completion({.safeMessage = failure.isEmpty() ? Translate("The selected Plex server is no longer available.")
+                                                         : failure});
+        }
+    });
+}
+
+void PlexPlugin::DiscoverServers(std::function<void(const QString &)> completion) {
+    QString token;
+    QString error;
+    if (dependencies_.authentication == nullptr || dependencies_.api == nullptr
+        || !dependencies_.authentication->readToken(token, error)) {
+        completion(Translate("Connect your Plex account first."));
+        return;
+    }
+    dependencies_.api->discoverServers(token, [this, account = account_, completion = std::move(completion)](
+                                                  const PlexApiError result, const QList<PlexServer> &servers) {
+        if (account != account_) {
+            completion(Translate("The Plex account changed. Try again."));
+            return;
+        }
+        MarkAccount(result);
+        if (result == PlexApiError::None) {
+            listedServers_ = servers;
+            completion({});
+        } else {
+            completion(result == PlexApiError::Unauthorized ? Translate("The Plex login is no longer valid.")
+                                                            : Translate("plex.tv could not be reached."));
+        }
+    });
+}
+
+void PlexPlugin::LoadUsers(const PlexServer &server, std::function<void(const PluginOptionsResult &)> completion) {
+    dependencies_.api->listUsers(server, [this, serverId = server.clientIdentifier, completion = std::move(completion)](
+                                             const PlexApiError result, const QList<PlexAccount> &accounts) {
+        if (result != PlexApiError::None) {
+            // Its token or address may have changed: the next attempt asks plex.tv again.
+            listedServers_.removeIf([&serverId](const PlexServer &listed) { return listed.clientIdentifier == serverId; });
+            completion({.safeMessage = Translate("Plex users could not be listed.")});
+            return;
+        }
+        PluginOptionsResult options{.succeeded = true};
+        for (const auto &account : accounts) options.options.append({account.id, account.name});
+        completion(options);
+    });
+}
+
 void PlexPlugin::Observe(IPlaybackObserver &observer) {
     observer_ = &observer;
     polling_ = true;
@@ -225,21 +308,10 @@ void PlexPlugin::Observe(IPlaybackObserver &observer) {
 }
 
 void PlexPlugin::TestConnection(std::function<void(const ConnectionTestResult &)> completion) {
-    QString token;
-    QString error;
-    if (dependencies_.authentication == nullptr || dependencies_.api == nullptr
-        || !dependencies_.authentication->readToken(token, error)) {
-        completion({.succeeded = false, .safeMessage = Translate("Connect your Plex account first.")});
-        return;
-    }
-    dependencies_.api->discoverServers(token, [this, account = account_, completion = std::move(completion)](
-                                                  const PlexApiError result, const QList<PlexServer> &servers) {
-        if (account == account_) MarkAccount(result);
-        if (result == PlexApiError::Unauthorized) {
-            completion({.succeeded = false, .safeMessage = Translate("The Plex login is no longer valid.")});
-        } else if (result != PlexApiError::None) {
-            completion({.succeeded = false, .safeMessage = Translate("plex.tv could not be reached.")});
-        } else if (servers.isEmpty()) {
+    DiscoverServers([this, completion = std::move(completion)](const QString &failure) {
+        if (!failure.isEmpty()) {
+            completion({.succeeded = false, .safeMessage = failure});
+        } else if (listedServers_.isEmpty()) {
             completion({.succeeded = false, .safeMessage = Translate("No Plex Media Server is available to this account.")});
         } else {
             completion({.succeeded = true, .safeMessage = Translate("Connected to Plex.")});
