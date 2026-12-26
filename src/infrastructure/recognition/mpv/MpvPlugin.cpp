@@ -1,42 +1,26 @@
 #include "MpvPlugin.h"
 
 #include <QCoreApplication>
-#include <QDir>
 #include <QFileInfo>
 #include <QUuid>
 
 #include <utility>
 
-struct MpvPlugin::ActiveSession {
-    ActiveSession(PlaybackSession playbackSession, EpisodeCandidate episode, QString pipe)
-        : session(std::move(playbackSession)), candidate(std::move(episode)), pipeName(std::move(pipe)) {}
+#include "MpvSessionReporter.h"
 
-    PlaybackSession session;
-    EpisodeCandidate candidate;
+struct MpvPlugin::ActiveSession {
+    ActiveSession(MpvSessionReporter::Dependencies dependencies, PlaybackSession session, EpisodeCandidate candidate,
+                  QString pipe)
+        : reporter(std::move(dependencies), std::move(session), std::move(candidate)), pipeName(std::move(pipe)) {}
+
+    MpvSessionReporter reporter;
     QString pipeName;
     std::unique_ptr<IMpvTransport> transport;
     std::unique_ptr<MpvIpcClient> client;
-    bool reported = false;
-    bool finished = false;
-    PlaybackState state = PlaybackState::Playing;
-    std::chrono::seconds position{0};
-    QDateTime lastPositionReportAt;
 };
 
 namespace {
 const auto PluginId = QStringLiteral("mpv");
-
-bool SameFile(const QString &left, const QString &right) {
-    return QDir::cleanPath(QDir::fromNativeSeparators(left))
-               .compare(QDir::cleanPath(QDir::fromNativeSeparators(right)), Qt::CaseInsensitive) == 0;
-}
-
-StopReason StopReasonForEndFile(const QString &reason) {
-    if (reason == QStringLiteral("eof")) return StopReason::Ended;
-    if (reason == QStringLiteral("error")) return StopReason::Unavailable;
-    if (reason == QStringLiteral("redirect")) return StopReason::Replaced;
-    return StopReason::Closed;
-}
 }
 
 MpvPlugin::MpvPlugin(MpvPluginDependencies dependencies) : dependencies_(std::move(dependencies)) {}
@@ -168,7 +152,11 @@ std::optional<PlaybackSession> MpvPlugin::launchEpisode(const QString &filePath,
                             .filePath = filePath,
                             .startedAt = now(),
                             .details = {.sourceTitle = QFileInfo(filePath).fileName()}};
-    active_ = std::make_unique<ActiveSession>(session, *options.candidate, pipeName);
+    active_ = std::make_unique<ActiveSession>(
+        MpvSessionReporter::Dependencies{.observer = [this] { return observer_; },
+                                         .clock = [this] { return now(); },
+                                         .info = dependencies_.info},
+        session, *options.candidate, pipeName);
     auto *active = active_.get();
     active->transport = dependencies_.transportFactory();
     active->client = std::make_unique<MpvIpcClient>(
@@ -178,7 +166,7 @@ std::optional<PlaybackSession> MpvPlugin::launchEpisode(const QString &filePath,
                 if (active_.get() == active) onPropertyChanged(name, data);
             },
             .fileEnded = [this, active](const QString &reason) {
-                if (active_.get() == active) finishSession(StopReasonForEndFile(reason));
+                if (active_.get() == active) finishSession(StopReasonForMpvEndFile(reason));
             },
             .shutdown = [this, active] {
                 if (active_.get() == active) finishSession(StopReason::Closed);
@@ -193,20 +181,20 @@ std::optional<PlaybackSession> MpvPlugin::launchEpisode(const QString &filePath,
 
 void MpvPlugin::connectWithRetry(const int attempt) {
     auto *active = active_.get();
-    if (active == nullptr || active->finished) return;
+    if (active == nullptr || active->reporter.IsFinished()) return;
     active->client->connect(active->pipeName, [this, active, attempt](const bool connected) {
-        if (active_.get() != active || active->finished) return;
+        if (active_.get() != active || active->reporter.IsFinished()) return;
         if (connected) {
             onConnected();
             return;
         }
         if (attempt + 1 >= ConnectionAttempts) {
             // mpv never exposed IPC: the session is not trustworthy and is never reported.
-            active->finished = true;
+            active->reporter.Finish(StopReason::Unavailable);
             if (dependencies_.log) {
                 dependencies_.log(QStringLiteral("mpv did not open its IPC pipe within %1 s; '%2' will not be recognized.")
                                       .arg(ConnectionAttempts * ConnectionRetryDelayMs / 1000)
-                                      .arg(active->session.title));
+                                      .arg(active->reporter.Session().title));
             }
             return;
         }
@@ -223,69 +211,28 @@ void MpvPlugin::connectWithRetry(const int attempt) {
 
 void MpvPlugin::onConnected() {
     auto *active = active_.get();
-    active->reported = true;
-    // Time only counts once playback can be observed, not while mpv was still opening its IPC pipe.
-    active->session.startedAt = now();
     active->client->observeProperty(PauseObserverId, QStringLiteral("pause"));
     active->client->observeProperty(TimePositionObserverId, QStringLiteral("time-pos"));
     active->client->observeProperty(PathObserverId, QStringLiteral("path"));
     active->client->observeProperty(MediaTitleObserverId, QStringLiteral("media-title"));
     active->client->observeProperty(DurationObserverId, QStringLiteral("duration"));
-    if (observer_) observer_->onSessionStarted(active->session, active->candidate);
+    active->reporter.Start();
 }
 
 void MpvPlugin::onPropertyChanged(const QString &name, const QJsonValue &data) {
-    auto *active = active_.get();
-    if (active == nullptr || active->finished || !active->reported) return;
-    const auto observedAt = now();
+    if (!active_) return;
     if (name == QStringLiteral("path")) {
         const auto path = data.toString();
-        if (!path.isEmpty() && !SameFile(path, active->session.filePath)) finishSession(StopReason::Replaced);
+        if (!path.isEmpty() && !IsSameMpvFile(path, active_->reporter.Session().filePath)) finishSession(StopReason::Replaced);
         return;
     }
-    if (name == QStringLiteral("media-title") || name == QStringLiteral("duration")) {
-        auto details = active->session.details;
-        if (name == QStringLiteral("media-title") && data.isString()) details.title = data.toString();
-        if (name == QStringLiteral("duration") && data.isDouble()) {
-            details.durationSeconds = static_cast<int>(data.toDouble());
-        }
-        if (details == active->session.details) return;
-        if (!active->session.details.durationSeconds && details.durationSeconds && dependencies_.info) {
-            dependencies_.info(QStringLiteral("mpv session: %1 duration=%2s")
-                                   .arg(active->session.id.key()).arg(*details.durationSeconds));
-        }
-        active->session.details = details;
-        if (observer_) observer_->onSessionDetailsChanged(active->session.id, details);
-        return;
-    }
-    if (name == QStringLiteral("pause")) {
-        if (!data.isBool()) return;
-        active->state = data.toBool() ? PlaybackState::Paused : PlaybackState::Playing;
-    } else if (name == QStringLiteral("time-pos")) {
-        if (!data.isDouble()) return;
-        active->position = std::chrono::seconds(static_cast<qint64>(data.toDouble()));
-        // time-pos changes many times per second; one report per second is enough for the policy.
-        if (active->lastPositionReportAt.isValid() && active->lastPositionReportAt.secsTo(observedAt) < 1) return;
-        active->lastPositionReportAt = observedAt;
-    } else {
-        return;
-    }
-    if (observer_) {
-        observer_->onSessionUpdated(active->session.id, {.position = active->position,
-                                                         .state = active->state,
-                                                         .available = true,
-                                                         .observedAt = observedAt});
-    }
+    active_->reporter.OnProperty(name, data);
 }
 
 void MpvPlugin::finishSession(const StopReason reason) {
     auto *active = active_.get();
-    if (active == nullptr || active->finished) return;
-    active->finished = true;
-    if (active->reported && !active->session.details.durationSeconds && dependencies_.info) {
-        dependencies_.info(QStringLiteral("mpv session: %1 duration=unknown").arg(active->session.id.key()));
-    }
-    if (active->reported && observer_) observer_->onSessionStopped(active->session.id, reason);
+    if (active == nullptr || active->reporter.IsFinished()) return;
+    active->reporter.Finish(reason);
     if (active->client) active->client->close();
 }
 
