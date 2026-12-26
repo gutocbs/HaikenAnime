@@ -186,6 +186,8 @@ private slots:
     void movieClosedWithoutDurationIsRecordedWithoutProgress();
     void durationReportedDuringPlaybackCompletesTheMovie();
     void seasonTitleEqualToTheSeriesTitleDoesNotBypassTheLabelRule();
+    void failedLibraryReadKeepsAFirstEpisodeUnderTheMovieRule();
+    void catalogResolverLogsTheChosenMedia();
 
 private:
     std::unique_ptr<EpisodeRecognitionService> makeService(RecognitionPolicy policy = RecognitionPolicy());
@@ -631,6 +633,29 @@ void EpisodeRecognitionServiceTests::seasonTitleEqualToTheSeriesTitleDoesNotBypa
                                                               .specificTitles = {QStringLiteral("SHOW")}}));
 
     QVERIFY(!resolved.episode().has_value());
+}
+
+void EpisodeRecognitionServiceTests::failedLibraryReadKeepsAFirstEpisodeUnderTheMovieRule() {
+    // The type of a known media is unknown here, and a movie must not complete after the minimum time.
+    library.fail = true;
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    QVERIFY(catalogResolver.resolve(EpisodeCandidate::create(QStringLiteral("Film"), 40, std::nullopt, 1, 1.0).value())
+                .isSingleEpisode());
+    QVERIFY(!catalogResolver.resolve(EpisodeCandidate::create(QStringLiteral("Show"), 21, 1, 2, 1.0).value())
+                 .isSingleEpisode());
+}
+
+void EpisodeRecognitionServiceTests::catalogResolverLogsTheChosenMedia() {
+    QStringList log;
+    CatalogEpisodeCandidateResolver catalogResolver(library, [&log](const QString &line) { log.append(line); });
+
+    const auto resolved = catalogResolver.resolve(
+        EpisodeCandidate::create(QStringLiteral("One Piece"), std::nullopt, 1, 6, 0.9).value());
+
+    QVERIFY(resolved.mediaId().has_value());
+    QCOMPARE(log, QStringList{QStringLiteral("'One Piece' was associated with media %1: %2")
+                                  .arg(*resolved.mediaId()).arg(resolved.episodeKey())});
 }
 
 QTEST_MAIN(EpisodeRecognitionServiceTests)

@@ -13,7 +13,13 @@ EpisodeCandidate CatalogEpisodeCandidateResolver::resolve(const EpisodeCandidate
         QList<Media> catalog;
         QString error;
         // A failed read is not cached: the next session tries again.
-        if (!reader_.readAll(catalog, error)) return candidate;
+        if (!reader_.readAll(catalog, error)) {
+            if (!candidate.mediaId() || candidate.episode() != 1) return candidate;
+            // It may be a movie: the stricter rule cannot complete it after only the minimum time.
+            auto unknownType = candidate.data();
+            unknownType.isSingleEpisode = true;
+            return EpisodeCandidate::create(std::move(unknownType)).value_or(candidate);
+        }
         index_ = LocalMediaCatalogIndex(catalog);
         catalogLoaded_ = true;
     }
@@ -77,7 +83,12 @@ EpisodeCandidate CatalogEpisodeCandidateResolver::associate(const EpisodeCandida
     associated.season = season;
     associated.episode = episode;
     associated.isSingleEpisode = index_.isSingleEpisode(mediaId);
-    return EpisodeCandidate::create(std::move(associated)).value_or(candidate);
+    const auto result = EpisodeCandidate::create(std::move(associated)).value_or(candidate);
+    if (log_) {
+        log_(QStringLiteral("'%1' was associated with media %2: %3")
+                 .arg(candidate.title(), QString::number(mediaId), result.episodeKey()));
+    }
+    return result;
 }
 
 EpisodeCandidate CatalogEpisodeCandidateResolver::leaveUnassociated(const EpisodeCandidate &candidate,
