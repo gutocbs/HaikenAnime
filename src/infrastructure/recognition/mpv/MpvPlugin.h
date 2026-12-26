@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
+#include "../../../application/recognition/PluginStatus.h"
 #include "MpvIpcClient.h"
 
 /// Starts external programs without waiting for them.
@@ -60,6 +61,11 @@ public:
     [[nodiscard]] QString DisplayName() const override;
     [[nodiscard]] PluginCapabilities Capabilities() const override;
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
+    void ApplySettings(const QVariantMap &values);
+    void SetEnabled(bool enabled);
+    [[nodiscard]] bool IsEnabled() const;
+    [[nodiscard]] PluginStatus Status() const;
+    void SetStatusChangedCallback(std::function<void()> callback);
     void Observe(IPlaybackObserver &observer) override;
     void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
     void Stop() override;
@@ -76,11 +82,17 @@ private:
     void onConnected();
     void onPropertyChanged(const QString &name, const QJsonValue &data);
     void finishSession(StopReason reason);
+    [[nodiscard]] PluginStatus FindExecutable() const;
+    /// Looks for the executable and returns whether it can be started.
+    bool RefreshStatus();
     [[nodiscard]] QDateTime now() const;
 
     MpvPluginDependencies dependencies_;
     IPlaybackObserver *observer_ = nullptr;
     QString executable_ = QStringLiteral("mpv");
+    bool enabled_ = false;
+    PluginStatus status_;
+    std::function<void()> statusChanged_;
     std::unique_ptr<ActiveSession> active_;
     /// Replaced sessions stay alive until the next launch: their transport may still be
     /// delivering callbacks when they are replaced.

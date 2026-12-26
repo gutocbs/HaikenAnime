@@ -61,7 +61,7 @@ PluginCapabilities MpvPlugin::Capabilities() const {
 PluginSettingsSchema MpvPlugin::SettingsSchema() const {
     return {.pluginId = PluginId,
             .displayName = DisplayName(),
-            .fields = {{.key = QStringLiteral("enabled"),
+            .fields = {{.key = PluginEnabledKey,
                         .type = PluginSettingType::Boolean,
                         .label = QCoreApplication::translate("MpvPlugin", "Open episodes in mpv"),
                         .description = QCoreApplication::translate(
@@ -76,12 +76,54 @@ PluginSettingsSchema MpvPlugin::SettingsSchema() const {
                         .defaultValue = QStringLiteral("mpv")}}};
 }
 
+void MpvPlugin::ApplySettings(const QVariantMap &values) {
+    setExecutable(values.value(QStringLiteral("executablePath")).toString());
+    if (enabled_) RefreshStatus();
+}
+
+void MpvPlugin::SetEnabled(const bool enabled) {
+    const bool changed = enabled_ != enabled;
+    const auto previous = status_;
+    enabled_ = enabled;
+    if (enabled) {
+        status_ = FindExecutable();
+    } else {
+        finishSession(StopReason::Closed);
+    }
+    if ((changed || status_ != previous) && statusChanged_) statusChanged_();
+}
+
+bool MpvPlugin::IsEnabled() const {
+    return enabled_;
+}
+
+PluginStatus MpvPlugin::Status() const {
+    return status_;
+}
+
+void MpvPlugin::SetStatusChangedCallback(std::function<void()> callback) {
+    statusChanged_ = std::move(callback);
+}
+
+PluginStatus MpvPlugin::FindExecutable() const {
+    if (dependencies_.launcher != nullptr && dependencies_.launcher->canStart(executable_)) {
+        return {PluginStatusKind::Ready, QCoreApplication::translate("MpvPlugin", "Ready")};
+    }
+    return {PluginStatusKind::ActionNeeded, QCoreApplication::translate("MpvPlugin", "mpv was not found.")};
+}
+
+bool MpvPlugin::RefreshStatus() {
+    const auto previous = std::exchange(status_, FindExecutable());
+    if (status_ != previous && statusChanged_) statusChanged_();
+    return status_.kind == PluginStatusKind::Ready;
+}
+
 void MpvPlugin::Observe(IPlaybackObserver &observer) {
     observer_ = &observer;
 }
 
 void MpvPlugin::TestConnection(std::function<void(const ConnectionTestResult &)> completion) {
-    const bool available = dependencies_.launcher != nullptr && dependencies_.launcher->canStart(executable_);
+    const bool available = RefreshStatus();
     completion({.succeeded = available,
                 .safeMessage = available ? QCoreApplication::translate("MpvPlugin", "mpv is available.")
                                          : QCoreApplication::translate("MpvPlugin", "mpv executable was not found.")});

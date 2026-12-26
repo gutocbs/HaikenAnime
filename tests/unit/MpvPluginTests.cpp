@@ -42,9 +42,13 @@ public:
         arguments = startedArguments;
         return true;
     }
-    [[nodiscard]] bool canStart(const QString &candidate) const override { return candidate == QStringLiteral("mpv"); }
+    [[nodiscard]] bool canStart(const QString &candidate) const override {
+        ++checks;
+        return candidate == QStringLiteral("mpv");
+    }
 
     bool fail = false;
+    mutable int checks = 0;
     QString program;
     QStringList arguments;
 };
@@ -119,6 +123,11 @@ private slots:
     void sessionCountsFromTheIpcConnection();
     void slowIpcWithinFifteenSecondsIsStillObserved();
     void logTellsTheDurationOrThatItNeverArrived();
+    void enabledPluginReportsWhetherTheExecutableExists();
+    void disabledPluginDoesNotLookForTheExecutable();
+    void connectionTestRefreshesTheStatus();
+    void disablingEndsTheActiveSession();
+    void statusCallbackRunsOnlyOnChange();
 
 private:
     MpvPluginDependencies dependencies();
@@ -502,6 +511,72 @@ void MpvPluginTests::logTellsTheDurationOrThatItNeverArrived() {
     QCOMPARE(log.size(), 2);
     QVERIFY2(log.first().endsWith(QStringLiteral("duration=1420s")), qPrintable(log.first()));
     QVERIFY2(log.last().endsWith(QStringLiteral("duration=unknown")), qPrintable(log.last()));
+}
+
+namespace {
+QVariantMap executable(const QString &path) {
+    return {{QStringLiteral("executablePath"), path}};
+}
+}
+
+void MpvPluginTests::enabledPluginReportsWhetherTheExecutableExists() {
+    MpvPlugin plugin(dependencies());
+    plugin.ApplySettings(executable(QStringLiteral("mpv")));
+    plugin.SetEnabled(true);
+    QCOMPARE(plugin.Status(), (PluginStatus{PluginStatusKind::Ready, QStringLiteral("Ready")}));
+
+    plugin.ApplySettings(executable(QStringLiteral("C:/missing/mpv.exe")));
+    QCOMPARE(plugin.Status(), (PluginStatus{PluginStatusKind::ActionNeeded, QStringLiteral("mpv was not found.")}));
+}
+
+void MpvPluginTests::disabledPluginDoesNotLookForTheExecutable() {
+    MpvPlugin plugin(dependencies());
+
+    plugin.ApplySettings(executable(QStringLiteral("C:/missing/mpv.exe")));
+    plugin.SetEnabled(false);
+
+    QVERIFY(!plugin.IsEnabled());
+    QCOMPARE(launcher.checks, 0);
+}
+
+void MpvPluginTests::connectionTestRefreshesTheStatus() {
+    MpvPlugin plugin(dependencies());
+    plugin.SetEnabled(true);
+    plugin.setExecutable(QStringLiteral("C:/missing/mpv.exe"));
+
+    plugin.TestConnection([](const ConnectionTestResult &) {});
+
+    QCOMPARE(plugin.Status().kind, PluginStatusKind::ActionNeeded);
+}
+
+void MpvPluginTests::disablingEndsTheActiveSession() {
+    MpvPlugin plugin(dependencies());
+    plugin.Observe(observer);
+    plugin.SetEnabled(true);
+    QString error;
+    QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
+
+    plugin.SetEnabled(false);
+    plugin.SetEnabled(false);
+
+    QCOMPARE(observer.stops, QList<StopReason>{StopReason::Closed});
+}
+
+void MpvPluginTests::statusCallbackRunsOnlyOnChange() {
+    MpvPlugin plugin(dependencies());
+    int changes = 0;
+    plugin.SetStatusChangedCallback([&changes] { ++changes; });
+
+    plugin.SetEnabled(true);
+    QCOMPARE(changes, 1);
+    plugin.SetEnabled(true);
+    plugin.ApplySettings(executable(QStringLiteral("mpv")));
+    QCOMPARE(changes, 1);
+
+    plugin.ApplySettings(executable(QStringLiteral("C:/missing/mpv.exe")));
+    QCOMPARE(changes, 2);
+    plugin.SetEnabled(false);
+    QCOMPARE(changes, 3);
 }
 
 QTEST_MAIN(MpvPluginTests)
