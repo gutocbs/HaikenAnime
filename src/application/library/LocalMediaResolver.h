@@ -6,6 +6,7 @@
 #include "../../domain/media/Media.h"
 
 #include <QList>
+#include <QStringList>
 
 struct LocalMediaMatch final {
     LocalRecognitionState state = LocalRecognitionState::Unrecognized;
@@ -14,6 +15,10 @@ struct LocalMediaMatch final {
     std::optional<int> episode;
     QString diagnostic;
 };
+
+/// The two titles of a name such as "Kimi no Na wa (Your Name)". Empty when the parentheses hold something
+/// else, such as a year, a format or a season, which tells one work from another.
+[[nodiscard]] QStringList SplitAlternativeTitles(const QString &title);
 
 class LocalMediaResolver final {
 public:

@@ -66,16 +66,10 @@ QList<int> FindFilms(const LocalFileRecognition &recognition, const LocalMediaCa
 LocalMediaMatch Associated(const int mediaId, const int episode) {
     return {.state = LocalRecognitionState::Associated, .mediaId = mediaId, .episode = episode};
 }
-}
 
-LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognition,
-                                            const QList<Media> &catalog) const {
-    return resolve(recognition, LocalMediaCatalogIndex(catalog));
-}
-
-LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognition,
-                                            const LocalMediaCatalogIndex &index,
-                                            const QString &absoluteFilePath) const {
+/// Matches the title exactly as it was extracted. titleUnknown tells that no media has it.
+LocalMediaMatch ResolveWholeTitle(const LocalFileRecognition &recognition, const LocalMediaCatalogIndex &index,
+                                  const QString &absoluteFilePath, bool &titleUnknown) {
     LocalMediaMatch result;
     const auto hasValidEpisode = recognition.episode.has_value() && recognition.episode.value() > 0;
     const auto folderMatches = absoluteFilePath.isEmpty() ? QList<int>() : index.findByFolder(absoluteFilePath);
@@ -113,6 +107,7 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
                 ? LocalRecognitionState::Unsupported
                 : LocalRecognitionState::Unrecognized;
         result.diagnostic = QStringLiteral("The local recognition result is not eligible for association.");
+        titleUnknown = recognition.missingEpisode;
         return result;
     }
     if (!hasValidEpisode) {
@@ -145,6 +140,7 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
         if (matches.isEmpty()) {
             result.state = LocalRecognitionState::Ambiguous;
             result.diagnostic = QStringLiteral("No catalog media matches the extracted title for season %1.").arg(season);
+            titleUnknown = true;
             return result;
         }
     } else {
@@ -154,6 +150,7 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
     if (matches.isEmpty()) {
         result.state = LocalRecognitionState::Unrecognized;
         result.diagnostic = QStringLiteral("No catalog media matches the extracted local title.");
+        titleUnknown = true;
         return result;
     }
     if (matches.size() != 1) {
@@ -162,4 +159,47 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
         return result;
     }
     return Associated(matches.first(), *recognition.episode);
+}
+}
+
+QStringList SplitAlternativeTitles(const QString &title) {
+    static const QRegularExpression twoTitles(QStringLiteral(R"(^([^()]+)\(([^()]+)\)\s*$)"));
+    // Words that make the parentheses describe another work instead of naming the same one.
+    static const QRegularExpression distinction(
+        QStringLiteral(R"(\d|\b(?:movie|film|ova|ona|oad|tv|special|specials|season|part|cour|arc|recap|remake|edition|version|cut)\b)"),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto match = twoTitles.match(title.trimmed());
+    if (!match.hasMatch()) return {};
+    const auto first = match.captured(1).trimmed();
+    const auto second = match.captured(2).trimmed();
+    // A single word is more often a subtitle or a tag than another title.
+    if (first.isEmpty() || !second.contains(QLatin1Char(' ')) || distinction.match(second).hasMatch()) return {};
+    return {first, second};
+}
+
+LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognition,
+                                            const QList<Media> &catalog) const {
+    return resolve(recognition, LocalMediaCatalogIndex(catalog));
+}
+
+LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognition,
+                                            const LocalMediaCatalogIndex &index,
+                                            const QString &absoluteFilePath) const {
+    bool titleUnknown = false;
+    const auto whole = ResolveWholeTitle(recognition, index, absoluteFilePath, titleUnknown);
+    if (!titleUnknown) return whole;
+    auto result = whole;
+    for (const auto &title : SplitAlternativeTitles(recognition.extractedTitle)) {
+        auto alternative = recognition;
+        alternative.extractedTitle = title;
+        bool alternativeUnknown = false;
+        const auto match = ResolveWholeTitle(alternative, index, {}, alternativeUnknown);
+        if (alternativeUnknown || (result.mediaId > 0 && match.mediaId == result.mediaId)) continue;
+        if (result.mediaId > 0 || match.mediaId <= 0) {
+            return {.state = LocalRecognitionState::Ambiguous,
+                    .diagnostic = QStringLiteral("The two titles of the local file match different catalog media.")};
+        }
+        result = match;
+    }
+    return result;
 }

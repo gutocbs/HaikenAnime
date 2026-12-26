@@ -38,6 +38,9 @@ private slots:
     void matchesEnglishAndOriginalTitles();
     void matchesAlternativeTitle();
     void matchesPersistedSynonym();
+    void matchesEitherOfTwoTitles_data();
+    void matchesEitherOfTwoTitles();
+    void twoTitlesOfDifferentMediaAreAmbiguous();
     void normalizesCaseWhitespaceAndEquivalentSeparators();
     void returnsUnrecognizedForUnknownTitle();
     void doesNotUseFuzzyMatching();
@@ -130,6 +133,49 @@ void LocalMediaResolverTests::matchesAlternativeTitle() {
 
     QCOMPARE(match.state, LocalRecognitionState::Associated);
     QCOMPARE(match.mediaId, 30);
+}
+
+void LocalMediaResolverTests::matchesEitherOfTwoTitles_data() {
+    QTest::addColumn<LocalFileRecognition>("file");
+    QTest::addColumn<int>("mediaId");
+    const auto later = [](const QString &title) {
+        auto file = Recognized(title);
+        file.season = 2;
+        return file;
+    };
+    QTest::newRow("first") << Recognized(QStringLiteral("Ishuzoku Reviewers (Interspecies Reviewers)")) << 1;
+    QTest::newRow("second") << Recognized(QStringLiteral("Unknown Name (Ishuzoku Reviewers)")) << 1;
+    QTest::newRow("movie") << WithoutNumber(QStringLiteral("Kimi no Na wa (Your Name)")) << 2;
+    QTest::newRow("whole title wins") << Recognized(QStringLiteral("Show (Other Name)")) << 4;
+    // What is in the parentheses says it is another work.
+    QTest::newRow("year") << Recognized(QStringLiteral("Show (2019)")) << 0;
+    QTest::newRow("format") << Recognized(QStringLiteral("Show (TV)")) << 0;
+    QTest::newRow("movie of a series") << Recognized(QStringLiteral("Show (The Movie)")) << 0;
+    QTest::newRow("season") << Recognized(QStringLiteral("Show (Season Two)")) << 0;
+    QTest::newRow("one word") << Recognized(QStringLiteral("Show (Shippuden)")) << 0;
+    QTest::newRow("unknown later season") << later(QStringLiteral("Show (Some Name)")) << 0;
+}
+
+void LocalMediaResolverTests::matchesEitherOfTwoTitles() {
+    QFETCH(LocalFileRecognition, file);
+    QFETCH(int, mediaId);
+    const QList catalog{CatalogMedia(1, QStringLiteral("Ishuzoku Reviewers"), 12),
+                        CatalogMedia(2, QStringLiteral("Kimi no Na wa."), 1), CatalogMedia(3, QStringLiteral("Show"), 12),
+                        CatalogMedia(4, QStringLiteral("Show: Other Name"), 12)};
+
+    const auto match = LocalMediaResolver().resolve(file, catalog);
+
+    QCOMPARE(match.mediaId, mediaId);
+    QCOMPARE(match.state == LocalRecognitionState::Associated, mediaId > 0);
+}
+
+void LocalMediaResolverTests::twoTitlesOfDifferentMediaAreAmbiguous() {
+    const auto match = LocalMediaResolver().resolve(
+        Recognized(QStringLiteral("First Show (Second Show)")),
+        {CatalogMedia(1, QStringLiteral("First Show")), CatalogMedia(2, QStringLiteral("Second Show"))});
+
+    QCOMPARE(match.state, LocalRecognitionState::Ambiguous);
+    QCOMPARE(match.mediaId, 0);
 }
 
 void LocalMediaResolverTests::matchesPersistedSynonym() {
