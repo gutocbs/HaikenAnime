@@ -53,7 +53,7 @@ PluginSettingsController::PluginSettingsController(PluginSettingsService &settin
 void PluginSettingsController::SetAccounts(const QHash<QString, IPluginAccount *> &accounts) {
     pluginAccounts_ = accounts;
     for (auto *account : accounts) {
-        account->setChangedCallback([controller = QPointer(this)] {
+        account->SetChangedCallback([controller = QPointer(this)] {
             if (controller) emit controller->changed();
         });
     }
@@ -64,7 +64,7 @@ QVariantList PluginSettingsController::plugins() const {
     QVariantList result;
     for (const auto &schema : settings_.schemas()) {
         const auto *plugin = registry_.plugin(schema.pluginId);
-        const auto capabilities = plugin ? plugin->capabilities() : PluginCapabilities();
+        const auto capabilities = plugin ? plugin->Capabilities() : PluginCapabilities();
         result.append(QVariantMap{
             {QStringLiteral("id"), schema.pluginId},
             {QStringLiteral("displayName"), schema.displayName},
@@ -115,17 +115,17 @@ QString PluginSettingsController::connectionState() const {
 
 QString PluginSettingsController::accountState() const {
     const auto *account = SelectedAccount();
-    return StateName(account ? account->state() : PluginAccountState::Disconnected);
+    return StateName(account ? account->State() : PluginAccountState::Disconnected);
 }
 
 QString PluginSettingsController::accountName() const {
     const auto *account = SelectedAccount();
-    return account ? account->displayName() : QString();
+    return account ? account->DisplayName() : QString();
 }
 
 QString PluginSettingsController::accountMessage() const {
     const auto *account = SelectedAccount();
-    return account ? account->safeMessage() : QString();
+    return account ? account->SafeMessage() : QString();
 }
 
 QVariantList PluginSettingsController::users() const {
@@ -183,7 +183,7 @@ void PluginSettingsController::Discard() {
 void PluginSettingsController::Connect() {
     if (auto *account = SelectedAccount()) {
         setMessages({}, {});
-        account->connectAccount();
+        account->ConnectAccount();
         return;
     }
     if (!isPlexSelected() || plex_.authentication == nullptr) return;
@@ -199,20 +199,20 @@ void PluginSettingsController::Connect() {
 }
 
 void PluginSettingsController::CancelConnect() {
-    if (auto *account = SelectedAccount()) account->cancelConnect();
+    if (auto *account = SelectedAccount()) account->CancelConnect();
 }
 
 void PluginSettingsController::Disconnect() {
     if (auto *account = SelectedAccount()) {
         QString error;
-        const bool disconnected = account->disconnectAccount(error);
+        const bool disconnected = account->DisconnectAccount(error);
         setMessages(disconnected ? QString() : error, disconnected ? tr("Account disconnected.") : QString());
         return;
     }
     if (!isPlexSelected() || plex_.authentication == nullptr) return;
     QString error;
     const bool disconnected = plex_.authentication->disconnect(error);
-    if (disconnected && plex_.plugin) plex_.plugin->stop();
+    if (disconnected && plex_.plugin) plex_.plugin->Stop();
     servers_.clear();
     discoveredServers_.clear();
     accounts_.clear();
@@ -224,7 +224,7 @@ void PluginSettingsController::TestConnection() {
     if (plugin == nullptr) return;
     busy_ = true;
     emit changed();
-    plugin->testConnection([this](const ConnectionTestResult &result) {
+    plugin->TestConnection([this](const ConnectionTestResult &result) {
         busy_ = false;
         setMessages(result.succeeded ? QString() : result.safeMessage, result.succeeded ? result.safeMessage : QString());
     });

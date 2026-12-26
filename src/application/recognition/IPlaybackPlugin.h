@@ -43,15 +43,15 @@ class IPlaybackPlugin {
 public:
     virtual ~IPlaybackPlugin() = default;
 
-    [[nodiscard]] virtual QString id() const = 0;
-    [[nodiscard]] virtual QString displayName() const = 0;
-    [[nodiscard]] virtual PluginCapabilities capabilities() const = 0;
-    [[nodiscard]] virtual PluginSettingsSchema settingsSchema() const = 0;
-    /// Starts reporting sessions to the observer, which must outlive the plugin or a call to stop().
-    virtual void observe(IPlaybackObserver &observer) = 0;
-    virtual void testConnection(std::function<void(const ConnectionTestResult &)> completion) = 0;
+    [[nodiscard]] virtual QString Id() const = 0;
+    [[nodiscard]] virtual QString DisplayName() const = 0;
+    [[nodiscard]] virtual PluginCapabilities Capabilities() const = 0;
+    [[nodiscard]] virtual PluginSettingsSchema SettingsSchema() const = 0;
+    /// Starts reporting sessions to the observer, which must outlive the plugin or a call to Stop().
+    virtual void Observe(IPlaybackObserver &observer) = 0;
+    virtual void TestConnection(std::function<void(const ConnectionTestResult &)> completion) = 0;
     /// Stops polling/IPC and releases resources. Safe to call more than once.
-    virtual void stop() = 0;
+    virtual void Stop() = 0;
 };
 
 #endif // HAIKENANIME_IPLAYBACKPLUGIN_H

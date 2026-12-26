@@ -6,13 +6,13 @@ namespace {
 class NamedPlugin final : public IPlaybackPlugin {
 public:
     explicit NamedPlugin(QString pluginId) : pluginId_(std::move(pluginId)) {}
-    [[nodiscard]] QString id() const override { return pluginId_; }
-    [[nodiscard]] QString displayName() const override { return pluginId_; }
-    [[nodiscard]] PluginCapabilities capabilities() const override { return {}; }
-    [[nodiscard]] PluginSettingsSchema settingsSchema() const override { return {.pluginId = pluginId_}; }
-    void observe(IPlaybackObserver &) override {}
-    void testConnection(std::function<void(const ConnectionTestResult &)> completion) override { completion({}); }
-    void stop() override {}
+    [[nodiscard]] QString Id() const override { return pluginId_; }
+    [[nodiscard]] QString DisplayName() const override { return pluginId_; }
+    [[nodiscard]] PluginCapabilities Capabilities() const override { return {}; }
+    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override { return {.pluginId = pluginId_}; }
+    void Observe(IPlaybackObserver &) override {}
+    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override { completion({}); }
+    void Stop() override {}
 
 private:
     QString pluginId_;
@@ -36,8 +36,8 @@ void PluginRegistryTests::registersPluginsInOrder() {
     QVERIFY(registry.registerPlugin(std::make_unique<NamedPlugin>(QStringLiteral("plex"))));
 
     QCOMPARE(registry.plugins().size(), 2);
-    QCOMPARE(registry.plugins().at(0)->id(), QStringLiteral("mpv"));
-    QCOMPARE(registry.plugins().at(1)->id(), QStringLiteral("plex"));
+    QCOMPARE(registry.plugins().at(0)->Id(), QStringLiteral("mpv"));
+    QCOMPARE(registry.plugins().at(1)->Id(), QStringLiteral("plex"));
 }
 
 void PluginRegistryTests::findsPluginById() {
@@ -45,7 +45,7 @@ void PluginRegistryTests::findsPluginById() {
     QVERIFY(registry.registerPlugin(std::make_unique<NamedPlugin>(QStringLiteral("plex"))));
 
     QVERIFY(registry.plugin(QStringLiteral("plex")) != nullptr);
-    QCOMPARE(registry.plugin(QStringLiteral("plex"))->id(), QStringLiteral("plex"));
+    QCOMPARE(registry.plugin(QStringLiteral("plex"))->Id(), QStringLiteral("plex"));
     QVERIFY(registry.plugin(QStringLiteral("crunchyroll")) == nullptr);
 }
 

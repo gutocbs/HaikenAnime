@@ -155,7 +155,7 @@ MpvPluginDependencies MpvPluginTests::dependencies() {
 
 void MpvPluginTests::launchPassesIpcServerArgumentBeforeTheFile() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
@@ -168,7 +168,7 @@ void MpvPluginTests::launchPassesIpcServerArgumentBeforeTheFile() {
 
 void MpvPluginTests::launchReturnsSessionIdentifiedByPipe() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     const auto session = plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error);
@@ -184,7 +184,7 @@ void MpvPluginTests::launchReturnsSessionIdentifiedByPipe() {
 void MpvPluginTests::launchFailureReturnsNoSession() {
     launcher.fail = true;
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(!plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
@@ -195,7 +195,7 @@ void MpvPluginTests::launchFailureReturnsNoSession() {
 
 void MpvPluginTests::sessionStartsOnlyAfterIpcConnects() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
@@ -216,7 +216,7 @@ void MpvPluginTests::sessionWithoutIpcIsNeverReported() {
     QStringList logs;
     deps.log = [&logs](const QString &message) { logs.append(message); };
     MpvPlugin plugin(deps);
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
@@ -230,7 +230,7 @@ void MpvPluginTests::sessionWithoutIpcIsNeverReported() {
 
 void MpvPluginTests::launchWithoutKnownEpisodeIsRejected() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(!plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {}, error));
@@ -241,7 +241,7 @@ void MpvPluginTests::launchWithoutKnownEpisodeIsRejected() {
 
 void MpvPluginTests::observesMediaTitleAndDurationAfterConnecting() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
@@ -257,7 +257,7 @@ void MpvPluginTests::observesMediaTitleAndDurationAfterConnecting() {
 
 void MpvPluginTests::timeAndPauseChangesBecomeSnapshots() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
@@ -276,7 +276,7 @@ void MpvPluginTests::timeAndPauseChangesBecomeSnapshots() {
 
 void MpvPluginTests::endFileEofStopsSessionAsEnded() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
@@ -287,7 +287,7 @@ void MpvPluginTests::endFileEofStopsSessionAsEnded() {
 
 void MpvPluginTests::shutdownAndDisconnectStopSessionOnce() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
@@ -300,7 +300,7 @@ void MpvPluginTests::shutdownAndDisconnectStopSessionOnce() {
 
 void MpvPluginTests::pathChangeToAnotherFileStopsAsReplaced() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
@@ -313,7 +313,7 @@ void MpvPluginTests::pathChangeToAnotherFileStopsAsReplaced() {
 
 void MpvPluginTests::launchingAgainReplacesActiveSession() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate(1)}, error));
     auto *first = transport;
@@ -335,7 +335,7 @@ void MpvPluginTests::closingBeforeThreeMinutesDoesNotComplete() {
                               .incomplete = [&incomplete](auto &, auto &, StopReason) { ++incomplete; }});
     ObservationAdapter adapter(service);
     MpvPlugin plugin(dependencies());
-    plugin.observe(adapter);
+    plugin.Observe(adapter);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
@@ -359,7 +359,7 @@ void MpvPluginTests::playingThreeMinutesCompletesOnce() {
                                        {.completed = [&completed](auto &, auto &) { ++completed; }});
     ObservationAdapter adapter(service);
     MpvPlugin plugin(dependencies());
-    plugin.observe(adapter);
+    plugin.Observe(adapter);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
@@ -376,12 +376,12 @@ void MpvPluginTests::testConnectionChecksExecutable() {
     MpvPlugin plugin(dependencies());
     std::optional<ConnectionTestResult> result;
 
-    plugin.testConnection([&result](const ConnectionTestResult &value) { result = value; });
+    plugin.TestConnection([&result](const ConnectionTestResult &value) { result = value; });
     QVERIFY(result.has_value());
     QVERIFY(result->succeeded);
 
     plugin.setExecutable(QStringLiteral("C:/missing/mpv.exe"));
-    plugin.testConnection([&result](const ConnectionTestResult &value) { result = value; });
+    plugin.TestConnection([&result](const ConnectionTestResult &value) { result = value; });
     QVERIFY(!result->succeeded);
     QVERIFY(!result->safeMessage.isEmpty());
 }
@@ -399,7 +399,7 @@ void MpvPluginTests::qtLauncherRejectsMissingProgram() {
 
 void MpvPluginTests::launchedSessionCarriesFileNameAsSourceTitle() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     const auto session = plugin.launchEpisode(QStringLiteral("D:/Anime/One Piece 01.mkv"), {.candidate = candidate()}, error);
@@ -410,7 +410,7 @@ void MpvPluginTests::launchedSessionCarriesFileNameAsSourceTitle() {
 
 void MpvPluginTests::mediaTitleAndDurationBecomeDetails() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
@@ -425,7 +425,7 @@ void MpvPluginTests::mediaTitleAndDurationBecomeDetails() {
 
 void MpvPluginTests::repeatedDetailsAreNotReported() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
 
@@ -438,7 +438,7 @@ void MpvPluginTests::repeatedDetailsAreNotReported() {
 
 void MpvPluginTests::detailsAfterSessionEndAreIgnored() {
     MpvPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
     transport->event(R"({"event":"end-file","reason":"quit"})");
@@ -467,7 +467,7 @@ MpvPluginDependencies withSlowIpc(MpvPluginDependencies deps, QDateTime &now, co
 
 void MpvPluginTests::sessionCountsFromTheIpcConnection() {
     MpvPlugin plugin(withSlowIpc(dependencies(), now, 4));
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
@@ -478,7 +478,7 @@ void MpvPluginTests::sessionCountsFromTheIpcConnection() {
 
 void MpvPluginTests::slowIpcWithinFifteenSecondsIsStillObserved() {
     MpvPlugin plugin(withSlowIpc(dependencies(), now, 14000 / MpvPlugin::ConnectionRetryDelayMs));
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
@@ -491,13 +491,13 @@ void MpvPluginTests::logTellsTheDurationOrThatItNeverArrived() {
     auto deps = dependencies();
     deps.info = [&log](const QString &line) { log.append(line); };
     MpvPlugin plugin(deps);
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QString error;
 
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
     transport->event(R"({"event":"property-change","id":5,"name":"duration","data":1420.6})");
     QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep02.mkv"), {.candidate = candidate(2)}, error));
-    plugin.stop();
+    plugin.Stop();
 
     QCOMPARE(log.size(), 2);
     QVERIFY2(log.first().endsWith(QStringLiteral("duration=1420s")), qPrintable(log.first()));

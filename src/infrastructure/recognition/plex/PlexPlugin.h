@@ -36,14 +36,14 @@ public:
 
     explicit PlexPlugin(PlexPluginDependencies dependencies);
 
-    [[nodiscard]] QString id() const override;
-    [[nodiscard]] QString displayName() const override;
-    [[nodiscard]] PluginCapabilities capabilities() const override;
-    [[nodiscard]] PluginSettingsSchema settingsSchema() const override;
-    void observe(IPlaybackObserver &observer) override;
-    void testConnection(std::function<void(const ConnectionTestResult &)> completion) override;
-    void stop() override;
-    /// Restarts polling after stop() (e.g. after reconnecting the account). No-op while polling.
+    [[nodiscard]] QString Id() const override;
+    [[nodiscard]] QString DisplayName() const override;
+    [[nodiscard]] PluginCapabilities Capabilities() const override;
+    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
+    void Observe(IPlaybackObserver &observer) override;
+    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
+    void Stop() override;
+    /// Restarts polling after Stop() (e.g. after reconnecting the account). No-op while polling.
     void resume();
     [[nodiscard]] bool isPolling() const { return polling_; }
 
@@ -55,7 +55,7 @@ public:
     void setPollInterval(int seconds);
     [[nodiscard]] QString lastError() const { return lastError_; }
 
-    /// One poll of the server sessions; observe() schedules it repeatedly.
+    /// One poll of the server sessions; Observe() schedules it repeatedly.
     void pollSessions();
 
 private:

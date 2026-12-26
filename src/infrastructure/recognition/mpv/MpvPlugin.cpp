@@ -46,21 +46,21 @@ MpvPlugin::~MpvPlugin() {
     if (active_ && active_->client) active_->client->close();
 }
 
-QString MpvPlugin::id() const {
+QString MpvPlugin::Id() const {
     return PluginId;
 }
 
-QString MpvPlugin::displayName() const {
+QString MpvPlugin::DisplayName() const {
     return QStringLiteral("mpv");
 }
 
-PluginCapabilities MpvPlugin::capabilities() const {
+PluginCapabilities MpvPlugin::Capabilities() const {
     return PluginCapability::ConnectionTest;
 }
 
-PluginSettingsSchema MpvPlugin::settingsSchema() const {
+PluginSettingsSchema MpvPlugin::SettingsSchema() const {
     return {.pluginId = PluginId,
-            .displayName = displayName(),
+            .displayName = DisplayName(),
             .fields = {{.key = QStringLiteral("enabled"),
                         .type = PluginSettingType::Boolean,
                         .label = QCoreApplication::translate("MpvPlugin", "Open episodes in mpv"),
@@ -76,18 +76,18 @@ PluginSettingsSchema MpvPlugin::settingsSchema() const {
                         .defaultValue = QStringLiteral("mpv")}}};
 }
 
-void MpvPlugin::observe(IPlaybackObserver &observer) {
+void MpvPlugin::Observe(IPlaybackObserver &observer) {
     observer_ = &observer;
 }
 
-void MpvPlugin::testConnection(std::function<void(const ConnectionTestResult &)> completion) {
+void MpvPlugin::TestConnection(std::function<void(const ConnectionTestResult &)> completion) {
     const bool available = dependencies_.launcher != nullptr && dependencies_.launcher->canStart(executable_);
     completion({.succeeded = available,
                 .safeMessage = available ? QCoreApplication::translate("MpvPlugin", "mpv is available.")
                                          : QCoreApplication::translate("MpvPlugin", "mpv executable was not found.")});
 }
 
-void MpvPlugin::stop() {
+void MpvPlugin::Stop() {
     finishSession(StopReason::Closed);
 }
 

@@ -342,7 +342,7 @@ void RecognitionCompositionTests::savedSessionResumesOnStartup() {
 
     QCOMPARE(bridge->requests, QStringList{QStringLiteral("resume")});
     QCOMPARE(bridge->resumedSession.token, QStringLiteral("t"));
-    QCOMPARE(context->crunchyrollAccount->displayName(), QStringLiteral("Ana"));
+    QCOMPARE(context->crunchyrollAccount->DisplayName(), QStringLiteral("Ana"));
 }
 
 void RecognitionCompositionTests::crunchyrollFailureKeepsMpvAndPlexRunning() {
@@ -350,7 +350,7 @@ void RecognitionCompositionTests::crunchyrollFailureKeepsMpvAndPlexRunning() {
     const auto context = createRecognitionContext(dependencies(database->connection()));
     bridge->AnswerResume(CrunchyrollError::BridgeMissing);
 
-    QCOMPARE(context->crunchyrollAccount->state(), PluginAccountState::Unavailable);
+    QCOMPARE(context->crunchyrollAccount->State(), PluginAccountState::Unavailable);
     QVERIFY(context->recognition->isRunning());
     QVERIFY(context->plex->isPolling());
     QVERIFY(context->registry.plugin(QStringLiteral("mpv")) != nullptr);
@@ -358,7 +358,7 @@ void RecognitionCompositionTests::crunchyrollFailureKeepsMpvAndPlexRunning() {
 
 void RecognitionCompositionTests::destructionWithPendingLoginIsClean() {
     auto context = createRecognitionContext(dependencies(database->connection()));
-    context->crunchyrollAccount->connectAccount();
+    context->crunchyrollAccount->ConnectAccount();
     QCOMPARE(bridge->requests, QStringList{QStringLiteral("login")});
 
     context.reset();

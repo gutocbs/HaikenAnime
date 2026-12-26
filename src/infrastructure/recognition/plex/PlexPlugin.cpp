@@ -64,22 +64,22 @@ PlaybackState StateOf(const QString &plexState) {
 
 PlexPlugin::PlexPlugin(PlexPluginDependencies dependencies) : dependencies_(std::move(dependencies)) {}
 
-QString PlexPlugin::id() const {
+QString PlexPlugin::Id() const {
     return PluginId;
 }
 
-QString PlexPlugin::displayName() const {
+QString PlexPlugin::DisplayName() const {
     return QStringLiteral("Plex");
 }
 
-PluginCapabilities PlexPlugin::capabilities() const {
+PluginCapabilities PlexPlugin::Capabilities() const {
     return PluginCapability::BrowserAuthentication | PluginCapability::ConnectionTest
         | PluginCapability::UserSelection;
 }
 
-PluginSettingsSchema PlexPlugin::settingsSchema() const {
+PluginSettingsSchema PlexPlugin::SettingsSchema() const {
     return {.pluginId = PluginId,
-            .displayName = displayName(),
+            .displayName = DisplayName(),
             .fields = {{.key = QStringLiteral("serverId"),
                         .type = PluginSettingType::Text,
                         .label = Translate("Server"),
@@ -96,14 +96,14 @@ PluginSettingsSchema PlexPlugin::settingsSchema() const {
                         .maximum = MaximumPollSeconds}}};
 }
 
-void PlexPlugin::observe(IPlaybackObserver &observer) {
+void PlexPlugin::Observe(IPlaybackObserver &observer) {
     observer_ = &observer;
     polling_ = true;
     ++generation_;
     pollSessions();
 }
 
-void PlexPlugin::testConnection(std::function<void(const ConnectionTestResult &)> completion) {
+void PlexPlugin::TestConnection(std::function<void(const ConnectionTestResult &)> completion) {
     QString token;
     QString error;
     if (dependencies_.authentication == nullptr || dependencies_.api == nullptr
@@ -125,7 +125,7 @@ void PlexPlugin::testConnection(std::function<void(const ConnectionTestResult &)
     });
 }
 
-void PlexPlugin::stop() {
+void PlexPlugin::Stop() {
     polling_ = false;
     ++generation_;
     stopAll(StopReason::Closed);

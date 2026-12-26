@@ -159,9 +159,9 @@ std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionComposit
     ctx.crunchyroll = crunchyroll.get();
 
     RegisterSchema(ctx, RecognitionSchema());
-    RegisterSchema(ctx, mpv->settingsSchema());
-    RegisterSchema(ctx, plex->settingsSchema());
-    RegisterSchema(ctx, crunchyroll->settingsSchema());
+    RegisterSchema(ctx, mpv->SettingsSchema());
+    RegisterSchema(ctx, plex->SettingsSchema());
+    RegisterSchema(ctx, crunchyroll->SettingsSchema());
     ctx.registry.registerPlugin(std::move(mpv));
     ctx.registry.registerPlugin(std::move(plex));
     ctx.registry.registerPlugin(std::move(crunchyroll));

@@ -23,13 +23,13 @@ public:
 
     [[nodiscard]] static QString MessageFor(CrunchyrollError error);
 
-    [[nodiscard]] PluginAccountState state() const override;
-    [[nodiscard]] QString displayName() const override;
-    [[nodiscard]] QString safeMessage() const override;
-    void connectAccount() override;
-    void cancelConnect() override;
-    bool disconnectAccount(QString &error) override;
-    void setChangedCallback(std::function<void()> callback) override;
+    [[nodiscard]] PluginAccountState State() const override;
+    [[nodiscard]] QString DisplayName() const override;
+    [[nodiscard]] QString SafeMessage() const override;
+    void ConnectAccount() override;
+    void CancelConnect() override;
+    bool DisconnectAccount(QString &error) override;
+    void SetChangedCallback(std::function<void()> callback) override;
 
     [[nodiscard]] bool hasSavedSession() const { return saved_.has_value(); }
     /// Restores the saved login in the bridge. Completes with NotAuthenticated when only a new login

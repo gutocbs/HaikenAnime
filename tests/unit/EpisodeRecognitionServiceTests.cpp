@@ -9,13 +9,13 @@ const QDateTime Start(QDate(2026, 10, 17), QTime(20, 0), QTimeZone::UTC);
 class ScriptedPlugin final : public IPlaybackPlugin {
 public:
     explicit ScriptedPlugin(QString pluginId) : pluginId_(std::move(pluginId)) {}
-    [[nodiscard]] QString id() const override { return pluginId_; }
-    [[nodiscard]] QString displayName() const override { return pluginId_; }
-    [[nodiscard]] PluginCapabilities capabilities() const override { return {}; }
-    [[nodiscard]] PluginSettingsSchema settingsSchema() const override { return {.pluginId = pluginId_}; }
-    void observe(IPlaybackObserver &value) override { observer = &value; }
-    void testConnection(std::function<void(const ConnectionTestResult &)> completion) override { completion({}); }
-    void stop() override { ++stops; }
+    [[nodiscard]] QString Id() const override { return pluginId_; }
+    [[nodiscard]] QString DisplayName() const override { return pluginId_; }
+    [[nodiscard]] PluginCapabilities Capabilities() const override { return {}; }
+    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override { return {.pluginId = pluginId_}; }
+    void Observe(IPlaybackObserver &value) override { observer = &value; }
+    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override { completion({}); }
+    void Stop() override { ++stops; }
 
     void play(const QString &key, const EpisodeCandidate &candidate, const int seconds, const QString &user = QStringLiteral("1")) {
         const auto id = PlaybackSessionId::create(pluginId_, key).value();

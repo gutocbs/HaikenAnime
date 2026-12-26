@@ -69,19 +69,19 @@ QString CrunchyrollAccount::MessageFor(const CrunchyrollError error) {
     return {};
 }
 
-PluginAccountState CrunchyrollAccount::state() const {
+PluginAccountState CrunchyrollAccount::State() const {
     return connecting_ ? PluginAccountState::Connecting : state_;
 }
 
-QString CrunchyrollAccount::displayName() const {
+QString CrunchyrollAccount::DisplayName() const {
     return saved_ ? saved_->profile.name : QString();
 }
 
-QString CrunchyrollAccount::safeMessage() const {
+QString CrunchyrollAccount::SafeMessage() const {
     return connecting_ ? tr("Choose the profile in the Crunchyroll window, then close it.") : message_;
 }
 
-void CrunchyrollAccount::connectAccount() {
+void CrunchyrollAccount::ConnectAccount() {
     if (connecting_) return;
     connecting_ = true;
     NotifyChanged();
@@ -90,11 +90,11 @@ void CrunchyrollAccount::connectAccount() {
     });
 }
 
-void CrunchyrollAccount::cancelConnect() {
+void CrunchyrollAccount::CancelConnect() {
     if (connecting_) bridge_.cancelLogin();
 }
 
-bool CrunchyrollAccount::disconnectAccount(QString &error) {
+bool CrunchyrollAccount::DisconnectAccount(QString &error) {
     if (!secrets_.clearSecret(PluginId, SecretKey, error)) return false;
     ++generation_;
     saved_.reset();
@@ -106,7 +106,7 @@ bool CrunchyrollAccount::disconnectAccount(QString &error) {
     return true;
 }
 
-void CrunchyrollAccount::setChangedCallback(std::function<void()> callback) {
+void CrunchyrollAccount::SetChangedCallback(std::function<void()> callback) {
     changed_ = std::move(callback);
 }
 

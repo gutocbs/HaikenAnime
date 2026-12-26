@@ -36,12 +36,12 @@ struct Fixture {
     /// Starts with a saved login, observed but not enabled yet.
     explicit Fixture(const bool connected = true) {
         if (connected) Login();
-        plugin.observe(recorder);
+        plugin.Observe(recorder);
         bridge.requests.clear();
     }
 
     void Login(const CrunchyrollLogin &login = LoginFor()) {
-        account.connectAccount();
+        account.ConnectAccount();
         bridge.AnswerLogin(CrunchyrollError::None, login);
     }
     void Resumed() { bridge.AnswerResume(CrunchyrollError::None, LoginFor()); }
@@ -122,12 +122,12 @@ private slots:
 
 void CrunchyrollPluginTests::declaresItsSettings() {
     Fixture fixture;
-    const auto schema = fixture.plugin.settingsSchema();
+    const auto schema = fixture.plugin.SettingsSchema();
 
-    QCOMPARE(fixture.plugin.id(), QStringLiteral("crunchyroll"));
-    QCOMPARE(fixture.plugin.displayName(), QStringLiteral("Crunchyroll"));
-    QCOMPARE(fixture.plugin.capabilities(), PluginCapability::AccountConnection | PluginCapability::ConnectionTest);
-    QCOMPARE(schema.pluginId, fixture.plugin.id());
+    QCOMPARE(fixture.plugin.Id(), QStringLiteral("crunchyroll"));
+    QCOMPARE(fixture.plugin.DisplayName(), QStringLiteral("Crunchyroll"));
+    QCOMPARE(fixture.plugin.Capabilities(), PluginCapability::AccountConnection | PluginCapability::ConnectionTest);
+    QCOMPARE(schema.pluginId, fixture.plugin.Id());
     QCOMPARE(schema.fields.size(), 2);
     QCOMPARE(schema.field("enabled")->defaultValue, QVariant(true));
     QCOMPARE(schema.field("pollSeconds")->defaultValue, QVariant(30));
@@ -147,7 +147,7 @@ void CrunchyrollPluginTests::withoutLoginMakesNoRequest() {
     fixture.plugin.SetEnabled(true);
 
     QVERIFY(fixture.bridge.requests.isEmpty());
-    QCOMPARE(fixture.account.state(), PluginAccountState::Disconnected);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Disconnected);
 }
 
 void CrunchyrollPluginTests::enabledPluginResumesThenPolls() {
@@ -203,12 +203,12 @@ void CrunchyrollPluginTests::networkFailuresBackOffAndEndTheSession() {
         fixture.Fail(CrunchyrollError::Network);
         delays.append(fixture.Delay());
         QCOMPARE(fixture.recorder.events, failure < 3 ? QStringList() : QStringList{"unavailable"});
-        QCOMPARE(fixture.account.state(),
+        QCOMPARE(fixture.account.State(),
                  failure < 3 ? PluginAccountState::Connected : PluginAccountState::Unavailable);
     }
 
     QCOMPARE(delays, QList({60000, 120000, 240000, 300000, 300000}));
-    QVERIFY(!fixture.account.safeMessage().isEmpty());
+    QVERIFY(!fixture.account.SafeMessage().isEmpty());
 }
 
 void CrunchyrollPluginTests::successRestoresTheInterval() {
@@ -222,8 +222,8 @@ void CrunchyrollPluginTests::successRestoresTheInterval() {
     fixture.Answer(760);
 
     QCOMPARE(fixture.Delay(), 30000);
-    QCOMPARE(fixture.account.state(), PluginAccountState::Connected);
-    QVERIFY(fixture.account.safeMessage().isEmpty());
+    QCOMPARE(fixture.account.State(), PluginAccountState::Connected);
+    QVERIFY(fixture.account.SafeMessage().isEmpty());
     fixture.Elapse();
     fixture.Fail(CrunchyrollError::Network);
     QCOMPARE(fixture.Delay(), 60000);
@@ -245,7 +245,7 @@ void CrunchyrollPluginTests::refusalWaits() {
     fixture.Fail(error);
 
     QCOMPARE(fixture.recorder.events, QStringList{"unavailable"});
-    QCOMPARE(fixture.account.state(), PluginAccountState::Unavailable);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Unavailable);
     QCOMPARE(fixture.Delay(), delay);
 }
 
@@ -255,13 +255,13 @@ void CrunchyrollPluginTests::unauthorizedIsRetriedOnceThenNeedsLogin() {
     fixture.Elapse();
     fixture.Fail(CrunchyrollError::Unauthorized);
     QCOMPARE(fixture.Delay(), 60000);
-    QCOMPARE(fixture.account.state(), PluginAccountState::Connected);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Connected);
 
     fixture.Elapse();
     QCOMPARE(fixture.bridge.requests.last(), QStringLiteral("resume"));
     fixture.bridge.AnswerResume(CrunchyrollError::Unauthorized);
 
-    QCOMPARE(fixture.account.state(), PluginAccountState::NeedsLogin);
+    QCOMPARE(fixture.account.State(), PluginAccountState::NeedsLogin);
     QCOMPARE(fixture.recorder.events, QStringList{"unavailable"});
     QVERIFY(fixture.scheduled.isEmpty());
     QVERIFY(fixture.account.hasSavedSession());
@@ -272,7 +272,7 @@ void CrunchyrollPluginTests::otherProfileStopsPolling() {
     fixture.plugin.SetEnabled(true);
     fixture.bridge.AnswerResume(CrunchyrollError::None, LoginFor("private-token", "other-profile"));
 
-    QCOMPARE(fixture.account.state(), PluginAccountState::NeedsLogin);
+    QCOMPARE(fixture.account.State(), PluginAccountState::NeedsLogin);
     QVERIFY(fixture.bridge.histories.isEmpty());
     QVERIFY(fixture.scheduled.isEmpty());
 }
@@ -291,8 +291,8 @@ void CrunchyrollPluginTests::changedFormatIsReported() {
 
     QCOMPARE(fixture.Delay(), 1800000);
     QCOMPARE(fixture.recorder.events, QStringList{"unavailable"});
-    QCOMPARE(fixture.account.state(), PluginAccountState::Unavailable);
-    QCOMPARE(fixture.account.safeMessage(), CrunchyrollAccount::MessageFor(CrunchyrollError::InvalidResponse));
+    QCOMPARE(fixture.account.State(), PluginAccountState::Unavailable);
+    QCOMPARE(fixture.account.SafeMessage(), CrunchyrollAccount::MessageFor(CrunchyrollError::InvalidResponse));
 }
 
 void CrunchyrollPluginTests::emptyHistoryAfterItemsIsInvalid() {
@@ -304,7 +304,7 @@ void CrunchyrollPluginTests::emptyHistoryAfterItemsIsInvalid() {
         QCOMPARE(fixture.Delay(), 30000);
         fixture.Elapse();
     }
-    QCOMPARE(fixture.account.state(), PluginAccountState::Connected);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Connected);
     fixture.Answer(700);
     for (int poll = 0; poll < 3; ++poll) {
         fixture.Elapse();
@@ -312,7 +312,7 @@ void CrunchyrollPluginTests::emptyHistoryAfterItemsIsInvalid() {
     }
 
     QCOMPARE(fixture.Delay(), 1800000);
-    QCOMPARE(fixture.account.state(), PluginAccountState::Unavailable);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Unavailable);
 }
 
 void CrunchyrollPluginTests::crashedBridgeRestartsWithLimit() {
@@ -322,7 +322,7 @@ void CrunchyrollPluginTests::crashedBridgeRestartsWithLimit() {
     for (const int delay : {5000, 30000, 120000}) {
         fixture.Fail(CrunchyrollError::BridgeCrashed);
         QCOMPARE(fixture.Delay(), delay);
-        QCOMPARE(fixture.account.state(), PluginAccountState::Connected);
+        QCOMPARE(fixture.account.State(), PluginAccountState::Connected);
         fixture.Elapse();
         QCOMPARE(fixture.bridge.requests.last(), QStringLiteral("resume"));
         fixture.Resumed();
@@ -330,7 +330,7 @@ void CrunchyrollPluginTests::crashedBridgeRestartsWithLimit() {
     fixture.Fail(CrunchyrollError::BridgeCrashed);
 
     QVERIFY(fixture.scheduled.isEmpty());
-    QCOMPARE(fixture.account.state(), PluginAccountState::Unavailable);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Unavailable);
     QCOMPARE(fixture.recorder.events, QStringList{"unavailable"});
 }
 
@@ -347,7 +347,7 @@ void CrunchyrollPluginTests::savingRetriesAfterTooManyCrashes() {
 
     fixture.plugin.SetEnabled(true);
     fixture.Resumed();
-    QCOMPARE(fixture.account.state(), PluginAccountState::Connected);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Connected);
     fixture.Fail(CrunchyrollError::BridgeCrashed);
     QCOMPARE(fixture.Delay(), 5000);
 
@@ -377,8 +377,8 @@ void CrunchyrollPluginTests::missingBridgeStopsPolling() {
     fixture.plugin.SetEnabled(true);
     fixture.bridge.AnswerResume(CrunchyrollError::BridgeMissing);
 
-    QCOMPARE(fixture.account.state(), PluginAccountState::Unavailable);
-    QCOMPARE(fixture.account.safeMessage(), CrunchyrollAccount::MessageFor(CrunchyrollError::BridgeMissing));
+    QCOMPARE(fixture.account.State(), PluginAccountState::Unavailable);
+    QCOMPARE(fixture.account.SafeMessage(), CrunchyrollAccount::MessageFor(CrunchyrollError::BridgeMissing));
     QVERIFY(fixture.scheduled.isEmpty());
 }
 
@@ -413,13 +413,13 @@ void CrunchyrollPluginTests::loginWhileDisabledEndsTheBridge() {
     fixture.Login();
 
     QCOMPARE(fixture.bridge.requests, QStringList({"login", "shutdown"}));
-    QCOMPARE(fixture.account.state(), PluginAccountState::Connected);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Connected);
 }
 
 void CrunchyrollPluginTests::disablingDoesNotCloseTheLoginWindow() {
     Fixture fixture;
     fixture.Observe();
-    fixture.account.connectAccount();
+    fixture.account.ConnectAccount();
     fixture.bridge.requests.clear();
 
     fixture.plugin.SetEnabled(false);
@@ -433,14 +433,14 @@ void CrunchyrollPluginTests::disconnectIgnoresTheLateHistory() {
     fixture.Observe();
     fixture.Elapse();
     QString error;
-    QVERIFY(fixture.account.disconnectAccount(error));
+    QVERIFY(fixture.account.DisconnectAccount(error));
     auto late = HistoryAt(760);
     late.session = CrunchyrollSession{.token = "renewed-token", .deviceId = "private-device"};
     fixture.bridge.AnswerHistory(CrunchyrollError::None, late);
 
     QCOMPARE(fixture.recorder.events, QStringList{"closed"});
     QVERIFY(fixture.secrets.values.isEmpty());
-    QCOMPARE(fixture.account.state(), PluginAccountState::Disconnected);
+    QCOMPARE(fixture.account.State(), PluginAccountState::Disconnected);
     QVERIFY(fixture.scheduled.isEmpty());
 }
 
@@ -459,11 +459,11 @@ void CrunchyrollPluginTests::stopIgnoresPendingAnswers() {
     Fixture fixture;
     fixture.Observe();
     fixture.Elapse();
-    fixture.plugin.stop();
+    fixture.plugin.Stop();
     QCOMPARE(fixture.recorder.events, QStringList{"closed"});
     QCOMPARE(fixture.bridge.requests.last(), QStringLiteral("shutdown"));
 
-    fixture.plugin.stop();
+    fixture.plugin.Stop();
     fixture.Answer(760);
     fixture.Login();
     fixture.plugin.SetEnabled(true);
@@ -477,7 +477,7 @@ void CrunchyrollPluginTests::connectionTestReportsTheProfileWithoutEvents() {
     Fixture fixture;
     fixture.Observe();
     QList<ConnectionTestResult> results;
-    fixture.plugin.testConnection([&](const ConnectionTestResult &result) { results.append(result); });
+    fixture.plugin.TestConnection([&](const ConnectionTestResult &result) { results.append(result); });
     fixture.bridge.AnswerHistory(CrunchyrollError::None, HistoryAt(760));
 
     QCOMPARE(results.size(), 1);
@@ -495,13 +495,13 @@ void CrunchyrollPluginTests::connectionTestExplainsFailures() {
     Fixture fixture(false);
     QList<ConnectionTestResult> results;
     const auto record = [&](const ConnectionTestResult &result) { results.append(result); };
-    fixture.plugin.testConnection(record);
+    fixture.plugin.TestConnection(record);
     QCOMPARE(results.size(), 1);
     QCOMPARE(results.last().safeMessage, QStringLiteral("Connect your Crunchyroll account first."));
 
     fixture.Login();
     fixture.bridge.requests.clear();
-    fixture.plugin.testConnection(record);
+    fixture.plugin.TestConnection(record);
     fixture.bridge.AnswerResume(CrunchyrollError::Network);
     QCOMPARE(results.size(), 2);
     QVERIFY(!results.last().succeeded);
@@ -513,9 +513,9 @@ void CrunchyrollPluginTests::connectionTestExplainsFailures() {
 void CrunchyrollPluginTests::connectionTestAlwaysCompletes() {
     Fixture fixture;
     int completed = 0;
-    fixture.plugin.testConnection([&](const ConnectionTestResult &) { ++completed; });
+    fixture.plugin.TestConnection([&](const ConnectionTestResult &) { ++completed; });
     QString error;
-    QVERIFY(fixture.account.disconnectAccount(error));
+    QVERIFY(fixture.account.DisconnectAccount(error));
     QCOMPARE(completed, 1);
 
     fixture.bridge.AnswerResume(CrunchyrollError::None, LoginFor());
@@ -526,7 +526,7 @@ void CrunchyrollPluginTests::disablingCompletesTheConnectionTest() {
     Fixture fixture;
     fixture.Observe();
     int completed = 0;
-    fixture.plugin.testConnection([&](const ConnectionTestResult &) { ++completed; });
+    fixture.plugin.TestConnection([&](const ConnectionTestResult &) { ++completed; });
     fixture.plugin.SetEnabled(false);
 
     QCOMPARE(completed, 1);
@@ -536,7 +536,7 @@ void CrunchyrollPluginTests::connectionTestRestartsStoppedPolling() {
     Fixture fixture;
     fixture.plugin.SetEnabled(true);
     fixture.bridge.AnswerResume(CrunchyrollError::BridgeMissing);
-    fixture.plugin.testConnection([](const ConnectionTestResult &) {});
+    fixture.plugin.TestConnection([](const ConnectionTestResult &) {});
     fixture.Resumed();
     fixture.Answer(700);
 

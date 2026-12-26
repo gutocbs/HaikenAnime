@@ -3,7 +3,7 @@
 #include <algorithm>
 
 bool PluginRegistry::registerPlugin(std::unique_ptr<IPlaybackPlugin> plugin) {
-    if (!plugin || plugin->id().trimmed().isEmpty() || this->plugin(plugin->id()) != nullptr) return false;
+    if (!plugin || plugin->Id().trimmed().isEmpty() || this->plugin(plugin->Id()) != nullptr) return false;
     plugins_.push_back(std::move(plugin));
     return true;
 }
@@ -17,6 +17,6 @@ QList<IPlaybackPlugin *> PluginRegistry::plugins() const {
 
 IPlaybackPlugin *PluginRegistry::plugin(const QString &id) const {
     const auto found = std::find_if(plugins_.cbegin(), plugins_.cend(),
-                                    [&id](const auto &candidate) { return candidate->id() == id; });
+                                    [&id](const auto &candidate) { return candidate->Id() == id; });
     return found == plugins_.cend() ? nullptr : found->get();
 }

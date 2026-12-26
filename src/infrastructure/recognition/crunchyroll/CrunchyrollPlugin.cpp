@@ -29,21 +29,21 @@ CrunchyrollPlugin::CrunchyrollPlugin(CrunchyrollPluginDependencies dependencies)
     dependencies_.account->SetSessionCallbacks([this] { OnAccountConnected(); }, [this] { OnAccountDisconnected(); });
 }
 
-QString CrunchyrollPlugin::id() const {
+QString CrunchyrollPlugin::Id() const {
     return CrunchyrollAccount::PluginId;
 }
 
-QString CrunchyrollPlugin::displayName() const {
+QString CrunchyrollPlugin::DisplayName() const {
     return QStringLiteral("Crunchyroll");
 }
 
-PluginCapabilities CrunchyrollPlugin::capabilities() const {
+PluginCapabilities CrunchyrollPlugin::Capabilities() const {
     return PluginCapability::AccountConnection | PluginCapability::ConnectionTest;
 }
 
-PluginSettingsSchema CrunchyrollPlugin::settingsSchema() const {
-    return {.pluginId = id(),
-            .displayName = displayName(),
+PluginSettingsSchema CrunchyrollPlugin::SettingsSchema() const {
+    return {.pluginId = Id(),
+            .displayName = DisplayName(),
             .fields = {{.key = QStringLiteral("enabled"),
                         .type = PluginSettingType::Boolean,
                         .label = tr("Recognize episodes watched on Crunchyroll"),
@@ -57,12 +57,12 @@ PluginSettingsSchema CrunchyrollPlugin::settingsSchema() const {
                         .maximum = MaximumPollSeconds}}};
 }
 
-void CrunchyrollPlugin::observe(IPlaybackObserver &observer) {
+void CrunchyrollPlugin::Observe(IPlaybackObserver &observer) {
     observer_ = &observer;
     Start();
 }
 
-void CrunchyrollPlugin::stop() {
+void CrunchyrollPlugin::Stop() {
     if (observer_ == nullptr) return;
     Halt(StopReason::Closed);
     observer_ = nullptr;
@@ -92,7 +92,7 @@ void CrunchyrollPlugin::SetPollInterval(const int seconds) {
     pollSeconds_ = qBound(MinimumPollSeconds, seconds, MaximumPollSeconds);
 }
 
-void CrunchyrollPlugin::testConnection(std::function<void(const ConnectionTestResult &)> completion) {
+void CrunchyrollPlugin::TestConnection(std::function<void(const ConnectionTestResult &)> completion) {
     if (!dependencies_.account->hasSavedSession()) {
         completion({.succeeded = false, .safeMessage = tr("Connect your Crunchyroll account first.")});
         return;
@@ -110,7 +110,7 @@ void CrunchyrollPlugin::testConnection(std::function<void(const ConnectionTestRe
             if (history.session) dependencies_.account->UpdateSession(*history.session);
             FinishTest(test, {.succeeded = true,
                               .safeMessage = tr("Connected to Crunchyroll as %1.")
-                                                 .arg(dependencies_.account->displayName())});
+                                                 .arg(dependencies_.account->DisplayName())});
             if (enabled_ && activity_ == Activity::Idle) Start();
         });
     };
@@ -195,7 +195,7 @@ void CrunchyrollPlugin::OnHistory(const CrunchyrollError error, const Crunchyrol
     }
     hadItems_ = !history.items.isEmpty();
     ResetFailures();
-    if (dependencies_.account->state() == PluginAccountState::Unavailable) dependencies_.account->MarkConnected();
+    if (dependencies_.account->State() == PluginAccountState::Unavailable) dependencies_.account->MarkConnected();
     ScheduleNext(pollSeconds_);
     LogHistory(history.items);
     tracker_.Apply(history.items, Now(), *observer_);
@@ -305,7 +305,7 @@ void CrunchyrollPlugin::OnAccountDisconnected() {
 void CrunchyrollPlugin::EndBridge() {
     resumed_ = false;
     // The login window belongs to the same process.
-    if (dependencies_.account->state() != PluginAccountState::Connecting) dependencies_.bridge->shutdown();
+    if (dependencies_.account->State() != PluginAccountState::Connecting) dependencies_.bridge->shutdown();
 }
 
 void CrunchyrollPlugin::ResetFailures() {

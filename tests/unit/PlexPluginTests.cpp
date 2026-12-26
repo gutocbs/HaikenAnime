@@ -154,7 +154,7 @@ void PlexPluginTests::reportsOnlySelectedUsers() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.started.size(), 1);
     QCOMPARE(observer.started.first().userId, QStringLiteral("1"));
@@ -168,7 +168,7 @@ void PlexPluginTests::preservesUserAndDeviceIdentityPerSession() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1"), QStringLiteral("7")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.started.size(), 2);
     QCOMPARE(observer.started.at(0).id.key(), QStringLiteral("plex:server-abc:12"));
@@ -184,7 +184,7 @@ void PlexPluginTests::normalizesEpisodeCandidateFromMetadata() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     // The recorded answer also has a movie of the same user.
     QCOMPARE(observer.candidates.size(), 2);
@@ -206,7 +206,7 @@ void PlexPluginTests::repeatedPollsDoNotStartTheSameSessionTwice() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
     now = Start.addSecs(15);
     plugin.pollSessions();
     plugin.pollSessions();
@@ -222,7 +222,7 @@ void PlexPluginTests::nextEpisodeInSameSessionStartsAgain() {
     PlexPlugin plugin(dependencies());
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     plugin.pollSessions();
     plugin.pollSessions();
@@ -241,7 +241,7 @@ void PlexPluginTests::pausedAndBufferingDoNotCountAsPlaying() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.updates.size(), 3);
     QCOMPARE(observer.updates.at(0).second.state, PlaybackState::Paused);
@@ -255,7 +255,7 @@ void PlexPluginTests::vanishedSessionStopsAsClosed() {
     PlexPlugin plugin(dependencies());
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     plugin.pollSessions();
     plugin.pollSessions();
@@ -271,7 +271,7 @@ void PlexPluginTests::deselectingUserStopsTheirSession() {
     PlexPlugin plugin(dependencies());
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
-    plugin.observe(observer);
+    plugin.Observe(observer);
     plugin.pollSessions();
 
     plugin.setSelectedUsers({QStringLiteral("7")});
@@ -288,7 +288,7 @@ void PlexPluginTests::unavailableServerStopsSessionsAndKeepsPolling() {
     PlexPlugin plugin(dependencies([&](int, std::function<void()> callback) { next = std::move(callback); }));
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     std::exchange(next, {})();
     std::exchange(next, {})();
@@ -309,7 +309,7 @@ void PlexPluginTests::singleTransientFailureKeepsSessionsObserved() {
     PlexPlugin plugin(dependencies([&](int, std::function<void()> callback) { next = std::move(callback); }));
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     std::exchange(next, {})();
     std::exchange(next, {})();
@@ -332,7 +332,7 @@ void PlexPluginTests::unauthorizedServerRediscoversAfterBackoff() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
     QVERIFY(!plugin.lastError().isEmpty());
     QVERIFY(!plugin.lastError().contains(QStringLiteral("server-access-token-xyz")));
     QCOMPARE(delays, QList<int>({PlexPlugin::UnauthorizedRetrySeconds * 1000}));
@@ -357,7 +357,7 @@ void PlexPluginTests::serverSelectionRetriesWhileUnavailable() {
     plugin.selectServer(QStringLiteral("server-abc"), [&selected](const bool value, const QString &) { selected = value; });
     QVERIFY(!selected.value_or(true));
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.started.size(), 1);
     QCOMPARE(plugin.server()->clientIdentifier, QStringLiteral("server-abc"));
@@ -369,8 +369,8 @@ void PlexPluginTests::resumeRestartsPollingAfterStop() {
     PlexPlugin plugin(dependencies());
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
-    plugin.observe(observer);
-    plugin.stop();
+    plugin.Observe(observer);
+    plugin.Stop();
     QVERIFY(!plugin.isPolling());
 
     plugin.resume();
@@ -387,16 +387,16 @@ void PlexPluginTests::pollIntervalIsCappedAtSixtySeconds() {
     plugin.setSelectedUsers({QStringLiteral("1")});
     plugin.setPollInterval(300);
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(delays, QList<int>({60000}));
-    const auto schema = plugin.settingsSchema();
+    const auto schema = plugin.SettingsSchema();
     QCOMPARE(schema.field(QStringLiteral("pollSeconds"))->maximum, std::optional<double>(60));
 }
 
 void PlexPluginTests::noServerOrNoSelectedUsersMakesNoRequest() {
     PlexPlugin plugin(dependencies());
-    plugin.observe(observer);
+    plugin.Observe(observer);
     plugin.pollSessions();
     plugin.setServer(livingRoom());
     plugin.pollSessions();
@@ -412,7 +412,7 @@ void PlexPluginTests::observeSchedulesPollingAtConfiguredInterval() {
     plugin.setSelectedUsers({QStringLiteral("1")});
     plugin.setPollInterval(30);
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(http.requests.size(), 1);
     QCOMPARE(delays, QList<int>({30000}));
@@ -424,9 +424,9 @@ void PlexPluginTests::stopCancelsPolling() {
     PlexPlugin plugin(dependencies([&next](int, std::function<void()> callback) { next = std::move(callback); }));
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
-    plugin.stop();
+    plugin.Stop();
     const auto requests = http.requests.size();
     if (next) next();
 
@@ -455,7 +455,7 @@ void PlexPluginTests::testConnectionReportsMissingLogin() {
     PlexPlugin plugin(dependencies());
     std::optional<ConnectionTestResult> result;
 
-    plugin.testConnection([&result](const ConnectionTestResult &value) { result = value; });
+    plugin.TestConnection([&result](const ConnectionTestResult &value) { result = value; });
 
     QVERIFY(result.has_value());
     QVERIFY(!result->succeeded);
@@ -469,7 +469,7 @@ void PlexPluginTests::serverTokenNeverAppearsInLogs() {
     PlexPlugin plugin(dependencies());
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1"), QStringLiteral("7")});
-    plugin.observe(observer);
+    plugin.Observe(observer);
     plugin.pollSessions();
     plugin.pollSessions();
 
@@ -483,7 +483,7 @@ void PlexPluginTests::startedSessionCarriesEpisodeDetails() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     const auto &details = observer.started.first().details;
     QCOMPARE(details.sourceTitle, QStringLiteral("One Piece"));
@@ -504,7 +504,7 @@ void PlexPluginTests::changedDetailsAreReportedOnce() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
     plugin.pollSessions();
     plugin.pollSessions();
 
@@ -520,7 +520,7 @@ void PlexPluginTests::newEpisodeCarriesItsOwnDetails() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
     plugin.pollSessions();
 
     QCOMPARE(observer.started.size(), 2);
@@ -534,7 +534,7 @@ void PlexPluginTests::startedSessionCarriesDisplayNames() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     const auto &session = observer.started.first();
     QCOMPARE(session.userId, QStringLiteral("1"));
@@ -555,7 +555,7 @@ void PlexPluginTests::logsSessionLifecycleWithoutTokens() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
     plugin.pollSessions();
     plugin.pollSessions();
 
@@ -577,7 +577,7 @@ void PlexPluginTests::logsUnchangedPollsOnlyOnce() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
     const auto afterFirst = logs.size();
     plugin.pollSessions();
     plugin.pollSessions();
@@ -595,7 +595,7 @@ void PlexPluginTests::newerSessionOfSameEpisodeReplacesOlderOne() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
     plugin.pollSessions();
     plugin.pollSessions();
 
@@ -614,7 +614,7 @@ void PlexPluginTests::sessionsListedTogetherKeepOnlyTheNewest() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.started.size(), 1);
     QCOMPARE(observer.started.first().id.key(), QStringLiteral("plex:server-abc:12"));
@@ -632,7 +632,7 @@ void PlexPluginTests::differentDeviceOrEpisodeIsNotReplaced() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.started.size(), 3);
     QVERIFY(observer.stops.isEmpty());
@@ -647,7 +647,7 @@ void PlexPluginTests::movieStartsAnUnnumberedSession() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.candidates.size(), 1);
     const auto &candidate = observer.candidates.first();
@@ -667,7 +667,7 @@ void PlexPluginTests::twoMoviesOnTheSameDeviceAreTwoSessions() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.started.size(), 2);
 }
@@ -679,7 +679,7 @@ void PlexPluginTests::reopenedMovieKeepsOnlyTheNewestSession() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.started.size(), 1);
     QCOMPARE(observer.started.first().id.key(), QStringLiteral("plex:server-abc:13"));
@@ -695,7 +695,7 @@ void PlexPluginTests::seasonZeroCarriesTheEpisodeTitle() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QCOMPARE(observer.candidates.size(), 2);
     QCOMPARE(observer.candidates.at(0).season(), std::optional<int>(0));
@@ -712,7 +712,7 @@ void PlexPluginTests::otherMediaTypesAreIgnored() {
     plugin.setServer(livingRoom());
     plugin.setSelectedUsers({QStringLiteral("1")});
 
-    plugin.observe(observer);
+    plugin.Observe(observer);
 
     QVERIFY(observer.started.isEmpty());
 }

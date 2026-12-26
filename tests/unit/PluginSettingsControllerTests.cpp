@@ -25,14 +25,14 @@ public:
 
 class PlayerPlugin final : public IPlaybackPlugin {
 public:
-    [[nodiscard]] QString id() const override { return QStringLiteral("mpv"); }
-    [[nodiscard]] QString displayName() const override { return QStringLiteral("mpv"); }
-    [[nodiscard]] PluginCapabilities capabilities() const override {
+    [[nodiscard]] QString Id() const override { return QStringLiteral("mpv"); }
+    [[nodiscard]] QString DisplayName() const override { return QStringLiteral("mpv"); }
+    [[nodiscard]] PluginCapabilities Capabilities() const override {
         return PluginCapability::ConnectionTest;
     }
-    [[nodiscard]] PluginSettingsSchema settingsSchema() const override {
-        return {.pluginId = id(),
-                .displayName = displayName(),
+    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override {
+        return {.pluginId = Id(),
+                .displayName = DisplayName(),
                 .fields = {{.key = QStringLiteral("enabled"), .type = PluginSettingType::Boolean,
                             .label = QStringLiteral("Enabled"), .defaultValue = false},
                            {.key = QStringLiteral("executablePath"), .type = PluginSettingType::Text,
@@ -43,39 +43,39 @@ public:
                            {.key = QStringLiteral("seconds"), .type = PluginSettingType::Number,
                             .label = QStringLiteral("Seconds"), .defaultValue = 180, .minimum = 30, .maximum = 3600}}};
     }
-    void observe(IPlaybackObserver &) override {}
-    void testConnection(std::function<void(const ConnectionTestResult &)> completion) override {
+    void Observe(IPlaybackObserver &) override {}
+    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override {
         completion({.succeeded = false, .safeMessage = QStringLiteral("mpv executable was not found.")});
     }
-    void stop() override {}
+    void Stop() override {}
 };
 
 class AccountPlugin final : public IPlaybackPlugin {
 public:
-    [[nodiscard]] QString id() const override { return QStringLiteral("stream"); }
-    [[nodiscard]] QString displayName() const override { return QStringLiteral("Stream"); }
-    [[nodiscard]] PluginCapabilities capabilities() const override { return PluginCapability::AccountConnection; }
-    [[nodiscard]] PluginSettingsSchema settingsSchema() const override {
-        return {.pluginId = id(), .displayName = displayName(), .fields = {}};
+    [[nodiscard]] QString Id() const override { return QStringLiteral("stream"); }
+    [[nodiscard]] QString DisplayName() const override { return QStringLiteral("Stream"); }
+    [[nodiscard]] PluginCapabilities Capabilities() const override { return PluginCapability::AccountConnection; }
+    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override {
+        return {.pluginId = Id(), .displayName = DisplayName(), .fields = {}};
     }
-    void observe(IPlaybackObserver &) override {}
-    void testConnection(std::function<void(const ConnectionTestResult &)>) override {}
-    void stop() override {}
+    void Observe(IPlaybackObserver &) override {}
+    void TestConnection(std::function<void(const ConnectionTestResult &)>) override {}
+    void Stop() override {}
 };
 
 class FakeAccount final : public IPluginAccount {
 public:
-    [[nodiscard]] PluginAccountState state() const override { return currentState; }
-    [[nodiscard]] QString displayName() const override { return QStringLiteral("Ana"); }
-    [[nodiscard]] QString safeMessage() const override { return QStringLiteral("Reason"); }
-    void connectAccount() override { calls.append(QStringLiteral("connect")); }
-    void cancelConnect() override { calls.append(QStringLiteral("cancel")); }
-    bool disconnectAccount(QString &error) override {
+    [[nodiscard]] PluginAccountState State() const override { return currentState; }
+    [[nodiscard]] QString DisplayName() const override { return QStringLiteral("Ana"); }
+    [[nodiscard]] QString SafeMessage() const override { return QStringLiteral("Reason"); }
+    void ConnectAccount() override { calls.append(QStringLiteral("connect")); }
+    void CancelConnect() override { calls.append(QStringLiteral("cancel")); }
+    bool DisconnectAccount(QString &error) override {
         calls.append(QStringLiteral("disconnect"));
         error = disconnectError;
         return error.isEmpty();
     }
-    void setChangedCallback(std::function<void()> callback) override { changed = std::move(callback); }
+    void SetChangedCallback(std::function<void()> callback) override { changed = std::move(callback); }
 
     PluginAccountState currentState = PluginAccountState::Connected;
     QString disconnectError;
@@ -157,8 +157,8 @@ void PluginSettingsControllerTests::init() {
     plex = plexPlugin.get();
     auto player = std::make_unique<PlayerPlugin>();
     QString error;
-    QVERIFY(settings->registerSchema(player->settingsSchema(), error));
-    QVERIFY(settings->registerSchema(plex->settingsSchema(), error));
+    QVERIFY(settings->registerSchema(player->SettingsSchema(), error));
+    QVERIFY(settings->registerSchema(plex->SettingsSchema(), error));
     QVERIFY(registry->registerPlugin(std::move(player)));
     QVERIFY(registry->registerPlugin(std::move(plexPlugin)));
 }
@@ -208,7 +208,7 @@ void PluginSettingsControllerTests::selectedPluginExposesTypedFields() {
 void PluginSettingsControllerTests::secretFieldIsMaskedAndNeverEchoed() {
     secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = Token;
     QString error;
-    PluginSettingsSchema schema = plex->settingsSchema();
+    PluginSettingsSchema schema = plex->SettingsSchema();
     schema.pluginId = QStringLiteral("secretive");
     schema.fields = {{.key = QStringLiteral("apiKey"), .type = PluginSettingType::Secret, .label = QStringLiteral("Key")}};
     QVERIFY(settings->registerSchema(schema, error));
@@ -392,7 +392,7 @@ void PluginSettingsControllerTests::reconnectingResumesPlexPolling() {
     http.route(QStringLiteral("GET https://plex.tv/api/v2/pins/7"),
                json(QStringLiteral(R"({"id":7,"authToken":"%1"})").arg(Token).toUtf8()));
     NullObserver observer;
-    plex->observe(observer);
+    plex->Observe(observer);
     const auto controller = makeController();
     controller->SelectPlugin(QStringLiteral("plex"));
     controller->Disconnect();
@@ -407,7 +407,7 @@ void PluginSettingsControllerTests::reconnectingResumesPlexPolling() {
 std::unique_ptr<PluginSettingsController> PluginSettingsControllerTests::makeAccountController() {
     auto plugin = std::make_unique<AccountPlugin>();
     QString error;
-    settings->registerSchema(plugin->settingsSchema(), error);
+    settings->registerSchema(plugin->SettingsSchema(), error);
     registry->registerPlugin(std::move(plugin));
     auto controller = makeController();
     controller->SetAccounts({{QStringLiteral("stream"), &account}});

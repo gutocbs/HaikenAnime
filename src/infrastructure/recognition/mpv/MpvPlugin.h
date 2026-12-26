@@ -56,13 +56,13 @@ public:
     explicit MpvPlugin(MpvPluginDependencies dependencies);
     ~MpvPlugin() override;
 
-    [[nodiscard]] QString id() const override;
-    [[nodiscard]] QString displayName() const override;
-    [[nodiscard]] PluginCapabilities capabilities() const override;
-    [[nodiscard]] PluginSettingsSchema settingsSchema() const override;
-    void observe(IPlaybackObserver &observer) override;
-    void testConnection(std::function<void(const ConnectionTestResult &)> completion) override;
-    void stop() override;
+    [[nodiscard]] QString Id() const override;
+    [[nodiscard]] QString DisplayName() const override;
+    [[nodiscard]] PluginCapabilities Capabilities() const override;
+    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
+    void Observe(IPlaybackObserver &observer) override;
+    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
+    void Stop() override;
 
     void setExecutable(const QString &executable);
     /// Starts mpv with --input-ipc-server and returns the session it will report once IPC connects.

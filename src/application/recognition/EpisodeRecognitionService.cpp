@@ -131,13 +131,13 @@ EpisodeRecognitionService::~EpisodeRecognitionService() {
 void EpisodeRecognitionService::start() {
     if (running_) return;
     running_ = true;
-    for (auto *plugin : registry_.plugins()) plugin->observe(*this);
+    for (auto *plugin : registry_.plugins()) plugin->Observe(*this);
 }
 
 void EpisodeRecognitionService::stop() {
     if (!running_) return;
     // Plugins report their last stop events while running_ is still true, then late events are dropped.
-    for (auto *plugin : registry_.plugins()) plugin->stop();
+    for (auto *plugin : registry_.plugins()) plugin->Stop();
     running_ = false;
     activeSessions_.clear();
 }

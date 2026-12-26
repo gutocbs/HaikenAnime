@@ -42,13 +42,13 @@ public:
 
     explicit CrunchyrollPlugin(CrunchyrollPluginDependencies dependencies);
 
-    [[nodiscard]] QString id() const override;
-    [[nodiscard]] QString displayName() const override;
-    [[nodiscard]] PluginCapabilities capabilities() const override;
-    [[nodiscard]] PluginSettingsSchema settingsSchema() const override;
-    void observe(IPlaybackObserver &observer) override;
-    void testConnection(std::function<void(const ConnectionTestResult &)> completion) override;
-    void stop() override;
+    [[nodiscard]] QString Id() const override;
+    [[nodiscard]] QString DisplayName() const override;
+    [[nodiscard]] PluginCapabilities Capabilities() const override;
+    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
+    void Observe(IPlaybackObserver &observer) override;
+    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
+    void Stop() override;
 
     /// Applies the saved setting. Enabling again also retries after a failure that stopped the polling.
     void SetEnabled(bool enabled);
