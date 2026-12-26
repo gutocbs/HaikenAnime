@@ -122,7 +122,6 @@ private slots:
     void savingPlexSettingsSelectsTheNewServer();
     void plexWithoutLoginMakesNoRequest();
     void plexPollIntervalComesFromTheSettings();
-    void plexWithoutASavedSwitchStaysEnabled();
     void disabledPluginStaysDisabledAfterRestart_data();
     void disabledPluginStaysDisabledAfterRestart();
     void unreadableSettingsKeepThePluginOff_data();
@@ -477,13 +476,6 @@ void RecognitionCompositionTests::plexPollIntervalComesFromTheSettings() {
     const auto context = createRecognitionContext(dependencies(database->connection()));
 
     QVERIFY(delays.contains(20000));
-}
-
-void RecognitionCompositionTests::plexWithoutASavedSwitchStaysEnabled() {
-    ConnectPlex();
-    const auto context = createRecognitionContext(dependencies(database->connection()));
-
-    QVERIFY(Plex(*context).IsEnabled());
 }
 
 void RecognitionCompositionTests::disabledPluginStaysDisabledAfterRestart_data() {

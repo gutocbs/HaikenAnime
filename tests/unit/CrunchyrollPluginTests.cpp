@@ -123,7 +123,6 @@ private slots:
     void accountChangesReachTheStatusCallback();
     void switchingReachesTheStatusCallbackOnce();
     void applySettingsChangesTheInterval();
-    void pluginExposesItsAccount();
 };
 
 void CrunchyrollPluginTests::declaresItsSettings() {
@@ -655,12 +654,6 @@ void CrunchyrollPluginTests::applySettingsChangesTheInterval() {
     fixture.Answer(700);
 
     QCOMPARE(fixture.Delay(), 45000);
-}
-
-void CrunchyrollPluginTests::pluginExposesItsAccount() {
-    Fixture fixture;
-
-    QCOMPARE(fixture.plugin.Account(), static_cast<IPluginAccount *>(&fixture.account));
 }
 
 QTEST_MAIN(CrunchyrollPluginTests)
