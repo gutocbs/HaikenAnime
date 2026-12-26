@@ -27,8 +27,11 @@
 - Identidade da sessão: `contentId:início`. Voltar ao mesmo item em até 6 h, na mesma execução, reaproveita a chave
   e não gera um segundo registro.
 - O episódio vai como título da série, temporada e número, com confiança **0,9**.
-- **Filmes e especiais sem número inteiro** são acompanhados, mas não reportados, porque o Haiken ainda exige um
-  episódio inteiro. Cada um gera uma linha no log. A conversão fica em uma só função, `CandidateFor`.
+- **Filmes** vão sem número, com `isMovie`. **Especiais** e números não inteiros vão sem número, e os itens da temporada 0 nunca
+  valem como o episódio de mesmo número da série: levam o número original em `specialLabel` e os títulos da temporada e do episódio em `specificTitles`. A conversão fica em
+  uma só função, `CandidateFor`. Só um item de tipo desconhecido ou sem título não é reportado.
+- Um filme que o Crunchyroll lista como **episódio com número inteiro** é tratado como episódio.
+- A duração vem do próprio histórico; o log da sessão mostra o valor recebido.
 - Dois aparelhos tocando ao mesmo tempo no mesmo perfil não são distinguidos: vale o item mais recente.
 
 ## Conta
@@ -75,7 +78,7 @@ O plugin escreve na categoria `Application` do log do app, em linhas que começa
 | `login accepted` | a sessão guardada foi aceita |
 | `history: items=… latest=… episode=… position=… played=…s ago` | o item mais recente mudou desde a última leitura |
 | `session started` / `paused` / `resumed` / `stopped` | cada mudança em "Assistindo agora" |
-| `item not reported` | filme ou especial sem número inteiro |
+| `item not reported` | item de tipo desconhecido (`unknown-kind`) ou sem título (`no-title`) |
 | `request failed: <motivo> next=<espera>` | falha, com a espera até a próxima tentativa |
 
 Tokens, IDs da conta e nome do perfil nunca são escritos.

@@ -13,8 +13,8 @@
 #include "../../../application/recognition/IPlaybackPlugin.h"
 #include "CrunchyrollTypes.h"
 
-/// Candidate for an episode HaikenAnime can represent today; empty for movies and for specials
-/// without an integer number, which are tracked but not reported.
+/// Movies and specials have no episode number; specials keep the original one as their label. Empty for an
+/// unknown kind of item or one without a title, which is tracked but not reported.
 [[nodiscard]] std::optional<EpisodeCandidate> CandidateFor(const CrunchyrollHistoryItem &item);
 
 /// Turns consecutive watch histories into playback events. Only a changed playhead proves playback;

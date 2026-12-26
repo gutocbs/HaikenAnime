@@ -36,6 +36,11 @@ Regras do contrato:
 - **Episódio**: `EpisodeCandidate::create(título, mediaId, temporada, episódio, confiança)`. Mande o título
   como o player o vê; o app associa à biblioteca. Se o plugin já conhece a mídia (o mpv abre arquivos da
   biblioteca), mande o `mediaId`. A confiança vai de 0 a 1 e é comparada com o mínimo de 0,8.
+- **Filme ou especial sem número inteiro**: use `EpisodeCandidate::create(EpisodeCandidateData)` com `episode` vazio.
+  Preencha `isMovie` para filmes, `specialLabel` com o número original ("13.5", "SP1") e `specificTitles` com os títulos
+  que podem ser os da própria obra. Nunca invente um número: o app decide se o item é uma obra de 1 episódio.
+- **Duração**: mande `details.durationSeconds` assim que souber. Sem ela, um item que exige porcentagem da duração não
+  altera o progresso. Registre no log o valor recebido, ou `unknown`.
 - **Tempo**: o app soma o tempo contínuo pelos `observedAt` dos *snapshots*. Pausa não conta, e um
   intervalo acima de **60 s** entre dois *snapshots* conta como 60 s. Então reporte pelo menos a cada 60 s
   enquanto toca, e não mais que ~1 vez por segundo.

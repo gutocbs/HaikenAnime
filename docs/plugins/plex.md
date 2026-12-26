@@ -6,7 +6,9 @@ Contrato geral: [`README.md`](README.md).
 ## Comportamento
 
 - Consulta `/status/sessions` do servidor escolhido a cada **15 s** (configurável de 5 a 60 s; mais que 60 s
-  perderia tempo de reprodução) e reporta só episódios (`type="episode"`) dos **usuários selecionados**.
+  perderia tempo de reprodução) e reporta episódios (`type="episode"`) e filmes (`type="movie"`) dos **usuários selecionados**.
+- Filmes vão sem número, com o título original em `specificTitles`. Episódios da temporada 0 são
+  especiais: nunca valem como o episódio de mesmo número da série.
 - O episódio vai como título da série + temporada + episódio, com confiança **0,9**: os dados do Plex são
   estruturados, mas a série ainda precisa ser associada à biblioteca.
 - Identidade da sessão: `servidor:sessionKey`. O Plex mantém uma sessão fechada como "pausada" por um tempo
@@ -45,7 +47,7 @@ o schema: [Plexopedia — Get Active Sessions](https://www.plexopedia.com/plex-m
   Cada recurso traz `clientIdentifier`, `provides` (contém `server`), `accessToken` e `connections[]`; a
   preferência é conexão local, depois remota direta e por último *relay*.
 - **Sessões**: `GET <servidor>/status/sessions` com o `accessToken` do recurso → `MediaContainer.Metadata[]`:
-  `grandparentTitle` (série), `parentIndex` (temporada), `index` (episódio), `title`, `duration`,
+  `grandparentTitle` (série), `parentIndex` (temporada), `index` (episódio), `title`, `originalTitle`, `duration`,
   `viewOffset` (ms, atualizado a cada ~10 s), `sessionKey`, `User` (`id`, `title`) e `Player`
   (`machineIdentifier`, `title`, `state`).
 - **Usuários**: `GET <servidor>/accounts` → `MediaContainer.Account[]` (`id`, `name`), documentado pela

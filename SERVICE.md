@@ -307,6 +307,9 @@ temporários abandonados, e informa contagens e falhas parciais; nunca toca nos 
    marcador de temporada; mangá e novel ignorados). Arquivos locais são sempre lidos como anime. Lê e
    grava pelo contrato `ILocalFileRecognitionRepository`, em lotes, e emite sinais que atualizam a Home.
    Pedidos durante uma execução viram uma única execução seguinte.
+   **Arquivo sem número** (`missingEpisode`): só pode ser a obra inteira, então é associado como episódio 1 a um anime
+   de 1 episódio (pela pasta ou pelo título) e nunca a uma série. Dois animes de 1 episódio com o mesmo título deixam o
+   arquivo ambíguo. Aberturas, encerramentos, trailers, prévias, menus e intervalos de episódios não entram nessa regra.
 3. **Assistir** (`ILocalEpisodeReader`, implementado por `SqliteLocalEpisodeReader`, + `ILocalFileOpener`): a Home mostra o próximo episódio disponível e
    abre o arquivo. `MpvAwareLocalFileOpener` abre pelo mpv (com IPC) quando o plugin mpv está habilitado,
    senão usa o handler padrão do sistema.
@@ -320,6 +323,21 @@ Pipeline (`EpisodeRecognitionService`):
 mídia) → `PlaybackObservationService` + `RecognitionPolicy` (reprodução contínua / limiar de conclusão) →
 `ProgressDecisionService` (aplicar, ignorar, já assistido…) → `RecognitionHistoryService`
 (`recognition_record`) → `PersonalListProgressWriter` → `PersonalListChangeService` (outbox).
+
+**Filmes e especiais sem número** (`EpisodeCandidate` com `episode` vazio; `specialLabel` guarda o número original, como
+"13.5"). O `CatalogEpisodeCandidateResolver` procura, nesta ordem:
+1. um anime de **1 episódio** com um dos títulos específicos (temporada, episódio ou título original) e, se não houver
+   `specialLabel`, com o título principal: passa a ser o episódio 1 dessa obra;
+2. para especiais, a série de mesmo título: fica associado, mas sem número. Ao ser assistido, o registro recebe
+   `special-watched` e o progresso da série não muda;
+3. senão, fica sem associação, e o log diz o motivo. Um filme nunca é associado a uma série.
+
+**Quando conta como assistido** (`RecognitionPolicy::checkCompletion`): o tempo mínimo de reprodução **e** a porcentagem
+da duração. São duas porcentagens, de 0 a 100, nas configurações do reconhecimento: `singleEpisodeCompletionPercent`
+(filmes e obras de 1 episódio, padrão 80) e `episodeCompletionPercent` (episódios de séries, padrão 0, que usa só o tempo
+mínimo). A exigência nunca passa do fim menos 90 s (ou 10% da duração, o que for menor), porque a posição chega em
+intervalos. Sem duração conhecida e com porcentagem acima de 0, o progresso não muda; se o tempo mínimo foi cumprido, o
+fim da sessão grava `incomplete` com o diagnóstico `duration-unknown`.
 
 - **mpv** (`infrastructure/recognition/mpv`): lança o mpv com `--input-ipc-server` e lê propriedades pelo
   named pipe (`MpvIpcClient`, `QtLocalSocketMpvTransport`).
@@ -336,6 +354,7 @@ mídia) → `PlaybackObservationService` + `RecognitionPolicy` (reprodução con
 - Quando uma capa já solicitada pela Home fica disponível no cache, a composição atualiza também o
   `NowWatchingController`, para que uma sessão aberta não permaneça mostrando o placeholder.
 - Uma sessão encerrada antes do tempo mínimo não gera registro.
+- Cada player registra no log a duração recebida (`duration=…s` ou `duration=unknown`).
 - `EpisodeRecognitionController` + `RecognitionListModel` exibem e apagam o histórico (tela "Histórico de
   atualizações"; registros manuais aparecem com "Manual" no lugar do player).
 
@@ -367,6 +386,8 @@ LocalLibrary). Camadas internas recebem *callbacks* (`std::function<void(const Q
 - `PRAGMA foreign_keys = ON`, `busy_timeout = 10000`, `journal_mode = WAL`.
 - Tabelas: `schema_version`, `media`, `anilist_pending_changes`, `cover_cache`, `user_preferences`,
   `library_scans`, `local_files`, `sync_task_state`, `plugin_setting`, `recognition_record`.
+
+`recognition_record.episode` é nulo para especiais sem número; `special_label` guarda o número original.
 
 ### 7.1 Migrações
 

@@ -14,6 +14,7 @@ Contrato geral: [`README.md`](README.md).
 - A sessão começa (e o tempo passa a contar) quando o IPC conecta. Observa `pause`, `time-pos`, `path`,
   `media-title` e `duration`. `time-pos` vira *snapshot* no máximo 1×/s; `media-title`/`duration` viram
   `onSessionDetailsChanged`.
+- O log registra a duração quando ela chega (`duration=…s`), ou `duration=unknown` no fim se ela nunca chegou.
 - Fim: `end-file` com `eof` → `Ended`; `error` → `Unavailable`; `redirect` ou troca de `path` → `Replaced`;
   `stop`/`quit`, evento `shutdown` ou desconexão → `Closed`. Abrir outro episódio pelo app encerra a sessão
   anterior como `Replaced`.
