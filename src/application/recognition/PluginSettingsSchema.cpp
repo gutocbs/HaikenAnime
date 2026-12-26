@@ -30,6 +30,9 @@ std::optional<QVariant> NormalizeSettingValue(const PluginSettingField &field, c
     // Messages name the field only: the value may be a secret and must never be echoed.
     switch (field.type) {
     case PluginSettingType::Text:
+    // The options exist only while the service answers, so any text is accepted.
+    case PluginSettingType::RemoteSelection:
+    case PluginSettingType::RemoteMultiSelection:
         if (value.typeId() != QMetaType::QString) break;
         return QVariant(value.toString().trimmed());
     case PluginSettingType::Secret:

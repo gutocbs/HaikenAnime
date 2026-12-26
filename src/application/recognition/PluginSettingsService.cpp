@@ -4,6 +4,12 @@
 
 #include <utility>
 
+namespace {
+QVariant DefaultValue(const PluginSettingField &field) {
+    return field.defaultValue.isValid() ? field.defaultValue : QVariant(QString());
+}
+}
+
 PluginSettingsService::PluginSettingsService(IPluginSettingsRepository &repository, IPluginSecretStore &secrets)
     : repository_(repository), secrets_(secrets) {}
 
@@ -18,9 +24,9 @@ bool PluginSettingsService::registerSchema(const PluginSettingsSchema &schema, Q
         return false;
     }
     QVariantMap persisted;
-    if (!repository_.read(schema.pluginId, persisted, error)) return false;
-
     PluginState state{.schema = schema};
+    state.readable = repository_.read(schema.pluginId, persisted, error);
+    if (!state.readable) persisted.clear();
     // Stored values that no longer match the schema fall back to defaults instead of blocking startup.
     for (auto entry = persisted.cbegin(); entry != persisted.cend(); ++entry) {
         const auto *field = schema.field(entry.key());
@@ -31,8 +37,9 @@ bool PluginSettingsService::registerSchema(const PluginSettingsSchema &schema, Q
         }
     }
     order_.append(schema.pluginId);
+    const bool readable = state.readable;
     plugins_.insert(schema.pluginId, std::move(state));
-    return true;
+    return readable;
 }
 
 QList<PluginSettingsSchema> PluginSettingsService::schemas() const {
@@ -44,7 +51,7 @@ QList<PluginSettingsSchema> PluginSettingsService::schemas() const {
 
 QVariantMap PluginSettingsService::values(const QString &pluginId) const {
     const auto found = plugins_.constFind(pluginId);
-    if (found == plugins_.cend()) return {};
+    if (found == plugins_.cend() || !found->readable) return {};
     QVariantMap result;
     for (const auto &field : found->schema.fields) {
         if (field.isSecret()) {
@@ -54,10 +61,50 @@ QVariantMap PluginSettingsService::values(const QString &pluginId) const {
         } else if (found->stored.contains(field.key)) {
             result.insert(field.key, found->stored.value(field.key));
         } else {
-            result.insert(field.key, field.defaultValue.isValid() ? field.defaultValue : QVariant(QString()));
+            result.insert(field.key, DefaultValue(field));
         }
     }
     return result;
+}
+
+QVariantMap PluginSettingsService::SavedValues(const QString &pluginId) const {
+    const auto found = plugins_.constFind(pluginId);
+    if (found == plugins_.cend() || !found->readable) return {};
+    QVariantMap result;
+    for (const auto &field : found->schema.fields) {
+        if (!field.isSecret()) result.insert(field.key, found->stored.value(field.key, DefaultValue(field)));
+    }
+    return result;
+}
+
+bool PluginSettingsService::IsReadable(const QString &pluginId) const {
+    const auto found = plugins_.constFind(pluginId);
+    return found != plugins_.cend() && found->readable;
+}
+
+PluginSettingsService::PluginState *PluginSettingsService::Writable(const QString &pluginId, QString &error) {
+    const auto found = plugins_.find(pluginId);
+    if (found == plugins_.end()) {
+        error = QStringLiteral("Plugin '%1' is not registered.").arg(pluginId);
+        return nullptr;
+    }
+    if (!found->readable) {
+        // Writing would replace stored values that nobody could see.
+        error = QStringLiteral("The settings of '%1' could not be read.").arg(pluginId);
+        return nullptr;
+    }
+    return &*found;
+}
+
+void PluginSettingsService::ClearDependents(PluginState &state, const QString &key) {
+    for (const auto &field : state.schema.fields) {
+        if (field.isSecret() || field.dependsOn != key || field.key == key) continue;
+        const auto empty = DefaultValue(field);
+        const auto current = state.draft.value(field.key, state.stored.value(field.key, empty));
+        if (current == empty) continue;
+        state.draft.insert(field.key, empty);
+        ClearDependents(state, field.key);
+    }
 }
 
 bool PluginSettingsService::hasSecret(const QString &pluginId, const QString &key) const {
@@ -69,11 +116,8 @@ bool PluginSettingsService::hasSecret(const QString &pluginId, const QString &ke
 bool PluginSettingsService::setValue(const QString &pluginId, const QString &key, const QVariant &value,
                                      QString &error) {
     error.clear();
-    const auto found = plugins_.find(pluginId);
-    if (found == plugins_.end()) {
-        error = QStringLiteral("Plugin '%1' is not registered.").arg(pluginId);
-        return false;
-    }
+    auto *found = Writable(pluginId, error);
+    if (found == nullptr) return false;
     const auto *field = found->schema.field(key);
     if (field == nullptr) {
         error = QStringLiteral("Plugin '%1' has no setting '%2'.").arg(pluginId, key);
@@ -84,18 +128,34 @@ bool PluginSettingsService::setValue(const QString &pluginId, const QString &key
     if (field->isSecret()) {
         found->pendingSecrets.insert(key, normalized->toString());
     } else {
+        const bool changed = values(pluginId).value(key) != *normalized;
         found->draft.insert(key, *normalized);
+        if (changed) ClearDependents(*found, key);
     }
+    return true;
+}
+
+bool PluginSettingsService::SetEnabled(const QString &pluginId, const bool enabled, QString &error) {
+    error.clear();
+    auto *found = Writable(pluginId, error);
+    if (found == nullptr) return false;
+    const auto *field = found->schema.field(PluginEnabledKey);
+    if (field == nullptr || field->type != PluginSettingType::Boolean) {
+        error = QStringLiteral("Plugin '%1' has no setting '%2'.").arg(pluginId, PluginEnabledKey);
+        return false;
+    }
+    auto merged = found->stored;
+    merged.insert(PluginEnabledKey, enabled);
+    if (!repository_.replace(pluginId, merged, error)) return false;
+    found->stored = std::move(merged);
+    found->draft.remove(PluginEnabledKey);
     return true;
 }
 
 bool PluginSettingsService::save(const QString &pluginId, QString &error) {
     error.clear();
-    const auto found = plugins_.find(pluginId);
-    if (found == plugins_.end()) {
-        error = QStringLiteral("Plugin '%1' is not registered.").arg(pluginId);
-        return false;
-    }
+    auto *found = Writable(pluginId, error);
+    if (found == nullptr) return false;
 
     const auto effective = values(pluginId);
     QStringList missing;

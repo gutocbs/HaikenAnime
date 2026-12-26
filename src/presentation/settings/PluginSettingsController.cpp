@@ -25,6 +25,8 @@ QString TypeName(const PluginSettingType type) {
     case PluginSettingType::Boolean: return QStringLiteral("boolean");
     case PluginSettingType::Selection: return QStringLiteral("selection");
     case PluginSettingType::Secret: return QStringLiteral("secret");
+    case PluginSettingType::RemoteSelection: return QStringLiteral("remoteSelection");
+    case PluginSettingType::RemoteMultiSelection: return QStringLiteral("remoteMultiSelection");
     }
     return QStringLiteral("text");
 }

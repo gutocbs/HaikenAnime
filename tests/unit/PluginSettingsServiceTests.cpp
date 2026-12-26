@@ -13,6 +13,10 @@ const auto PlexToken = QStringLiteral("plex-token-value-123");
 class FakePluginSettingsRepository final : public IPluginSettingsRepository {
 public:
     bool read(const QString &pluginId, QVariantMap &values, QString &error) override {
+        if (failReads) {
+            error = QStringLiteral("database is locked");
+            return false;
+        }
         error.clear();
         values = stored.value(pluginId);
         return true;
@@ -24,11 +28,14 @@ public:
             return false;
         }
         error.clear();
+        ++writes;
         stored.insert(pluginId, values);
         return true;
     }
 
     QHash<QString, QVariantMap> stored;
+    int writes = 0;
+    bool failReads = false;
     bool failWrites = false;
 };
 
@@ -88,6 +95,18 @@ PluginSettingsSchema plexSchema() {
     };
     return schema;
 }
+
+/// Server and users come from the service; the users belong to the chosen server.
+PluginSettingsSchema remoteSchema() {
+    return {.pluginId = QStringLiteral("plex"),
+            .displayName = QStringLiteral("Plex"),
+            .fields = {{.key = PluginEnabledKey, .type = PluginSettingType::Boolean, .label = QStringLiteral("Enabled"),
+                        .defaultValue = true},
+                       {.key = QStringLiteral("serverId"), .type = PluginSettingType::RemoteSelection,
+                        .label = QStringLiteral("Server")},
+                       {.key = QStringLiteral("selectedUsers"), .type = PluginSettingType::RemoteMultiSelection,
+                        .label = QStringLiteral("Users"), .dependsOn = QStringLiteral("serverId")}}};
+}
 }
 
 class PluginSettingsServiceTests final : public QObject {
@@ -115,6 +134,15 @@ private slots:
     void failedSaveKeepsPreviouslyStoredValues();
     void discardDropsDraftsAndPendingSecrets();
     void reportsUnsavedChanges();
+    void savedValuesIgnoreTheDraftAndSecrets();
+    void setEnabledKeepsTheDraftAndTheOtherSavedValues();
+    void setEnabledReplacesAnUnsavedSwitch();
+    void setEnabledWorksWithMissingRequiredFields();
+    void failedSetEnabledKeepsThePreviousValue();
+    void remoteValuesAcceptAnyText();
+    void changingAFieldClearsTheOnesThatDependOnIt();
+    void settingTheSameValueKeepsDependentFields();
+    void unreadablePluginIsListedButCannotBeChanged();
 
 private:
     std::unique_ptr<FakePluginSettingsRepository> repository;
@@ -124,6 +152,14 @@ private:
     void registerPlex() {
         QString error;
         QVERIFY2(service->registerSchema(plexSchema(), error), qPrintable(error));
+    }
+    /// Registers the schema with remote fields and a saved server with two users.
+    void registerRemote() {
+        repository->stored.insert(QStringLiteral("plex"),
+                                  {{QStringLiteral("serverId"), QStringLiteral("server-abc")},
+                                   {QStringLiteral("selectedUsers"), QStringLiteral("1,2")}});
+        QString error;
+        QVERIFY2(service->registerSchema(remoteSchema(), error), qPrintable(error));
     }
 };
 
@@ -346,6 +382,119 @@ void PluginSettingsServiceTests::reportsUnsavedChanges() {
     QVERIFY(service->setValue(QStringLiteral("plex"), QStringLiteral("serverUrl"), QStringLiteral("http://nas"), error));
 
     QVERIFY(service->hasUnsavedChanges(QStringLiteral("plex")));
+}
+
+void PluginSettingsServiceTests::savedValuesIgnoreTheDraftAndSecrets() {
+    repository->stored.insert(QStringLiteral("plex"), {{QStringLiteral("pollSeconds"), 30}});
+    secrets->secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = PlexToken;
+    registerPlex();
+    QString error;
+    QVERIFY(service->setValue(QStringLiteral("plex"), QStringLiteral("pollSeconds"), 60, error));
+
+    const auto saved = service->SavedValues(QStringLiteral("plex"));
+
+    QCOMPARE(saved.value(QStringLiteral("pollSeconds")).toInt(), 30);
+    QCOMPARE(saved.value(QStringLiteral("quality")).toString(), QStringLiteral("auto"));
+    QVERIFY(!saved.contains(QStringLiteral("token")));
+}
+
+void PluginSettingsServiceTests::setEnabledKeepsTheDraftAndTheOtherSavedValues() {
+    repository->stored.insert(QStringLiteral("plex"), {{QStringLiteral("pollSeconds"), 30}});
+    registerPlex();
+    QString error;
+    QVERIFY(service->setValue(QStringLiteral("plex"), QStringLiteral("pollSeconds"), 60, error));
+
+    QVERIFY2(service->SetEnabled(QStringLiteral("plex"), false, error), qPrintable(error));
+
+    const QVariantMap expected{{QStringLiteral("pollSeconds"), 30}, {PluginEnabledKey, false}};
+    QCOMPARE(repository->stored.value(QStringLiteral("plex")), expected);
+    QVERIFY(service->hasUnsavedChanges(QStringLiteral("plex")));
+    QCOMPARE(service->values(QStringLiteral("plex")).value(QStringLiteral("pollSeconds")).toInt(), 60);
+}
+
+void PluginSettingsServiceTests::setEnabledReplacesAnUnsavedSwitch() {
+    registerPlex();
+    QString error;
+    QVERIFY(service->setValue(QStringLiteral("plex"), PluginEnabledKey, true, error));
+
+    QVERIFY(service->SetEnabled(QStringLiteral("plex"), false, error));
+
+    QCOMPARE(service->values(QStringLiteral("plex")).value(PluginEnabledKey), QVariant(false));
+    QVERIFY(!service->hasUnsavedChanges(QStringLiteral("plex")));
+}
+
+void PluginSettingsServiceTests::setEnabledWorksWithMissingRequiredFields() {
+    registerPlex();
+    QString error;
+
+    QVERIFY2(service->SetEnabled(QStringLiteral("plex"), false, error), qPrintable(error));
+
+    QCOMPARE(service->SavedValues(QStringLiteral("plex")).value(PluginEnabledKey), QVariant(false));
+}
+
+void PluginSettingsServiceTests::failedSetEnabledKeepsThePreviousValue() {
+    registerPlex();
+    repository->failWrites = true;
+    QString error;
+
+    QVERIFY(!service->SetEnabled(QStringLiteral("plex"), false, error));
+
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(service->SavedValues(QStringLiteral("plex")).value(PluginEnabledKey), QVariant(true));
+}
+
+void PluginSettingsServiceTests::remoteValuesAcceptAnyText() {
+    registerRemote();
+    QString error;
+
+    QVERIFY(service->setValue(QStringLiteral("plex"), QStringLiteral("serverId"), QStringLiteral("server-xyz"), error));
+    QVERIFY(service->setValue(QStringLiteral("plex"), QStringLiteral("selectedUsers"), QStringLiteral("1,2"), error));
+    QVERIFY(!service->setValue(QStringLiteral("plex"), QStringLiteral("serverId"), 7, error));
+    QVERIFY(!service->setValue(QStringLiteral("plex"), QStringLiteral("selectedUsers"), 7, error));
+    QCOMPARE(service->values(QStringLiteral("plex")).value(QStringLiteral("serverId")).toString(),
+             QStringLiteral("server-xyz"));
+}
+
+void PluginSettingsServiceTests::changingAFieldClearsTheOnesThatDependOnIt() {
+    registerRemote();
+    QString error;
+
+    QVERIFY(service->setValue(QStringLiteral("plex"), QStringLiteral("serverId"), QStringLiteral("server-xyz"), error));
+    QCOMPARE(service->values(QStringLiteral("plex")).value(QStringLiteral("selectedUsers")).toString(), QString());
+
+    service->discard(QStringLiteral("plex"));
+    const auto restored = service->values(QStringLiteral("plex"));
+    QCOMPARE(restored.value(QStringLiteral("serverId")).toString(), QStringLiteral("server-abc"));
+    QCOMPARE(restored.value(QStringLiteral("selectedUsers")).toString(), QStringLiteral("1,2"));
+}
+
+void PluginSettingsServiceTests::settingTheSameValueKeepsDependentFields() {
+    registerRemote();
+    QString error;
+
+    QVERIFY(service->setValue(QStringLiteral("plex"), QStringLiteral("serverId"), QStringLiteral("server-abc"), error));
+
+    QCOMPARE(service->values(QStringLiteral("plex")).value(QStringLiteral("selectedUsers")).toString(),
+             QStringLiteral("1,2"));
+}
+
+void PluginSettingsServiceTests::unreadablePluginIsListedButCannotBeChanged() {
+    repository->failReads = true;
+    QString error;
+    QVERIFY(!service->registerSchema(plexSchema(), error));
+    QVERIFY(!error.isEmpty());
+    repository->failReads = false;
+
+    QCOMPARE(service->schemas().size(), 1);
+    QVERIFY(!service->IsReadable(QStringLiteral("plex")));
+    // Showing or applying defaults would hide what is really stored.
+    QVERIFY(service->values(QStringLiteral("plex")).isEmpty());
+    QVERIFY(service->SavedValues(QStringLiteral("plex")).isEmpty());
+    QVERIFY(!service->setValue(QStringLiteral("plex"), QStringLiteral("pollSeconds"), 60, error));
+    QVERIFY(!service->save(QStringLiteral("plex"), error));
+    QVERIFY(!service->SetEnabled(QStringLiteral("plex"), true, error));
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(repository->writes, 0);
 }
 
 QTEST_MAIN(PluginSettingsServiceTests)
