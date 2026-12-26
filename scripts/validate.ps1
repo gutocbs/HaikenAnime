@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Validation build of HaikenAnime: MSVC Debug build with tests, followed by the full CTest run.
-    Optionally also checks the MinGW configuration and produces the release package.
+    Validation build of HaikenAnime: Qt MinGW Debug build with tests, followed by the full CTest run.
+    Optionally also checks that Qt is found through PATH and produces the release package.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts/validate.ps1
@@ -12,7 +12,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$QtDir = 'C:/Qt/6.8.3/msvc2022_64',
+    [string]$QtDir = 'C:/Qt/6.8.3/mingw_64',
     [string]$Ninja = 'C:/Qt/Tools/Ninja/ninja.exe',
     [string]$BuildDir = 'cmake-build-validation',
     # Deletes the build directory first.
@@ -36,17 +36,7 @@ function Invoke-Checked([string]$File, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$File failed with exit code $LASTEXITCODE" }
 }
 
-# A cl.exe on PATH is not enough: without INCLUDE/LIB it cannot find the standard headers.
-function Enter-MsvcShell {
-    if ($env:VCToolsInstallDir -and $env:INCLUDE) { return }
-    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-    $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $vsPath) { throw 'Visual Studio with the C++ x64 tools was not found.' }
-    Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
-    Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
-}
-
-# MinGW first, before the MSVC environment is loaded into this shell.
+# Before the Qt kit enters PATH below: this check depends on the caller's PATH.
 if ($MinGW) {
     $mingwBuildDir = 'cmake-build-mingw-check'
     if (Test-Path $mingwBuildDir) { Remove-Item -Recurse -Force $mingwBuildDir }
@@ -60,13 +50,21 @@ if ($MinGW) {
     $summary.Add("MinGW configure: OK ($($qtDirLine.Line))")
 }
 
-Enter-MsvcShell
+$compiler = "$MinGWDir/bin/g++.exe"
+foreach ($path in @($compiler, "$QtDir/bin")) {
+    if (-not (Test-Path $path)) { throw "Qt MinGW kit not found: $path" }
+}
+$env:PATH = "$QtDir/bin;$MinGWDir/bin;$env:PATH"
 
-if ($Clean -and (Test-Path $BuildDir)) { Remove-Item -Recurse -Force $BuildDir }
+# CMake cannot change the compiler of a configured directory, so one from another toolchain starts over.
+$cache = Join-Path $BuildDir 'CMakeCache.txt'
+$otherCompiler = (Test-Path $cache) -and
+    -not (Select-String -Path $cache -Pattern '^CMAKE_CXX_COMPILER:' | Where-Object { $_.Line.EndsWith("=$compiler") })
+if (($Clean -or $otherCompiler) -and (Test-Path $BuildDir)) { Remove-Item -Recurse -Force $BuildDir }
 Invoke-Checked cmake @('-S', '.', '-B', $BuildDir, '-G', 'Ninja', "-DCMAKE_MAKE_PROGRAM=$Ninja",
-    '-DCMAKE_BUILD_TYPE=Debug', "-DCMAKE_PREFIX_PATH=$QtDir", '-DBUILD_TESTING=ON')
+    "-DCMAKE_CXX_COMPILER=$compiler", '-DCMAKE_BUILD_TYPE=Debug', "-DCMAKE_PREFIX_PATH=$QtDir", '-DBUILD_TESTING=ON')
 Invoke-Checked cmake @('--build', $BuildDir, '--parallel')
-$summary.Add('MSVC Debug build: OK')
+$summary.Add('MinGW Debug build: OK')
 
 $ctestArguments = @('--test-dir', $BuildDir, '--output-on-failure', '-j', '8')
 if ($Tests) { $ctestArguments += @('-R', $Tests) }
@@ -75,7 +73,7 @@ $testsFailed = $LASTEXITCODE -ne 0
 $summary.Add($(if ($testsFailed) { 'CTest: FAILED' } else { 'CTest: OK' }))
 
 if ($Release -and -not $testsFailed) {
-    Invoke-Checked powershell @('-ExecutionPolicy', 'Bypass', '-File', 'scripts/build-release.ps1', '-QtDir', $QtDir, '-Ninja', $Ninja)
+    Invoke-Checked powershell @('-ExecutionPolicy', 'Bypass', '-File', 'scripts/build-release.ps1', '-Ninja', $Ninja)
     $summary.Add('Release package: OK (dist/)')
 }
 
