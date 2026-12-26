@@ -157,6 +157,11 @@ qt_add_qml_module(HaikenAnime
         resources/qml/PluginSettingsScreen.qml
         resources/qml/PluginSettingField.qml
         resources/qml/PluginAccountSection.qml
+        resources/qml/PluginFormActions.qml
+        resources/qml/PluginListRow.qml
+        resources/qml/PluginPage.qml
+        resources/qml/PluginRemoteOptions.qml
+        resources/qml/PluginStatusBadge.qml
         resources/qml/EpisodeRecognitionScreen.qml
         resources/qml/NowWatchingScreen.qml
         resources/qml/Theme.qml
@@ -280,7 +285,7 @@ haiken_add_test(EpisodeRecognitionServiceTests INCLUDES ${CMAKE_CURRENT_SOURCE_D
 haiken_add_test(RecognitionCompositionTests QT Gui Network Sql MIGRATIONS SOURCE_DIR INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
 qt_add_resources(RecognitionCompositionTests recognition_composition_query_resources PREFIX "/sqlite/queries" FILES ${PLUGIN_SETTINGS_SQL_RESOURCES} ${RECOGNITION_HISTORY_SQL_RESOURCES})
 haiken_add_test(PluginSettingsFormTests)
-haiken_add_test(PluginSettingsControllerTests QT Network SOURCE_DIR)
+haiken_add_test(PluginSettingsControllerTests)
 haiken_add_test(EpisodeRecognitionControllerTests INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
 haiken_add_test(NowWatchingControllerTests)
 haiken_add_test(SqliteLocalFileRepositoryTests QT Sql MIGRATIONS)

@@ -132,7 +132,8 @@ void CrunchyrollPluginTests::declaresItsSettings() {
 
     QCOMPARE(fixture.plugin.Id(), QStringLiteral("crunchyroll"));
     QCOMPARE(fixture.plugin.DisplayName(), QStringLiteral("Crunchyroll"));
-    QCOMPARE(fixture.plugin.Capabilities(), PluginCapability::AccountConnection | PluginCapability::ConnectionTest);
+    QCOMPARE(fixture.plugin.Account(), static_cast<IPluginAccount *>(&fixture.account));
+    QVERIFY(fixture.plugin.OptionsSource() == nullptr);
     QCOMPARE(schema.pluginId, fixture.plugin.Id());
     QCOMPARE(schema.fields.size(), 2);
     QCOMPARE(schema.field("enabled")->defaultValue, QVariant(true));

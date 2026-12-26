@@ -2,458 +2,618 @@
 #include <QtTest>
 
 #include "../../src/presentation/settings/PluginSettingsController.h"
-#include "PlexTestSupport.h"
 #include "PluginTestSupport.h"
 
 namespace {
-const auto Token = QStringLiteral("plex-account-token-SECRET");
-const auto ServerUri = QStringLiteral("https://10-0-0-20.server-abc.plex.direct:32400");
+const auto Rules = QStringLiteral("rules");
+const auto Player = QStringLiteral("player");
+const auto Stream = QStringLiteral("stream");
+const auto Server = QStringLiteral("server");
+const auto Users = QStringLiteral("users");
 
-class MemorySettings final : public IPluginSettingsRepository {
-public:
-    bool read(const QString &pluginId, QVariantMap &values, QString &error) override {
-        error.clear();
-        values = stored.value(pluginId);
-        return true;
-    }
-    bool replace(const QString &pluginId, const QVariantMap &values, QString &error) override {
-        error.clear();
-        stored.insert(pluginId, values);
-        return true;
-    }
-    QHash<QString, QVariantMap> stored;
-};
-
-class PlayerPlugin final : public FakePlugin {
-public:
-    PlayerPlugin() : FakePlugin(QStringLiteral("mpv")) {
-        capabilities = PluginCapability::ConnectionTest;
-        testResult = {.succeeded = false, .safeMessage = QStringLiteral("mpv executable was not found.")};
-        schema.fields = {{.key = QStringLiteral("enabled"), .type = PluginSettingType::Boolean,
-                          .label = QStringLiteral("Enabled"), .defaultValue = false},
-                         {.key = QStringLiteral("executablePath"), .type = PluginSettingType::Text,
-                          .label = QStringLiteral("Executable"), .required = true, .defaultValue = QStringLiteral("mpv")},
-                         {.key = QStringLiteral("quality"), .type = PluginSettingType::Selection,
-                          .label = QStringLiteral("Quality"), .defaultValue = QStringLiteral("auto"),
-                          .options = {{QStringLiteral("auto"), QStringLiteral("Auto")}}},
-                         {.key = QStringLiteral("seconds"), .type = PluginSettingType::Number,
-                          .label = QStringLiteral("Seconds"), .defaultValue = 180, .minimum = 30, .maximum = 3600}};
-    }
-};
-
-class AccountPlugin final : public FakePlugin {
-public:
-    AccountPlugin() : FakePlugin(QStringLiteral("stream")) {
-        schema.displayName = QStringLiteral("Stream");
-        capabilities = PluginCapability::AccountConnection;
-    }
-};
-
-class NullObserver final : public IPlaybackObserver {
-public:
-    void onSessionStarted(const PlaybackSession &, const EpisodeCandidate &) override {}
-    void onSessionUpdated(const PlaybackSessionId &, const PlaybackSnapshot &) override {}
-    void onSessionStopped(const PlaybackSessionId &, StopReason) override {}
-};
-
-PlexHttpResponse json(const QByteArray &body, const int status = 200) {
-    return {.status = status, .body = body};
-}
+PluginOptionsResult Options(const QList<PluginSettingOption> &options) {
+    return {.succeeded = true, .options = options, .safeMessage = {}};
 }
 
+const PluginOptionsResult Servers = Options({{QStringLiteral("a"), QStringLiteral("Server A")},
+                                             {QStringLiteral("b"), QStringLiteral("Server B")}});
+const PluginOptionsResult People = Options({{QStringLiteral("1"), QStringLiteral("Ana")},
+                                            {QStringLiteral("7"), QStringLiteral("Bia")}});
+}
+
+/// Runs only with fake plugins: a plugin with an account and remote options must need nothing from the controller.
 class PluginSettingsControllerTests final : public QObject {
     Q_OBJECT
 
 private slots:
     void init();
-    void listsPluginsWithCapabilities();
-    void selectedPluginExposesTypedFields();
-    void secretFieldIsMaskedAndNeverEchoed();
-    void invalidValueIsRejectedWithMessage();
-    void saveReportsMissingRequiredFields();
-    void saveAppliesSettingsAndClearsDirty();
-    void discardRestoresSavedValues();
-    void connectRunsBrowserLoginAndReportsConnected();
-    void disconnectClearsLogin();
-    void testConnectionShowsPluginResult();
-    void selectingServerStoresItsId();
-    void discardAfterSelectingServerKeepsTheSavedServer();
-    void selectingUsersUpdatesObservedUsers();
-    void messagesNeverContainTheToken();
-    void reconnectingResumesPlexPolling();
-    void genericAccountExposesStateAndName();
-    void connectUsesTheGenericAccount();
-    void cancelConnectReachesTheAccount();
-    void disconnectUsesTheGenericAccount();
-    void accountChangeNotifiesTheScreen();
-    void plexIgnoresTheGenericAccounts();
+    void listsThePluginsWithoutTheRules();
+    void stateFollowsThePlugin_data();
+    void stateFollowsThePlugin();
+    void unreadablePluginIsOffAndExplained();
+    void draftIsMarkedAsUnsavedAfterLeavingThePage();
+    void statusChangeNotifiesTheScreen();
+    void switchIsSavedAndAppliedAtOnce();
+    void failedSwitchKeepsTheRealStateAndExplains();
+    void savingAPageAppliesOnlyThatPlugin();
+    void savingTheRulesAppliesOnlyTheRules();
+    void openPluginDescribesThePage();
+    void unknownPluginDoesNotOpenAPage();
+    void accountStateHasAName_data();
+    void accountStateHasAName();
+    void accountActionsReachTheAccount();
+    void failedDisconnectIsExplained();
+    void pluginWithoutAnAccountIgnoresAccountActions();
+    void openingAPageLoadsItsOptions_data();
+    void openingAPageLoadsItsOptions();
+    void optionsWaitForTheParentField();
+    void connectingTheAccountLoadsTheOptions();
+    void losingTheAccountDropsTheOptions();
+    void changingTheParentReloadsTheDependentOptions();
+    void choosingTheSameParentLoadsNothing();
+    void lateAnswersAreIgnored_data();
+    void lateAnswersAreIgnored();
+    void failedOptionsKeepTheSavedValueAndCanBeRetried();
+    void selectingUsersAddsAndRemovesIds();
+    void savedOptionMissingFromTheListStaysSelected();
+    void discardRestoresTheServerAndItsUsers();
+    void connectionTestShowsItsResult();
+    void testResultOfAClosedPageIsDropped();
+    void controllerCanBeDestroyedBeforeTheRegistry();
 
 private:
-    std::unique_ptr<PluginSettingsController> makeController();
-    /// Also registers a plugin with a generic account and selects it.
-    std::unique_ptr<PluginSettingsController> makeAccountController();
+    std::unique_ptr<PluginSettingsController> Controller();
+    /// Opens the page of the plugin with an account and remote options.
+    std::unique_ptr<PluginSettingsController> StreamPage();
+    void Store(const QString &server, const QString &users);
+    static QVariantMap Entry(const PluginSettingsController &controller, const QString &id);
+    static QVariantMap Remote(const PluginSettingsController &controller, const QString &key);
+    /// "id" when selected and available, "id!" when selected but missing from the list.
+    static QStringList Selected(const PluginSettingsController &controller, const QString &key);
+    static PluginSettingsForm &Page(const PluginSettingsController &controller);
+    /// Answers the oldest request of the field.
+    void Answer(const QString &key, const PluginOptionsResult &result);
+    [[nodiscard]] QStringList RequestedKeys() const;
 
-    MemorySettings repository;
-    FakeSecretStore secrets;
-    FakePlexHttp http;
+    MemoryPluginSettings repository;
+    MemoryPluginSecrets secrets;
+    FakeAccount account;
+    FakeOptionsSource options;
     std::unique_ptr<PluginSettingsService> settings;
     std::unique_ptr<PluginRegistry> registry;
-    std::unique_ptr<PlexApiClient> api;
-    std::unique_ptr<PlexAuthentication> authentication;
-    PlexPlugin *plex = nullptr;
-    int applied = 0;
-    FakeAccount account;
+    FakePlugin *player = nullptr;
+    FakePlugin *stream = nullptr;
+    QStringList applied;
 };
 
 void PluginSettingsControllerTests::init() {
-    repository = MemorySettings();
-    secrets = FakeSecretStore();
-    http = FakePlexHttp();
-    applied = 0;
+    repository = MemoryPluginSettings();
+    secrets = MemoryPluginSecrets();
     account = FakeAccount();
-    settings = std::make_unique<PluginSettingsService>(repository, secrets);
+    options.requests.clear();
+    applied.clear();
     registry = std::make_unique<PluginRegistry>();
-    api = std::make_unique<PlexApiClient>(http, PlexClientIdentity{.clientIdentifier = QStringLiteral("client-1")});
-    authentication = std::make_unique<PlexAuthentication>(PlexAuthenticationDependencies{
-        .http = &http, .secrets = &secrets, .identity = {.clientIdentifier = QStringLiteral("client-1")},
-        .openUrl = [](const QUrl &) { return true; },
-        .schedule = [](int, std::function<void()> callback) { callback(); }});
-    auto plexPlugin = std::make_unique<PlexPlugin>(PlexPluginDependencies{.api = api.get(),
-                                                                           .authentication = authentication.get()});
-    plex = plexPlugin.get();
-    auto player = std::make_unique<PlayerPlugin>();
+    auto playerPlugin = std::make_unique<FakePlugin>(Player);
+    auto streamPlugin = std::make_unique<FakePlugin>(Stream);
+    player = playerPlugin.get();
+    stream = streamPlugin.get();
+    player->schema.displayName = QStringLiteral("Player");
+    player->schema.fields.first().label = QStringLiteral("Open in the player");
+    player->schema.fields.first().description = QStringLiteral("Help of the switch");
+    player->schema.fields.append({.key = QStringLiteral("path"), .type = PluginSettingType::Text,
+                                  .label = QStringLiteral("Path"), .required = true,
+                                  .defaultValue = QStringLiteral("player.exe")});
+    stream->account = &account;
+    stream->options = &options;
+    stream->schema.fields.append({.key = Server, .type = PluginSettingType::RemoteSelection,
+                                  .label = QStringLiteral("Server")});
+    stream->schema.fields.append({.key = Users, .type = PluginSettingType::RemoteMultiSelection,
+                                  .label = QStringLiteral("Users"), .dependsOn = Server});
+    QVERIFY(registry->registerPlugin(std::move(playerPlugin)));
+    QVERIFY(registry->registerPlugin(std::move(streamPlugin)));
+}
+
+std::unique_ptr<PluginSettingsController> PluginSettingsControllerTests::Controller() {
+    settings = std::make_unique<PluginSettingsService>(repository, secrets);
     QString error;
-    QVERIFY(settings->registerSchema(player->SettingsSchema(), error));
-    QVERIFY(settings->registerSchema(plex->SettingsSchema(), error));
-    QVERIFY(registry->registerPlugin(std::move(player)));
-    QVERIFY(registry->registerPlugin(std::move(plexPlugin)));
+    settings->registerSchema({.pluginId = Rules, .displayName = Rules,
+                              .fields = {{.key = QStringLiteral("seconds"), .type = PluginSettingType::Number,
+                                          .label = QStringLiteral("Seconds"), .defaultValue = 180}}}, error);
+    for (const auto *plugin : registry->plugins()) settings->registerSchema(plugin->SettingsSchema(), error);
+    return std::make_unique<PluginSettingsController>(*settings, *registry, Rules, [this](const QString &id) {
+        applied.append(id);
+        if (auto *plugin = registry->plugin(id)) {
+            plugin->SetEnabled(settings->SavedValues(id).value(PluginEnabledKey).toBool());
+        }
+    });
 }
 
-std::unique_ptr<PluginSettingsController> PluginSettingsControllerTests::makeController() {
-    return std::make_unique<PluginSettingsController>(
-        *settings, *registry, PlexAccountServices{.authentication = authentication.get(), .api = api.get(), .plugin = plex},
-        [this] { ++applied; });
+std::unique_ptr<PluginSettingsController> PluginSettingsControllerTests::StreamPage() {
+    auto controller = Controller();
+    controller->OpenPlugin(Stream);
+    return controller;
 }
 
-void PluginSettingsControllerTests::listsPluginsWithCapabilities() {
-    const auto controller = makeController();
+void PluginSettingsControllerTests::Store(const QString &server, const QString &users) {
+    repository.stored.insert(Stream, {{Server, server}, {Users, users}});
+}
+
+QVariantMap PluginSettingsControllerTests::Entry(const PluginSettingsController &controller, const QString &id) {
+    for (const auto &entry : controller.plugins()) {
+        if (entry.toMap().value(QStringLiteral("id")) == id) return entry.toMap();
+    }
+    return {};
+}
+
+QVariantMap PluginSettingsControllerTests::Remote(const PluginSettingsController &controller, const QString &key) {
+    return controller.remoteOptions().value(key).toMap();
+}
+
+QStringList PluginSettingsControllerTests::Selected(const PluginSettingsController &controller, const QString &key) {
+    QStringList result;
+    for (const auto &entry : Remote(controller, key).value(QStringLiteral("items")).toList()) {
+        const auto item = entry.toMap();
+        if (!item.value(QStringLiteral("selected")).toBool()) continue;
+        result.append(item.value(QStringLiteral("id")).toString()
+                      + (item.value(QStringLiteral("available")).toBool() ? QString() : QStringLiteral("!")));
+    }
+    return result;
+}
+
+PluginSettingsForm &PluginSettingsControllerTests::Page(const PluginSettingsController &controller) {
+    return *qobject_cast<PluginSettingsForm *>(controller.page());
+}
+
+void PluginSettingsControllerTests::Answer(const QString &key, const PluginOptionsResult &result) {
+    for (qsizetype index = 0; index < options.requests.size(); ++index) {
+        if (options.requests.at(index).key != key) continue;
+        options.requests.takeAt(index).completion(result);
+        return;
+    }
+    QFAIL("no pending request");
+}
+
+QStringList PluginSettingsControllerTests::RequestedKeys() const {
+    QStringList keys;
+    for (const auto &request : options.requests) keys.append(request.key);
+    return keys;
+}
+
+void PluginSettingsControllerTests::listsThePluginsWithoutTheRules() {
+    const auto controller = Controller();
 
     const auto plugins = controller->plugins();
 
     QCOMPARE(plugins.size(), 2);
-    const auto plexEntry = plugins.at(1).toMap();
-    QCOMPARE(plexEntry.value(QStringLiteral("id")).toString(), QStringLiteral("plex"));
-    QVERIFY(plexEntry.value(QStringLiteral("browserAuthentication")).toBool());
-    QVERIFY(plexEntry.value(QStringLiteral("userSelection")).toBool());
-    QVERIFY(!plugins.at(0).toMap().value(QStringLiteral("browserAuthentication")).toBool());
-    QCOMPARE(controller->selectedPluginId(), QStringLiteral("mpv"));
+    QCOMPARE(plugins.at(0).toMap().value(QStringLiteral("id")).toString(), Player);
+    QCOMPARE(plugins.at(0).toMap().value(QStringLiteral("displayName")).toString(), QStringLiteral("Player"));
+    QCOMPARE(plugins.at(1).toMap().value(QStringLiteral("id")).toString(), Stream);
+    QVERIFY(controller->openPlugin().isEmpty());
+    QCOMPARE(qobject_cast<PluginSettingsForm *>(controller->rules())->fields().size(), 1);
 }
 
-void PluginSettingsControllerTests::selectedPluginExposesTypedFields() {
-    const auto controller = makeController();
-
-    const auto fields = controller->fields();
-
-    QCOMPARE(fields.size(), 4);
-    const auto enabled = fields.at(0).toMap();
-    QCOMPARE(enabled.value(QStringLiteral("type")).toString(), QStringLiteral("boolean"));
-    QCOMPARE(enabled.value(QStringLiteral("value")).toBool(), false);
-    const auto executable = fields.at(1).toMap();
-    QCOMPARE(executable.value(QStringLiteral("type")).toString(), QStringLiteral("text"));
-    QVERIFY(executable.value(QStringLiteral("required")).toBool());
-    QCOMPARE(executable.value(QStringLiteral("value")).toString(), QStringLiteral("mpv"));
-    const auto quality = fields.at(2).toMap();
-    QCOMPARE(quality.value(QStringLiteral("type")).toString(), QStringLiteral("selection"));
-    QCOMPARE(quality.value(QStringLiteral("options")).toList().size(), 1);
-    const auto seconds = fields.at(3).toMap();
-    QCOMPARE(seconds.value(QStringLiteral("type")).toString(), QStringLiteral("number"));
-    QCOMPARE(seconds.value(QStringLiteral("minimum")).toDouble(), 30.0);
-    QCOMPARE(seconds.value(QStringLiteral("maximum")).toDouble(), 3600.0);
+void PluginSettingsControllerTests::stateFollowsThePlugin_data() {
+    QTest::addColumn<bool>("enabled");
+    QTest::addColumn<PluginStatusKind>("kind");
+    QTest::addColumn<QString>("state");
+    QTest::newRow("off") << false << PluginStatusKind::Unavailable << "off";
+    QTest::newRow("ready") << true << PluginStatusKind::Ready << "ready";
+    QTest::newRow("connecting") << true << PluginStatusKind::Connecting << "connecting";
+    QTest::newRow("action") << true << PluginStatusKind::ActionNeeded << "actionNeeded";
+    QTest::newRow("unavailable") << true << PluginStatusKind::Unavailable << "unavailable";
 }
 
-void PluginSettingsControllerTests::secretFieldIsMaskedAndNeverEchoed() {
-    secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = Token;
-    QString error;
-    PluginSettingsSchema schema = plex->SettingsSchema();
-    schema.pluginId = QStringLiteral("secretive");
-    schema.fields = {{.key = QStringLiteral("apiKey"), .type = PluginSettingType::Secret, .label = QStringLiteral("Key")}};
-    QVERIFY(settings->registerSchema(schema, error));
-    const auto controller = makeController();
-    controller->SelectPlugin(QStringLiteral("secretive"));
+void PluginSettingsControllerTests::stateFollowsThePlugin() {
+    QFETCH(bool, enabled);
+    QFETCH(PluginStatusKind, kind);
+    QFETCH(QString, state);
+    const auto controller = Controller();
+    player->enabled = enabled;
+    player->status = {kind, QStringLiteral("Reason")};
 
-    QVERIFY(controller->SetValue(QStringLiteral("apiKey"), QStringLiteral("typed-secret")));
+    const auto entry = Entry(*controller, Player);
 
-    const auto field = controller->fields().first().toMap();
-    QCOMPARE(field.value(QStringLiteral("type")).toString(), QStringLiteral("secret"));
-    QCOMPARE(field.value(QStringLiteral("value")).toString(), PluginSettingsService::secretMask());
-    QVERIFY(field.value(QStringLiteral("hasSecret")).toBool());
-    QVERIFY(!controller->fields().isEmpty());
-    for (const auto &entry : controller->fields()) {
-        for (const auto &value : entry.toMap()) QVERIFY(value.toString() != QStringLiteral("typed-secret"));
-    }
+    QCOMPARE(entry.value(QStringLiteral("enabled")).toBool(), enabled);
+    QCOMPARE(entry.value(QStringLiteral("state")).toString(), state);
+    // The last failure of a plugin that is off is not a problem to show.
+    QCOMPARE(entry.value(QStringLiteral("statusText")).toString() == QStringLiteral("Reason"), enabled);
+    QVERIFY(!entry.value(QStringLiteral("statusText")).toString().isEmpty());
 }
 
-void PluginSettingsControllerTests::invalidValueIsRejectedWithMessage() {
-    const auto controller = makeController();
+void PluginSettingsControllerTests::unreadablePluginIsOffAndExplained() {
+    repository.unreadable = {Stream};
+    stream->enabled = false;
+    const auto controller = StreamPage();
 
-    QVERIFY(!controller->SetValue(QStringLiteral("seconds"), 5));
+    const auto entry = Entry(*controller, Stream);
 
-    QVERIFY(!controller->errorMessage().isEmpty());
-    QVERIFY(!controller->dirty());
+    QVERIFY(!entry.value(QStringLiteral("readable")).toBool());
+    QCOMPARE(entry.value(QStringLiteral("state")).toString(), QStringLiteral("off"));
+    QVERIFY(entry.value(QStringLiteral("statusText")).toString()
+            != [&] { player->enabled = false; return Entry(*controller, Player); }().value(QStringLiteral("statusText")).toString());
+    QVERIFY(!controller->SetEnabled(Stream, true));
+    QVERIFY(applied.isEmpty());
+    QVERIFY(options.requests.isEmpty());
+    QVERIFY(controller->remoteOptions().isEmpty());
+    QVERIFY(Entry(*controller, Player).value(QStringLiteral("readable")).toBool());
 }
 
-void PluginSettingsControllerTests::saveReportsMissingRequiredFields() {
-    const auto controller = makeController();
-    QVERIFY(controller->SetValue(QStringLiteral("executablePath"), QStringLiteral("  ")));
+void PluginSettingsControllerTests::draftIsMarkedAsUnsavedAfterLeavingThePage() {
+    const auto controller = Controller();
+    controller->OpenPlugin(Player);
+    QVERIFY(Page(*controller).SetValue(QStringLiteral("path"), QStringLiteral("other.exe")));
 
-    QVERIFY(!controller->Save());
+    controller->ClosePlugin();
 
-    QVERIFY(controller->errorMessage().contains(QStringLiteral("executablePath")));
-    QVERIFY(controller->dirty());
-    QCOMPARE(applied, 0);
+    QVERIFY(controller->openPlugin().isEmpty());
+    QVERIFY(Entry(*controller, Player).value(QStringLiteral("unsaved")).toBool());
+    QVERIFY(!Entry(*controller, Stream).value(QStringLiteral("unsaved")).toBool());
 }
 
-void PluginSettingsControllerTests::saveAppliesSettingsAndClearsDirty() {
-    const auto controller = makeController();
+void PluginSettingsControllerTests::statusChangeNotifiesTheScreen() {
+    const auto controller = Controller();
     QSignalSpy changed(controller.get(), &PluginSettingsController::changed);
-    QVERIFY(controller->SetValue(QStringLiteral("enabled"), true));
-    QVERIFY(controller->dirty());
 
-    QVERIFY(controller->Save());
+    player->ReportStatus({PluginStatusKind::Unavailable, QStringLiteral("Down")});
 
-    QVERIFY(!controller->dirty());
-    QCOMPARE(applied, 1);
-    QVERIFY(repository.stored.value(QStringLiteral("mpv")).value(QStringLiteral("enabled")).toBool());
-    QVERIFY(!controller->statusMessage().isEmpty());
-    QVERIFY(changed.count() >= 2);
+    QCOMPARE(changed.count(), 1);
 }
 
-void PluginSettingsControllerTests::discardRestoresSavedValues() {
-    const auto controller = makeController();
-    QVERIFY(controller->SetValue(QStringLiteral("enabled"), true));
+void PluginSettingsControllerTests::switchIsSavedAndAppliedAtOnce() {
+    const auto controller = Controller();
+    controller->OpenPlugin(Player);
+    QVERIFY(Page(*controller).SetValue(QStringLiteral("path"), QStringLiteral("other.exe")));
 
-    controller->Discard();
+    QVERIFY(controller->SetEnabled(Player, false));
 
-    QVERIFY(!controller->dirty());
-    QCOMPARE(controller->fields().at(0).toMap().value(QStringLiteral("value")).toBool(), false);
+    QCOMPARE(applied, QStringList{Player});
+    QCOMPARE(repository.stored.value(Player).value(PluginEnabledKey), QVariant(false));
+    QVERIFY(repository.stored.value(Player).value(QStringLiteral("path")) != QStringLiteral("other.exe"));
+    QVERIFY(Page(*controller).dirty());
+    QVERIFY(!controller->openPlugin().value(QStringLiteral("enabled")).toBool());
 }
 
-void PluginSettingsControllerTests::connectRunsBrowserLoginAndReportsConnected() {
-    http.route(QStringLiteral("POST https://plex.tv/api/v2/pins"), json(R"({"id":7,"code":"c","expiresIn":60})", 201));
-    http.route(QStringLiteral("GET https://plex.tv/api/v2/pins/7"),
-               json(QStringLiteral(R"({"id":7,"authToken":"%1"})").arg(Token).toUtf8()));
-    const auto controller = makeController();
-    controller->SelectPlugin(QStringLiteral("plex"));
-    QCOMPARE(controller->connectionState(), QStringLiteral("disconnected"));
+void PluginSettingsControllerTests::failedSwitchKeepsTheRealStateAndExplains() {
+    const auto controller = Controller();
+    repository.failWrites = true;
+    QSignalSpy changed(controller.get(), &PluginSettingsController::changed);
 
-    controller->Connect();
+    QVERIFY(!controller->SetEnabled(Player, false));
 
-    QCOMPARE(controller->connectionState(), QStringLiteral("connected"));
-    QVERIFY(controller->errorMessage().isEmpty());
+    QVERIFY(Entry(*controller, Player).value(QStringLiteral("enabled")).toBool());
+    QVERIFY(!Entry(*controller, Player).value(QStringLiteral("error")).toString().isEmpty());
+    QVERIFY(Entry(*controller, Stream).value(QStringLiteral("error")).toString().isEmpty());
+    QVERIFY(applied.isEmpty());
+    QVERIFY(changed.count() > 0);
+
+    repository.failWrites = false;
+    QVERIFY(controller->SetEnabled(Player, false));
+    QVERIFY(Entry(*controller, Player).value(QStringLiteral("error")).toString().isEmpty());
 }
 
-void PluginSettingsControllerTests::disconnectClearsLogin() {
-    secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = Token;
-    const auto controller = makeController();
-    controller->SelectPlugin(QStringLiteral("plex"));
-    QCOMPARE(controller->connectionState(), QStringLiteral("connected"));
+void PluginSettingsControllerTests::savingAPageAppliesOnlyThatPlugin() {
+    const auto controller = Controller();
+    controller->OpenPlugin(Player);
+    QVERIFY(Page(*controller).SetValue(QStringLiteral("path"), QStringLiteral("other.exe")));
 
-    controller->Disconnect();
+    QVERIFY(Page(*controller).Save());
 
-    QCOMPARE(controller->connectionState(), QStringLiteral("disconnected"));
-    QVERIFY(!secrets.hasSecret(QStringLiteral("plex"), QStringLiteral("token")));
+    QCOMPARE(applied, QStringList{Player});
+    QVERIFY(!Entry(*controller, Player).value(QStringLiteral("unsaved")).toBool());
 }
 
-void PluginSettingsControllerTests::testConnectionShowsPluginResult() {
-    const auto controller = makeController();
+void PluginSettingsControllerTests::savingTheRulesAppliesOnlyTheRules() {
+    const auto controller = Controller();
+    auto *rules = qobject_cast<PluginSettingsForm *>(controller->rules());
+    QVERIFY(rules->SetValue(QStringLiteral("seconds"), 200));
 
-    controller->TestConnection();
+    QVERIFY(rules->Save());
 
-    QCOMPARE(controller->errorMessage(), QStringLiteral("mpv executable was not found."));
+    QCOMPARE(applied, QStringList{Rules});
 }
 
-void PluginSettingsControllerTests::selectingServerStoresItsId() {
-    secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = Token;
-    http.route(QStringLiteral("GET https://clients.plex.tv/api/v2/resources"),
-               json(PlexFixture(QStringLiteral("plex-resources.json"))));
-    const auto controller = makeController();
-    controller->SelectPlugin(QStringLiteral("plex"));
+void PluginSettingsControllerTests::openPluginDescribesThePage() {
+    const auto controller = Controller();
+    controller->OpenPlugin(Player);
 
-    controller->LoadServers();
-    QCOMPARE(controller->servers().size(), 2);
-    controller->SelectServer(QStringLiteral("server-abc"));
+    const auto page = controller->openPlugin();
+    QCOMPARE(page.value(QStringLiteral("id")).toString(), Player);
+    QCOMPARE(page.value(QStringLiteral("enabledLabel")).toString(), QStringLiteral("Open in the player"));
+    QCOMPARE(page.value(QStringLiteral("enabledDescription")).toString(), QStringLiteral("Help of the switch"));
+    QCOMPARE(page.value(QStringLiteral("hasAccount")), QVariant(false));
+    QCOMPARE(Page(*controller).schemaId(), Player);
 
-    // Only Save applies it: the plugin keeps observing the saved server until then.
-    QVERIFY(!plex->server().has_value());
-    QVERIFY(controller->dirty());
-    QVERIFY(controller->Save());
-    QCOMPARE(repository.stored.value(QStringLiteral("plex")).value(QStringLiteral("serverId")).toString(),
-             QStringLiteral("server-abc"));
-    QVERIFY(controller->servers().at(0).toMap().value(QStringLiteral("selected")).toBool());
+    controller->OpenPlugin(Stream);
+    QCOMPARE(controller->openPlugin().value(QStringLiteral("hasAccount")), QVariant(true));
 }
 
-void PluginSettingsControllerTests::discardAfterSelectingServerKeepsTheSavedServer() {
-    secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = Token;
-    http.route(QStringLiteral("GET https://clients.plex.tv/api/v2/resources"),
-               json(PlexFixture(QStringLiteral("plex-resources.json"))));
-    const auto controller = makeController();
-    controller->SelectPlugin(QStringLiteral("plex"));
-    controller->LoadServers();
-    controller->SelectServer(QStringLiteral("server-abc"));
+void PluginSettingsControllerTests::unknownPluginDoesNotOpenAPage() {
+    const auto controller = Controller();
 
-    controller->Discard();
+    controller->OpenPlugin(Rules);
 
-    QVERIFY(!plex->server().has_value());
-    QVERIFY(settings->values(QStringLiteral("plex")).value(QStringLiteral("serverId")).toString().isEmpty());
-    for (const auto &server : controller->servers()) {
-        QVERIFY(!server.toMap().value(QStringLiteral("selected")).toBool());
-    }
+    QVERIFY(controller->openPlugin().isEmpty());
 }
 
-void PluginSettingsControllerTests::selectingUsersUpdatesObservedUsers() {
-    secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = Token;
-    http.route(QStringLiteral("GET https://clients.plex.tv/api/v2/resources"),
-               json(PlexFixture(QStringLiteral("plex-resources.json"))));
-    http.route(QStringLiteral("GET ") + ServerUri + QStringLiteral("/accounts"), json(PlexFixture(QStringLiteral("plex-users.json"))));
-    const auto controller = makeController();
-    controller->SelectPlugin(QStringLiteral("plex"));
-    controller->LoadServers();
-    controller->SelectServer(QStringLiteral("server-abc"));
-
-    controller->LoadUsers();
-    QCOMPARE(controller->users().size(), 2);
-    controller->SetUserSelected(QStringLiteral("7"), true);
-    controller->SetUserSelected(QStringLiteral("1"), true);
-    controller->SetUserSelected(QStringLiteral("1"), false);
-
-    QCOMPARE(settings->values(QStringLiteral("plex")).value(QStringLiteral("selectedUsers")).toString(), QStringLiteral("7"));
-    QVERIFY(!controller->users().at(0).toMap().value(QStringLiteral("selected")).toBool());
-    QVERIFY(controller->users().at(1).toMap().value(QStringLiteral("selected")).toBool());
+void PluginSettingsControllerTests::accountStateHasAName_data() {
+    QTest::addColumn<PluginAccountState>("state");
+    QTest::newRow("disconnected") << PluginAccountState::Disconnected;
+    QTest::newRow("connecting") << PluginAccountState::Connecting;
+    QTest::newRow("connected") << PluginAccountState::Connected;
+    QTest::newRow("needsLogin") << PluginAccountState::NeedsLogin;
+    QTest::newRow("unavailable") << PluginAccountState::Unavailable;
 }
 
-void PluginSettingsControllerTests::messagesNeverContainTheToken() {
-    http.route(QStringLiteral("POST https://plex.tv/api/v2/pins"), json(R"({"id":7,"code":"c","expiresIn":60})", 201));
-    http.route(QStringLiteral("GET https://plex.tv/api/v2/pins/7"),
-               json(QStringLiteral(R"({"id":7,"authToken":"%1"})").arg(Token).toUtf8()));
-    http.route(QStringLiteral("GET https://clients.plex.tv/api/v2/resources"), json({}, 401));
-    LogCapture logs;
-    const auto controller = makeController();
-    controller->SelectPlugin(QStringLiteral("plex"));
+void PluginSettingsControllerTests::accountStateHasAName() {
+    QFETCH(PluginAccountState, state);
+    account.currentState = state;
+    const auto controller = StreamPage();
 
-    controller->Connect();
-    controller->TestConnection();
-    controller->LoadServers();
-
-    QVERIFY(!controller->statusMessage().contains(Token));
-    QVERIFY(!controller->errorMessage().contains(Token));
-    for (const auto &field : controller->fields()) {
-        for (const auto &value : field.toMap()) QVERIFY(!value.toString().contains(Token));
-    }
-    QVERIFY(!logs.contains(Token));
-}
-
-void PluginSettingsControllerTests::reconnectingResumesPlexPolling() {
-    secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = Token;
-    http.route(QStringLiteral("POST https://plex.tv/api/v2/pins"), json(R"({"id":7,"code":"c","expiresIn":60})", 201));
-    http.route(QStringLiteral("GET https://plex.tv/api/v2/pins/7"),
-               json(QStringLiteral(R"({"id":7,"authToken":"%1"})").arg(Token).toUtf8()));
-    NullObserver observer;
-    plex->Observe(observer);
-    const auto controller = makeController();
-    controller->SelectPlugin(QStringLiteral("plex"));
-    controller->Disconnect();
-    QVERIFY(!plex->isPolling());
-
-    controller->Connect();
-
-    QCOMPARE(controller->connectionState(), QStringLiteral("connected"));
-    QVERIFY(plex->isPolling());
-}
-
-std::unique_ptr<PluginSettingsController> PluginSettingsControllerTests::makeAccountController() {
-    auto plugin = std::make_unique<AccountPlugin>();
-    QString error;
-    settings->registerSchema(plugin->SettingsSchema(), error);
-    registry->registerPlugin(std::move(plugin));
-    auto controller = makeController();
-    controller->SetAccounts({{QStringLiteral("stream"), &account}});
-    controller->SelectPlugin(QStringLiteral("stream"));
-    return controller;
-}
-
-void PluginSettingsControllerTests::genericAccountExposesStateAndName() {
-    const auto controller = makeAccountController();
-    QVERIFY(controller->plugins().at(2).toMap().value(QStringLiteral("accountConnection")).toBool());
-    QVERIFY(!controller->plugins().at(1).toMap().value(QStringLiteral("accountConnection")).toBool());
-
-    const QList<QPair<PluginAccountState, QString>> states{
-        {PluginAccountState::Disconnected, QStringLiteral("disconnected")},
-        {PluginAccountState::Connecting, QStringLiteral("connecting")},
-        {PluginAccountState::Connected, QStringLiteral("connected")},
-        {PluginAccountState::NeedsLogin, QStringLiteral("needsLogin")},
-        {PluginAccountState::Unavailable, QStringLiteral("unavailable")}};
-    for (const auto &[state, name] : states) {
-        account.currentState = state;
-        QCOMPARE(controller->accountState(), name);
-    }
+    QCOMPARE(controller->accountState(), QString::fromLatin1(QTest::currentDataTag()));
     QCOMPARE(controller->accountName(), QStringLiteral("Ana"));
     QCOMPARE(controller->accountMessage(), QStringLiteral("Reason"));
+}
 
-    controller->SelectPlugin(QStringLiteral("mpv"));
+void PluginSettingsControllerTests::accountActionsReachTheAccount() {
+    const auto controller = StreamPage();
+
+    controller->Connect();
+    controller->CancelConnect();
+    controller->Disconnect();
+
+    QCOMPARE(account.calls, (QStringList{QStringLiteral("connect"), QStringLiteral("cancel"), QStringLiteral("disconnect")}));
+    QVERIFY(!Page(*controller).statusMessage().isEmpty());
+}
+
+void PluginSettingsControllerTests::failedDisconnectIsExplained() {
+    const auto controller = StreamPage();
+    account.disconnectError = QStringLiteral("store-unavailable");
+
+    controller->Disconnect();
+
+    QCOMPARE(Page(*controller).errorMessage(), QStringLiteral("store-unavailable"));
+    QVERIFY(Page(*controller).statusMessage().isEmpty());
+}
+
+void PluginSettingsControllerTests::pluginWithoutAnAccountIgnoresAccountActions() {
+    const auto controller = Controller();
+    controller->OpenPlugin(Player);
+
+    controller->Connect();
+    controller->CancelConnect();
+    controller->Disconnect();
+
     QCOMPARE(controller->accountState(), QStringLiteral("disconnected"));
     QVERIFY(controller->accountName().isEmpty());
+    QVERIFY(Page(*controller).statusMessage().isEmpty());
 }
 
-void PluginSettingsControllerTests::connectUsesTheGenericAccount() {
-    const auto controller = makeAccountController();
-    controller->Connect();
-
-    QCOMPARE(account.calls, QStringList{QStringLiteral("connect")});
+void PluginSettingsControllerTests::openingAPageLoadsItsOptions_data() {
+    QTest::addColumn<bool>("hasAccount");
+    QTest::addColumn<PluginAccountState>("state");
+    QTest::addColumn<bool>("loads");
+    QTest::newRow("connected") << true << PluginAccountState::Connected << true;
+    QTest::newRow("unavailable") << true << PluginAccountState::Unavailable << true;
+    QTest::newRow("no account") << false << PluginAccountState::Disconnected << true;
+    QTest::newRow("disconnected") << true << PluginAccountState::Disconnected << false;
+    QTest::newRow("connecting") << true << PluginAccountState::Connecting << false;
+    QTest::newRow("needs login") << true << PluginAccountState::NeedsLogin << false;
 }
 
-void PluginSettingsControllerTests::cancelConnectReachesTheAccount() {
-    const auto controller = makeAccountController();
-    controller->CancelConnect();
+void PluginSettingsControllerTests::openingAPageLoadsItsOptions() {
+    QFETCH(bool, hasAccount);
+    QFETCH(PluginAccountState, state);
+    QFETCH(bool, loads);
+    Store(QStringLiteral("a"), QStringLiteral("1"));
+    account.currentState = state;
+    if (!hasAccount) stream->account = nullptr;
 
-    QCOMPARE(account.calls, QStringList{QStringLiteral("cancel")});
+    const auto controller = StreamPage();
+
+    QCOMPARE(RequestedKeys(), loads ? QStringList({Server, Users}) : QStringList());
+    QCOMPARE(Remote(*controller, Server).value(QStringLiteral("state")).toString(),
+             loads ? QStringLiteral("loading") : QStringLiteral("waiting"));
+    if (!loads) {
+        QVERIFY(!Remote(*controller, Server).value(QStringLiteral("message")).toString().isEmpty());
+        return;
+    }
+    QCOMPARE(options.requests.last().values.value(Server).toString(), QStringLiteral("a"));
+    Answer(Server, Servers);
+    Answer(Users, People);
+    QCOMPARE(Remote(*controller, Server).value(QStringLiteral("state")).toString(), QStringLiteral("ready"));
+    QCOMPARE(Remote(*controller, Users).value(QStringLiteral("items")).toList().size(), 2);
+    QCOMPARE(Selected(*controller, Server), QStringList{QStringLiteral("a")});
+    QCOMPARE(Selected(*controller, Users), QStringList{QStringLiteral("1")});
 }
 
-void PluginSettingsControllerTests::disconnectUsesTheGenericAccount() {
-    const auto controller = makeAccountController();
-    controller->Disconnect();
-    QCOMPARE(account.calls, QStringList{QStringLiteral("disconnect")});
-    QVERIFY(controller->errorMessage().isEmpty());
-    QVERIFY(!controller->statusMessage().isEmpty());
+void PluginSettingsControllerTests::optionsWaitForTheParentField() {
+    const auto controller = StreamPage();
 
-    account.disconnectError = QStringLiteral("store-unavailable");
-    controller->Disconnect();
-    QCOMPARE(controller->errorMessage(), QStringLiteral("store-unavailable"));
-    QVERIFY(controller->statusMessage().isEmpty());
+    QCOMPARE(RequestedKeys(), QStringList{Server});
+    QCOMPARE(Remote(*controller, Users).value(QStringLiteral("state")).toString(), QStringLiteral("waiting"));
+    QVERIFY(Remote(*controller, Users).value(QStringLiteral("message")).toString().contains(QStringLiteral("Server")));
 }
 
-void PluginSettingsControllerTests::accountChangeNotifiesTheScreen() {
-    auto controller = makeAccountController();
-    QSignalSpy changes(controller.get(), &PluginSettingsController::changed);
-    account.changed();
-    QCOMPARE(changes.count(), 1);
+void PluginSettingsControllerTests::connectingTheAccountLoadsTheOptions() {
+    account.currentState = PluginAccountState::Connecting;
+    const auto controller = StreamPage();
+    QVERIFY(options.requests.isEmpty());
 
-    // The account may outlive the screen.
+    account.currentState = PluginAccountState::Connected;
+    stream->ReportStatus({});
+    stream->ReportStatus({});
+
+    QCOMPARE(RequestedKeys(), QStringList{Server});
+}
+
+void PluginSettingsControllerTests::losingTheAccountDropsTheOptions() {
+    const auto controller = StreamPage();
+    Answer(Server, Servers);
+
+    account.currentState = PluginAccountState::Disconnected;
+    stream->ReportStatus({});
+
+    QCOMPARE(Remote(*controller, Server).value(QStringLiteral("state")).toString(), QStringLiteral("waiting"));
+    QVERIFY(Remote(*controller, Server).value(QStringLiteral("items")).toList().isEmpty());
+}
+
+void PluginSettingsControllerTests::changingTheParentReloadsTheDependentOptions() {
+    Store(QStringLiteral("a"), QStringLiteral("1"));
+    const auto controller = StreamPage();
+    Answer(Server, Servers);
+    Answer(Users, People);
+
+    controller->SetOptionSelected(Server, QStringLiteral("b"), true);
+
+    QCOMPARE(RequestedKeys(), QStringList{Users});
+    QCOMPARE(options.requests.first().values.value(Server).toString(), QStringLiteral("b"));
+    QCOMPARE(Selected(*controller, Server), QStringList{QStringLiteral("b")});
+    Answer(Users, People);
+    QVERIFY(Selected(*controller, Users).isEmpty());
+    QVERIFY(Page(*controller).dirty());
+    QVERIFY(applied.isEmpty());
+}
+
+void PluginSettingsControllerTests::choosingTheSameParentLoadsNothing() {
+    Store(QStringLiteral("a"), QStringLiteral("1"));
+    const auto controller = StreamPage();
+    Answer(Server, Servers);
+    Answer(Users, People);
+
+    controller->SetOptionSelected(Server, QStringLiteral("a"), true);
+
+    QVERIFY(options.requests.isEmpty());
+    QCOMPARE(Selected(*controller, Users), QStringList{QStringLiteral("1")});
+}
+
+void PluginSettingsControllerTests::lateAnswersAreIgnored_data() {
+    QTest::addColumn<QString>("meanwhile");
+    for (const auto *row : {"page closed", "other plugin", "same page reopened", "parent changed", "destroyed"}) {
+        QTest::newRow(row) << QString::fromLatin1(row);
+    }
+}
+
+void PluginSettingsControllerTests::lateAnswersAreIgnored() {
+    QFETCH(QString, meanwhile);
+    Store(QStringLiteral("a"), QStringLiteral("1"));
+    auto controller = StreamPage();
+    const auto late = options.requests.last();
+    QCOMPARE(late.key, Users);
+    if (meanwhile == QStringLiteral("page closed")) controller->ClosePlugin();
+    if (meanwhile == QStringLiteral("other plugin")) controller->OpenPlugin(Player);
+    if (meanwhile == QStringLiteral("same page reopened")) controller->OpenPlugin(Stream);
+    if (meanwhile == QStringLiteral("parent changed")) controller->SetOptionSelected(Server, QStringLiteral("b"), true);
+    if (meanwhile == QStringLiteral("destroyed")) controller.reset();
+
+    late.completion(People);
+
+    if (controller) {
+        QVERIFY(Remote(*controller, Users).value(QStringLiteral("state")).toString() != QStringLiteral("ready"));
+        QVERIFY(Page(*controller).errorMessage().isEmpty());
+    }
+}
+
+void PluginSettingsControllerTests::failedOptionsKeepTheSavedValueAndCanBeRetried() {
+    Store(QStringLiteral("a"), QStringLiteral("1"));
+    const auto controller = StreamPage();
+
+    Answer(Server, {.succeeded = false, .options = {}, .safeMessage = QStringLiteral("Service is down")});
+
+    QCOMPARE(Remote(*controller, Server).value(QStringLiteral("state")).toString(), QStringLiteral("failed"));
+    QCOMPARE(Remote(*controller, Server).value(QStringLiteral("message")).toString(), QStringLiteral("Service is down"));
+    QCOMPARE(settings->values(Stream).value(Server).toString(), QStringLiteral("a"));
+    QVERIFY(!Page(*controller).dirty());
+
+    controller->LoadOptions(Server);
+    Answer(Server, Servers);
+    QCOMPARE(Selected(*controller, Server), QStringList{QStringLiteral("a")});
+}
+
+void PluginSettingsControllerTests::selectingUsersAddsAndRemovesIds() {
+    Store(QStringLiteral("a"), {});
+    const auto controller = StreamPage();
+    Answer(Users, People);
+
+    controller->SetOptionSelected(Users, QStringLiteral("7"), true);
+    controller->SetOptionSelected(Users, QStringLiteral("1"), true);
+    controller->SetOptionSelected(Users, QStringLiteral("1"), true);
+    QCOMPARE(settings->values(Stream).value(Users).toString(), QStringLiteral("7,1"));
+
+    controller->SetOptionSelected(Users, QStringLiteral("7"), false);
+    QCOMPARE(Selected(*controller, Users), QStringList{QStringLiteral("1")});
+}
+
+void PluginSettingsControllerTests::savedOptionMissingFromTheListStaysSelected() {
+    Store(QStringLiteral("old"), QStringLiteral("99"));
+    const auto controller = StreamPage();
+    Answer(Server, Servers);
+    Answer(Users, People);
+    QCOMPARE(Selected(*controller, Server), QStringList{QStringLiteral("old!")});
+    QCOMPARE(Selected(*controller, Users), QStringList{QStringLiteral("99!")});
+
+    controller->SetOptionSelected(Users, QStringLiteral("1"), true);
+
+    QCOMPARE(settings->values(Stream).value(Users).toString(), QStringLiteral("99,1"));
+    controller->SetOptionSelected(Users, QStringLiteral("99"), false);
+    QCOMPARE(Selected(*controller, Users), QStringList{QStringLiteral("1")});
+}
+
+void PluginSettingsControllerTests::discardRestoresTheServerAndItsUsers() {
+    Store(QStringLiteral("a"), QStringLiteral("1"));
+    const auto controller = StreamPage();
+    Answer(Server, Servers);
+    Answer(Users, People);
+    controller->SetOptionSelected(Server, QStringLiteral("b"), true);
+    options.requests.clear();
+
+    Page(*controller).Discard();
+
+    QCOMPARE(Selected(*controller, Server), QStringList{QStringLiteral("a")});
+    QCOMPARE(RequestedKeys(), QStringList{Users});
+    QCOMPARE(options.requests.first().values.value(Server).toString(), QStringLiteral("a"));
+    Answer(Users, People);
+    QCOMPARE(Selected(*controller, Users), QStringList{QStringLiteral("1")});
+}
+
+void PluginSettingsControllerTests::connectionTestShowsItsResult() {
+    const auto controller = Controller();
+    controller->OpenPlugin(Player);
+    player->testResult = {.succeeded = false, .safeMessage = QStringLiteral("not found")};
+    controller->TestConnection();
+    QCOMPARE(Page(*controller).errorMessage(), QStringLiteral("not found"));
+
+    player->testResult = {.succeeded = true, .safeMessage = QStringLiteral("fine")};
+    controller->TestConnection();
+
+    QCOMPARE(Page(*controller).statusMessage(), QStringLiteral("fine"));
+    QVERIFY(Page(*controller).errorMessage().isEmpty());
+    QVERIFY(!controller->busy());
+}
+
+void PluginSettingsControllerTests::testResultOfAClosedPageIsDropped() {
+    const auto controller = Controller();
+    player->holdTests = true;
+    controller->OpenPlugin(Player);
+    controller->TestConnection();
+    QVERIFY(controller->busy());
+
+    controller->OpenPlugin(Stream);
+    QVERIFY(!controller->busy());
+    player->heldTests.takeFirst()({.succeeded = false, .safeMessage = QStringLiteral("late")});
+
+    QVERIFY(Page(*controller).errorMessage().isEmpty());
+}
+
+void PluginSettingsControllerTests::controllerCanBeDestroyedBeforeTheRegistry() {
+    player->holdTests = true;
+    auto controller = Controller();
+    controller->OpenPlugin(Player);
+    controller->TestConnection();
+
     controller.reset();
-    account.changed();
-}
 
-void PluginSettingsControllerTests::plexIgnoresTheGenericAccounts() {
-    const auto controller = makeAccountController();
-    controller->SelectPlugin(QStringLiteral("plex"));
-    http.route(QStringLiteral("POST https://plex.tv/api/v2/pins"), json(R"({"id":7,"code":"c","expiresIn":60})", 201));
-    http.route(QStringLiteral("GET https://plex.tv/api/v2/pins/7"),
-               json(QStringLiteral(R"({"id":7,"authToken":"%1"})").arg(Token).toUtf8()));
-    controller->Connect();
-
-    QVERIFY(account.calls.isEmpty());
-    QCOMPARE(controller->connectionState(), QStringLiteral("connected"));
-    controller->Disconnect();
-    QVERIFY(account.calls.isEmpty());
+    player->ReportStatus({PluginStatusKind::Unavailable, QStringLiteral("Down")});
+    player->heldTests.takeFirst()({.succeeded = true, .safeMessage = QStringLiteral("late")});
 }
 
 QTEST_MAIN(PluginSettingsControllerTests)

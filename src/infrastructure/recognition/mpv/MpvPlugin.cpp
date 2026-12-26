@@ -54,10 +54,6 @@ QString MpvPlugin::DisplayName() const {
     return QStringLiteral("mpv");
 }
 
-PluginCapabilities MpvPlugin::Capabilities() const {
-    return PluginCapability::ConnectionTest;
-}
-
 PluginSettingsSchema MpvPlugin::SettingsSchema() const {
     return {.pluginId = PluginId,
             .displayName = DisplayName(),

@@ -8,12 +8,28 @@ ColumnLayout {
     id: fieldRoot
 
     property var field: ({})
+    /// PluginSettingsForm of the field.
     property var controller
+    /// PluginSettingsController; only for fields whose options come from the plugin's service.
+    property var optionsController: null
 
     readonly property Theme theme: Theme {}
 
     spacing: 5
     Layout.fillWidth: true
+
+    // Typing or stepping breaks the bindings below, so the inputs follow the field again on every change of it.
+    function showValue() {
+        if (field.type === "text") textInput.text = field.value || ""
+        if (field.type === "number") {
+            numberInput.from = field.minimum || 0
+            numberInput.to = field.maximum || 1000000
+            numberInput.value = Number(field.value)
+        }
+        if (field.type === "secret") secretInput.text = ""
+    }
+    onFieldChanged: showValue()
+    Component.onCompleted: showValue()
 
     RowLayout {
         Layout.fillWidth: true
@@ -42,18 +58,17 @@ ColumnLayout {
     }
 
     AppTextField {
+        id: textInput
+        objectName: "textInput"
         visible: fieldRoot.field.type === "text"
         Layout.fillWidth: true
-        text: fieldRoot.field.type === "text" ? (fieldRoot.field.value || "") : ""
         onEditingFinished: if (text !== fieldRoot.field.value) fieldRoot.controller.SetValue(fieldRoot.field.key, text)
         Accessible.name: fieldRoot.field.label
     }
 
     AppSpinBox {
+        id: numberInput
         visible: fieldRoot.field.type === "number"
-        from: fieldRoot.field.minimum || 0
-        to: fieldRoot.field.maximum || 1000000
-        value: fieldRoot.field.type === "number" ? Number(fieldRoot.field.value) : 0
         editable: true
         onValueModified: fieldRoot.controller.SetValue(fieldRoot.field.key, value)
         Accessible.name: fieldRoot.field.label
@@ -90,6 +105,17 @@ ColumnLayout {
             text: qsTr("Remover")
             variant: "flat"
             onClicked: fieldRoot.controller.ClearSecret(fieldRoot.field.key)
+        }
+    }
+
+    Loader {
+        active: fieldRoot.optionsController !== null && (fieldRoot.field.type === "remoteSelection"
+                                                          || fieldRoot.field.type === "remoteMultiSelection")
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: PluginRemoteOptions {
+            field: fieldRoot.field
+            controller: fieldRoot.optionsController
         }
     }
 }

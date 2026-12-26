@@ -99,7 +99,6 @@ public:
 
     [[nodiscard]] QString Id() const override { return schema.pluginId; }
     [[nodiscard]] QString DisplayName() const override { return schema.displayName; }
-    [[nodiscard]] PluginCapabilities Capabilities() const override { return capabilities; }
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override { return schema; }
     void ApplySettings(const QVariantMap &values) override { applied.append(values); }
     void SetEnabled(const bool value) override {
@@ -112,7 +111,13 @@ public:
     [[nodiscard]] IPluginAccount *Account() override { return account; }
     [[nodiscard]] IPluginOptionsSource *OptionsSource() override { return options; }
     void Observe(IPlaybackObserver &) override {}
-    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override { completion(testResult); }
+    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override {
+        if (holdTests) {
+            heldTests.append(std::move(completion));
+        } else {
+            completion(testResult);
+        }
+    }
     void Stop() override {}
 
     void ReportStatus(const PluginStatus &value) {
@@ -121,12 +126,13 @@ public:
     }
 
     PluginSettingsSchema schema;
-    PluginCapabilities capabilities;
     IPluginAccount *account = nullptr;
     IPluginOptionsSource *options = nullptr;
     bool enabled = true;
     PluginStatus status;
     ConnectionTestResult testResult;
+    bool holdTests = false;
+    QList<std::function<void(const ConnectionTestResult &)>> heldTests;
     QList<QVariantMap> applied;
     std::function<void()> statusChanged;
 };

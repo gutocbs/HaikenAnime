@@ -2,35 +2,9 @@
 
 #include <QPointer>
 
-#include <algorithm>
 #include <utility>
 
 namespace {
-const auto PlexId = QStringLiteral("plex");
-const auto ServerKey = QStringLiteral("serverId");
-const auto UsersKey = QStringLiteral("selectedUsers");
-
-void MarkSelected(QVariantList &servers, const QString &serverId) {
-    for (auto &entry : servers) {
-        auto server = entry.toMap();
-        server.insert(QStringLiteral("selected"), server.value(QStringLiteral("id")).toString() == serverId);
-        entry = server;
-    }
-}
-
-QString TypeName(const PluginSettingType type) {
-    switch (type) {
-    case PluginSettingType::Text: return QStringLiteral("text");
-    case PluginSettingType::Number: return QStringLiteral("number");
-    case PluginSettingType::Boolean: return QStringLiteral("boolean");
-    case PluginSettingType::Selection: return QStringLiteral("selection");
-    case PluginSettingType::Secret: return QStringLiteral("secret");
-    case PluginSettingType::RemoteSelection: return QStringLiteral("remoteSelection");
-    case PluginSettingType::RemoteMultiSelection: return QStringLiteral("remoteMultiSelection");
-    }
-    return QStringLiteral("text");
-}
-
 QString StateName(const PluginAccountState state) {
     switch (state) {
     case PluginAccountState::Disconnected: return QStringLiteral("disconnected");
@@ -41,279 +15,267 @@ QString StateName(const PluginAccountState state) {
     }
     return QStringLiteral("disconnected");
 }
+
+QString StateName(const PluginStatusKind kind) {
+    switch (kind) {
+    case PluginStatusKind::Ready: return QStringLiteral("ready");
+    case PluginStatusKind::Connecting: return QStringLiteral("connecting");
+    case PluginStatusKind::ActionNeeded: return QStringLiteral("actionNeeded");
+    case PluginStatusKind::Unavailable: return QStringLiteral("unavailable");
+    }
+    return QStringLiteral("unavailable");
+}
+
+QVariantMap Item(const QString &id, const QString &name, const bool selected, const bool available) {
+    return {{QStringLiteral("id"), id},
+            {QStringLiteral("name"), name},
+            {QStringLiteral("selected"), selected},
+            {QStringLiteral("available"), available}};
+}
 }
 
 PluginSettingsController::PluginSettingsController(PluginSettingsService &settings, PluginRegistry &registry,
-                                                   PlexAccountServices plex, std::function<void()> settingsApplied,
-                                                   QObject *parent)
-    : QObject(parent), settings_(settings), registry_(registry), plex_(plex),
-      settingsApplied_(std::move(settingsApplied)) {
-    const auto schemas = settings_.schemas();
-    if (!schemas.isEmpty()) selectedPluginId_ = schemas.first().pluginId;
+                                                   const QString &rulesSchemaId,
+                                                   std::function<void(const QString &)> settingsApplied, QObject *parent)
+    : QObject(parent), settings_(settings), registry_(registry), settingsApplied_(std::move(settingsApplied)),
+      page_(new PluginSettingsForm(settings, settingsApplied_, this)),
+      rules_(new PluginSettingsForm(settings, settingsApplied_, this)) {
+    rules_->SetSchema(rulesSchemaId);
+    connect(page_, &PluginSettingsForm::changed, this, &PluginSettingsController::changed);
+    connect(page_, &PluginSettingsForm::valueChanged, this, &PluginSettingsController::OnValueChanged);
+    registry_.SetStatusChangedCallback([this](const QString &pluginId) { OnPluginChanged(pluginId); });
 }
 
-void PluginSettingsController::SetAccounts(const QHash<QString, IPluginAccount *> &accounts) {
-    pluginAccounts_ = accounts;
-    for (auto *account : accounts) {
-        account->SetChangedCallback([controller = QPointer(this)] {
-            if (controller) emit controller->changed();
-        });
-    }
-    emit changed();
+PluginSettingsController::~PluginSettingsController() {
+    registry_.SetStatusChangedCallback({});
 }
 
 QVariantList PluginSettingsController::plugins() const {
     QVariantList result;
-    for (const auto &schema : settings_.schemas()) {
-        const auto *plugin = registry_.plugin(schema.pluginId);
-        const auto capabilities = plugin ? plugin->Capabilities() : PluginCapabilities();
-        result.append(QVariantMap{
-            {QStringLiteral("id"), schema.pluginId},
-            {QStringLiteral("displayName"), schema.displayName},
-            {QStringLiteral("browserAuthentication"), capabilities.testFlag(PluginCapability::BrowserAuthentication)},
-            {QStringLiteral("accountConnection"), capabilities.testFlag(PluginCapability::AccountConnection)},
-            {QStringLiteral("connectionTest"), capabilities.testFlag(PluginCapability::ConnectionTest)},
-            {QStringLiteral("userSelection"), capabilities.testFlag(PluginCapability::UserSelection)}});
-    }
+    for (const auto *plugin : registry_.plugins()) result.append(Describe(*plugin));
     return result;
 }
 
-QVariantList PluginSettingsController::fields() const {
-    QVariantList result;
-    const auto values = settings_.values(selectedPluginId_);
-    for (const auto &schema : settings_.schemas()) {
-        if (schema.pluginId != selectedPluginId_) continue;
-        for (const auto &field : schema.fields) {
-            // Server and users are chosen through dedicated actions, not typed by hand.
-            if (selectedPluginId_ == PlexId && (field.key == ServerKey || field.key == UsersKey)) continue;
-            QVariantList options;
-            for (const auto &option : field.options) {
-                options.append(QVariantMap{{QStringLiteral("value"), option.value}, {QStringLiteral("label"), option.label}});
-            }
-            result.append(QVariantMap{{QStringLiteral("key"), field.key},
-                                      {QStringLiteral("type"), TypeName(field.type)},
-                                      {QStringLiteral("label"), field.label},
-                                      {QStringLiteral("description"), field.description},
-                                      {QStringLiteral("required"), field.required},
-                                      {QStringLiteral("value"), values.value(field.key)},
-                                      {QStringLiteral("hasSecret"), field.isSecret() && settings_.hasSecret(selectedPluginId_, field.key)},
-                                      {QStringLiteral("minimum"), field.minimum.value_or(0)},
-                                      {QStringLiteral("maximum"), field.maximum.value_or(1'000'000)},
-                                      {QStringLiteral("options"), options}});
-        }
-    }
+QVariantMap PluginSettingsController::openPlugin() const {
+    auto *plugin = Open();
+    if (plugin == nullptr) return {};
+    auto result = Describe(*plugin);
+    const auto schema = plugin->SettingsSchema();
+    const auto *field = schema.field(PluginEnabledKey);
+    result.insert(QStringLiteral("hasAccount"), plugin->Account() != nullptr);
+    result.insert(QStringLiteral("enabledLabel"), field ? field->label : QString());
+    result.insert(QStringLiteral("enabledDescription"), field ? field->description : QString());
     return result;
-}
-
-bool PluginSettingsController::dirty() const {
-    return settings_.hasUnsavedChanges(selectedPluginId_);
-}
-
-QString PluginSettingsController::connectionState() const {
-    if (!isPlexSelected() || plex_.authentication == nullptr) return QStringLiteral("disconnected");
-    if (connecting_) return QStringLiteral("connecting");
-    return plex_.authentication->hasToken() ? QStringLiteral("connected") : QStringLiteral("disconnected");
 }
 
 QString PluginSettingsController::accountState() const {
-    const auto *account = SelectedAccount();
+    const auto *account = OpenAccount();
     return StateName(account ? account->State() : PluginAccountState::Disconnected);
 }
 
 QString PluginSettingsController::accountName() const {
-    const auto *account = SelectedAccount();
+    const auto *account = OpenAccount();
     return account ? account->DisplayName() : QString();
 }
 
 QString PluginSettingsController::accountMessage() const {
-    const auto *account = SelectedAccount();
+    const auto *account = OpenAccount();
     return account ? account->SafeMessage() : QString();
 }
 
-QVariantList PluginSettingsController::users() const {
-    const auto selected = selectedUserIds();
-    QVariantList result;
-    for (const auto &account : accounts_) {
-        result.append(QVariantMap{{QStringLiteral("id"), account.id},
-                                  {QStringLiteral("name"), account.name},
-                                  {QStringLiteral("selected"), selected.contains(account.id)}});
+QVariantMap PluginSettingsController::remoteOptions() const {
+    QVariantMap result;
+    for (const auto &field : RemoteFields()) {
+        const auto remote = remote_.value(field.key);
+        QVariantList items;
+        if (remote.state == QStringLiteral("ready")) {
+            auto missing = SelectedIds(field);
+            for (const auto &option : remote.options) {
+                items.append(Item(option.value, option.label, missing.removeAll(option.value) > 0, true));
+            }
+            // A saved choice the service no longer lists stays visible until the person changes it.
+            for (const auto &id : missing) items.append(Item(id, id, true, false));
+        }
+        result.insert(field.key, QVariantMap{{QStringLiteral("state"), remote.state},
+                                             {QStringLiteral("message"), remote.message},
+                                             {QStringLiteral("items"), items}});
     }
     return result;
 }
 
-void PluginSettingsController::SelectPlugin(const QString &pluginId) {
-    selectedPluginId_ = pluginId;
-    servers_.clear();
-    accounts_.clear();
-    setMessages({}, {});
+void PluginSettingsController::OpenPlugin(const QString &pluginId) {
+    if (registry_.plugin(pluginId) != nullptr) ShowPage(pluginId);
 }
 
-bool PluginSettingsController::SetValue(const QString &key, const QVariant &value) {
-    QString error;
-    const bool accepted = settings_.setValue(selectedPluginId_, key, value, error);
-    setMessages(accepted ? QString() : error, {});
-    return accepted;
+void PluginSettingsController::ClosePlugin() {
+    ShowPage({});
 }
 
-bool PluginSettingsController::ClearSecret(const QString &key) {
-    QString error;
-    const bool cleared = settings_.clearSecret(selectedPluginId_, key, error);
-    setMessages(cleared ? QString() : error, cleared ? tr("Secret removed.") : QString());
-    return cleared;
+void PluginSettingsController::ShowPage(const QString &pluginId) {
+    openId_ = pluginId;
+    remote_.clear();
+    ++test_;
+    busy_ = false;
+    accountUsable_ = IsAccountUsable();
+    LoadAllOptions();
+    page_->SetSchema(pluginId);
 }
 
-bool PluginSettingsController::Save() {
+bool PluginSettingsController::SetEnabled(const QString &pluginId, const bool enabled) {
     QString error;
-    if (!settings_.save(selectedPluginId_, error)) {
-        setMessages(error, {});
-        return false;
+    const bool saved = settings_.SetEnabled(pluginId, enabled, error);
+    if (saved) {
+        switchErrors_.remove(pluginId);
+        if (settingsApplied_) settingsApplied_(pluginId);
+    } else {
+        switchErrors_.insert(pluginId, error);
     }
-    if (settingsApplied_) settingsApplied_();
-    setMessages({}, tr("Settings saved."));
-    return true;
-}
-
-void PluginSettingsController::Discard() {
-    settings_.discard(selectedPluginId_);
-    if (isPlexSelected()) {
-        MarkSelected(servers_, settings_.values(PlexId).value(ServerKey).toString());
-        accounts_.clear();
-    }
-    setMessages({}, {});
+    emit changed();
+    return saved;
 }
 
 void PluginSettingsController::Connect() {
-    if (auto *account = SelectedAccount()) {
-        setMessages({}, {});
+    if (auto *account = OpenAccount()) {
+        page_->ShowMessages({}, {});
         account->ConnectAccount();
-        return;
     }
-    if (!isPlexSelected() || plex_.authentication == nullptr) return;
-    connecting_ = true;
-    setMessages({}, tr("Finish the Plex login in your browser."));
-    plex_.authentication->beginBrowserLogin([this](const PlexLoginResult &result) {
-        connecting_ = false;
-        const bool succeeded = result.status == PlexLoginStatus::Succeeded;
-        // Disconnecting stopped the polling; a new login must bring recognition back without a restart.
-        if (succeeded && plex_.plugin) plex_.plugin->resume();
-        setMessages(succeeded ? QString() : result.safeMessage, succeeded ? result.safeMessage : QString());
-    });
 }
 
 void PluginSettingsController::CancelConnect() {
-    if (auto *account = SelectedAccount()) account->CancelConnect();
+    if (auto *account = OpenAccount()) account->CancelConnect();
 }
 
 void PluginSettingsController::Disconnect() {
-    if (auto *account = SelectedAccount()) {
-        QString error;
-        const bool disconnected = account->DisconnectAccount(error);
-        setMessages(disconnected ? QString() : error, disconnected ? tr("Account disconnected.") : QString());
-        return;
-    }
-    if (!isPlexSelected() || plex_.authentication == nullptr) return;
+    auto *account = OpenAccount();
+    if (account == nullptr) return;
     QString error;
-    const bool disconnected = plex_.authentication->disconnect(error);
-    if (disconnected && plex_.plugin) plex_.plugin->Stop();
-    servers_.clear();
-    discoveredServers_.clear();
-    accounts_.clear();
-    setMessages(disconnected ? QString() : error, disconnected ? tr("Disconnected from Plex.") : QString());
+    const bool disconnected = account->DisconnectAccount(error);
+    page_->ShowMessages(disconnected ? QString() : error, disconnected ? tr("Account disconnected.") : QString());
 }
 
 void PluginSettingsController::TestConnection() {
-    auto *plugin = registry_.plugin(selectedPluginId_);
+    auto *plugin = Open();
     if (plugin == nullptr) return;
     busy_ = true;
-    emit changed();
-    plugin->TestConnection([this](const ConnectionTestResult &result) {
-        busy_ = false;
-        setMessages(result.succeeded ? QString() : result.safeMessage, result.succeeded ? result.safeMessage : QString());
+    page_->ShowMessages({}, {});
+    plugin->TestConnection([controller = QPointer(this), test = ++test_](const ConnectionTestResult &result) {
+        if (!controller || controller->test_ != test) return;
+        controller->busy_ = false;
+        controller->page_->ShowMessages(result.succeeded ? QString() : result.safeMessage,
+                                        result.succeeded ? result.safeMessage : QString());
     });
 }
 
-void PluginSettingsController::LoadServers() {
-    if (!isPlexSelected() || plex_.authentication == nullptr || plex_.api == nullptr) return;
-    QString token;
-    QString error;
-    if (!plex_.authentication->readToken(token, error)) {
-        setMessages(error, {});
-        return;
+void PluginSettingsController::LoadOptions(const QString &key) {
+    for (const auto &field : RemoteFields()) {
+        if (field.key == key) Load(field);
     }
-    busy_ = true;
     emit changed();
-    plex_.api->discoverServers(token, [this](const PlexApiError result, const QList<PlexServer> &servers) {
-        busy_ = false;
-        servers_.clear();
-        discoveredServers_ = servers;
-        const auto selected = settings_.values(PlexId).value(ServerKey).toString();
-        for (const auto &server : servers) {
-            servers_.append(QVariantMap{{QStringLiteral("id"), server.clientIdentifier},
-                                        {QStringLiteral("name"), server.name},
-                                        {QStringLiteral("owned"), server.owned},
-                                        {QStringLiteral("selected"), server.clientIdentifier == selected}});
+}
+
+void PluginSettingsController::SetOptionSelected(const QString &key, const QString &optionId, const bool selected) {
+    for (const auto &field : RemoteFields()) {
+        if (field.key != key) continue;
+        auto ids = field.type == PluginSettingType::RemoteMultiSelection ? SelectedIds(field) : QStringList();
+        if (!selected) {
+            ids.removeAll(optionId);
+        } else if (!ids.contains(optionId)) {
+            ids.append(optionId);
         }
-        setMessages(result == PlexApiError::None ? QString() : tr("Plex servers could not be listed."), {});
-    });
-}
-
-void PluginSettingsController::SelectServer(const QString &serverId) {
-    if (!isPlexSelected()) return;
-    const bool known = std::any_of(discoveredServers_.cbegin(), discoveredServers_.cend(),
-                                   [&serverId](const PlexServer &server) { return server.clientIdentifier == serverId; });
-    if (!known) {
-        setMessages(tr("The Plex server was not found."), {});
+        page_->SetValue(key, ids.join(QLatin1Char(',')));
         return;
     }
-    // Staged like any other setting: the plugin switches servers only when the user saves.
-    QString error;
-    settings_.setValue(PlexId, ServerKey, serverId, error);
-    MarkSelected(servers_, serverId);
-    accounts_.clear();
-    setMessages(error, {});
 }
 
-void PluginSettingsController::LoadUsers() {
-    if (!isPlexSelected() || plex_.api == nullptr) return;
-    const auto serverId = settings_.values(PlexId).value(ServerKey).toString();
-    std::optional<PlexServer> server;
-    for (const auto &candidate : discoveredServers_) {
-        if (candidate.clientIdentifier == serverId) server = candidate;
+void PluginSettingsController::OnPluginChanged(const QString &pluginId) {
+    // An account that starts or stops working changes what can be listed; other changes keep the lists.
+    if (const bool usable = IsAccountUsable(); pluginId == openId_ && usable != accountUsable_) {
+        accountUsable_ = usable;
+        LoadAllOptions();
     }
-    if (!server && plex_.plugin) server = plex_.plugin->server();
-    if (!server) return;
-    busy_ = true;
     emit changed();
-    plex_.api->listUsers(*server, [this](const PlexApiError result, const QList<PlexAccount> &accounts) {
-        busy_ = false;
-        accounts_ = accounts;
-        setMessages(result == PlexApiError::None ? QString() : tr("Plex users could not be listed."), {});
+}
+
+void PluginSettingsController::OnValueChanged(const QString &key) {
+    for (const auto &field : RemoteFields()) {
+        if (field.dependsOn == key) Load(field);
+    }
+    emit changed();
+}
+
+void PluginSettingsController::LoadAllOptions() {
+    for (const auto &field : RemoteFields()) Load(field);
+}
+
+void PluginSettingsController::Load(const PluginSettingField &field) {
+    const auto request = ++requests_;
+    if (const auto missing = MissingFor(field); !missing.isEmpty()) {
+        remote_.insert(field.key, {.state = QStringLiteral("waiting"), .message = missing, .request = request});
+        return;
+    }
+    remote_.insert(field.key, {.state = QStringLiteral("loading"), .request = request});
+    Open()->OptionsSource()->LoadOptions(
+        field.key, settings_.values(openId_),
+        [controller = QPointer(this), key = field.key, request](const PluginOptionsResult &result) {
+            if (!controller || controller->remote_.value(key).request != request) return;
+            controller->remote_.insert(key, {.state = result.succeeded ? QStringLiteral("ready") : QStringLiteral("failed"),
+                                             .message = result.safeMessage,
+                                             .options = result.options,
+                                             .request = request});
+            emit controller->changed();
+        });
+}
+
+QString PluginSettingsController::MissingFor(const PluginSettingField &field) const {
+    if (!IsAccountUsable()) return tr("Connect the account to see the options.");
+    if (field.dependsOn.isEmpty()) return {};
+    const auto schema = Open()->SettingsSchema();
+    const auto *parent = schema.field(field.dependsOn);
+    if (parent == nullptr || !settings_.values(openId_).value(parent->key).toString().isEmpty()) return {};
+    return tr("Choose first: %1").arg(parent->label);
+}
+
+bool PluginSettingsController::IsAccountUsable() const {
+    const auto *account = OpenAccount();
+    return account == nullptr || account->State() == PluginAccountState::Connected
+        || account->State() == PluginAccountState::Unavailable;
+}
+
+QVariantMap PluginSettingsController::Describe(const IPlaybackPlugin &plugin) const {
+    const auto id = plugin.Id();
+    const bool readable = settings_.IsReadable(id);
+    const bool enabled = plugin.IsEnabled();
+    const auto status = plugin.Status();
+    return {{QStringLiteral("id"), id},
+            {QStringLiteral("displayName"), plugin.DisplayName()},
+            {QStringLiteral("enabled"), enabled},
+            {QStringLiteral("readable"), readable},
+            {QStringLiteral("state"), enabled ? StateName(status.kind) : QStringLiteral("off")},
+            {QStringLiteral("statusText"), !readable ? tr("The settings could not be read.")
+                                           : enabled ? status.safeMessage
+                                                     : tr("Off")},
+            {QStringLiteral("unsaved"), settings_.hasUnsavedChanges(id)},
+            {QStringLiteral("error"), switchErrors_.value(id)}};
+}
+
+IPluginAccount *PluginSettingsController::OpenAccount() const {
+    auto *plugin = Open();
+    return plugin ? plugin->Account() : nullptr;
+}
+
+QList<PluginSettingField> PluginSettingsController::RemoteFields() const {
+    auto *plugin = Open();
+    if (plugin == nullptr || plugin->OptionsSource() == nullptr || !settings_.IsReadable(openId_)) return {};
+    auto fields = plugin->SettingsSchema().fields;
+    fields.removeIf([](const PluginSettingField &field) {
+        return field.type != PluginSettingType::RemoteSelection && field.type != PluginSettingType::RemoteMultiSelection;
     });
+    return fields;
 }
 
-void PluginSettingsController::SetUserSelected(const QString &userId, const bool selected) {
-    auto ids = selectedUserIds();
-    ids.removeAll(userId);
-    if (selected) ids.append(userId);
-    QString error;
-    settings_.setValue(PlexId, UsersKey, ids.join(QLatin1Char(',')), error);
-    setMessages(error, {});
-}
-
-void PluginSettingsController::setMessages(const QString &error, const QString &status) {
-    errorMessage_ = error;
-    statusMessage_ = status;
-    emit changed();
-}
-
-IPluginAccount *PluginSettingsController::SelectedAccount() const {
-    return pluginAccounts_.value(selectedPluginId_);
-}
-
-bool PluginSettingsController::isPlexSelected() const {
-    return selectedPluginId_ == PlexId;
-}
-
-QStringList PluginSettingsController::selectedUserIds() const {
-    return settings_.values(PlexId).value(UsersKey).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
+QStringList PluginSettingsController::SelectedIds(const PluginSettingField &field) const {
+    const auto value = settings_.values(openId_).value(field.key).toString();
+    if (value.isEmpty()) return {};
+    return field.type == PluginSettingType::RemoteMultiSelection ? value.split(QLatin1Char(','), Qt::SkipEmptyParts)
+                                                                 : QStringList{value};
 }

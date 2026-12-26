@@ -170,7 +170,7 @@ std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionComposit
     RegisterSchema(ctx, RecognitionSchema());
     ctx.registry.SetStatusLog(dependencies.info);
     ctx.mpv = RegisterPlugin(ctx, CreateMpv(ctx, dependencies, schedule));
-    ctx.plex = RegisterPlugin(ctx, CreatePlex(ctx, dependencies, schedule, openUrl));
+    RegisterPlugin(ctx, CreatePlex(ctx, dependencies, schedule, openUrl));
     RegisterPlugin(ctx, CreateCrunchyroll(ctx, dependencies, schedule));
 
     ctx.recognition = std::make_unique<EpisodeRecognitionService>(ctx.registry, *ctx.resolver, *ctx.decisions,

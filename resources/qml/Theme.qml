@@ -11,4 +11,6 @@ QtObject {
     readonly property color accent: "#315d91"
     readonly property color accentSoft: "#e2ebf6"
     readonly property color danger: "#b42318"
+    readonly property color success: "#1d6b45"
+    readonly property color warning: "#8a5300"
 }

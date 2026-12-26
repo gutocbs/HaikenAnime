@@ -38,10 +38,6 @@ QString CrunchyrollPlugin::DisplayName() const {
     return QStringLiteral("Crunchyroll");
 }
 
-PluginCapabilities CrunchyrollPlugin::Capabilities() const {
-    return PluginCapability::AccountConnection | PluginCapability::ConnectionTest;
-}
-
 PluginSettingsSchema CrunchyrollPlugin::SettingsSchema() const {
     return {.pluginId = Id(),
             .displayName = DisplayName(),

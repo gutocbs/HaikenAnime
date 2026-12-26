@@ -90,11 +90,6 @@ QString PlexPlugin::DisplayName() const {
     return QStringLiteral("Plex");
 }
 
-PluginCapabilities PlexPlugin::Capabilities() const {
-    return PluginCapability::BrowserAuthentication | PluginCapability::ConnectionTest
-        | PluginCapability::UserSelection;
-}
-
 PluginSettingsSchema PlexPlugin::SettingsSchema() const {
     return {.pluginId = PluginId,
             .displayName = DisplayName(),
@@ -323,14 +318,6 @@ void PlexPlugin::Stop() {
     polling_ = false;
     ++generation_;
     stopAll(StopReason::Closed);
-}
-
-void PlexPlugin::resume() {
-    if (polling_ || observer_ == nullptr) return;
-    polling_ = true;
-    ++generation_;
-    consecutiveFailures_ = 0;
-    pollSessions();
 }
 
 void PlexPlugin::setServer(const PlexServer &server) {

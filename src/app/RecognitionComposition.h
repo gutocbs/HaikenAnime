@@ -74,7 +74,6 @@ struct RecognitionContext final {
     std::unique_ptr<CrunchyrollAccount> crunchyrollAccount;
     PluginRegistry registry;
     MpvPlugin *mpv = nullptr;
-    PlexPlugin *plex = nullptr;
     /// Non-fatal problems (unreadable settings, unavailable secret store); never contain secrets.
     QStringList warnings;
     /// Receives each warning when it happens, including the ones raised after startup.

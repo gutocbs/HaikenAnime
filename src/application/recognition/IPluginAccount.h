@@ -7,7 +7,7 @@
 
 enum class PluginAccountState { Disconnected, Connecting, Connected, NeedsLogin, Unavailable };
 
-/// Account of a plugin that declares PluginCapability::AccountConnection, shown by the settings screen.
+/// Optional part of a plugin that needs a login, shown by the settings screen.
 class IPluginAccount {
 public:
     virtual ~IPluginAccount() = default;

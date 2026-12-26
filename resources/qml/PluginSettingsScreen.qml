@@ -2,179 +2,121 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 
-// Dynamic settings for playback plugins (mpv, Plex). Fields come from each plugin's schema;
-// actions appear only for the capabilities the selected plugin declares.
+// Every plugin in one list, then the rules they share. Opening a plugin replaces both with its page.
+// Nothing here depends on which plugins exist.
 ColumnLayout {
     id: pluginScreen
 
     property var controller: pluginSettingsController
 
     readonly property Theme theme: Theme {}
-    readonly property var selectedPlugin: {
-        const plugins = controller ? controller.plugins : []
-        for (let plugin of plugins) {
-            if (plugin.id === controller.selectedPluginId) return plugin
-        }
-        return ({})
-    }
+    readonly property bool pageOpen: controller.openPlugin.id !== undefined
 
     spacing: 16
 
-    RowLayout {
-        spacing: 8
-        Repeater {
-            model: pluginScreen.controller ? pluginScreen.controller.plugins : []
-            delegate: AppButton {
-                required property var modelData
-                text: modelData.displayName
-                variant: modelData.id === pluginScreen.controller.selectedPluginId ? "primary" : "secondary"
-                onClicked: pluginScreen.controller.SelectPlugin(modelData.id)
-            }
-        }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: fieldsColumn.implicitHeight + 34
-        color: theme.surfaceSoft
-        radius: 7
-        border.color: theme.line
-
-        ColumnLayout {
-            id: fieldsColumn
-            anchors.fill: parent
-            anchors.margins: 17
-            spacing: 14
-
-            Repeater {
-                model: pluginScreen.controller ? pluginScreen.controller.fields : []
-                delegate: PluginSettingField {
-                    required property var modelData
-                    field: modelData
-                    controller: pluginScreen.controller
-                }
-            }
-        }
-    }
-
-    Rectangle {
-        visible: pluginScreen.selectedPlugin.browserAuthentication === true
-        Layout.fillWidth: true
-        implicitHeight: accountColumn.implicitHeight + 34
-        color: theme.surfaceSoft
-        radius: 7
-        border.color: theme.line
-
-        ColumnLayout {
-            id: accountColumn
-            anchors.fill: parent
-            anchors.margins: 17
-            spacing: 12
-
-            Label {
-                text: pluginScreen.controller.connectionState === "connected" ? qsTr("Conta conectada")
-                    : pluginScreen.controller.connectionState === "connecting" ? qsTr("Aguardando login no navegador…")
-                    : qsTr("Conta não conectada")
-                color: theme.ink
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-            }
-            RowLayout {
-                spacing: 8
-                AppButton {
-                    visible: pluginScreen.controller.connectionState !== "connected"
-                    enabled: pluginScreen.controller.connectionState !== "connecting"
-                    text: qsTr("Conectar no navegador")
-                    onClicked: pluginScreen.controller.Connect()
-                }
-                AppButton {
-                    visible: pluginScreen.controller.connectionState === "connected"
-                    text: qsTr("Desconectar")
-                    variant: "danger"
-                    onClicked: pluginScreen.controller.Disconnect()
-                }
-                AppButton {
-                    visible: pluginScreen.controller.connectionState === "connected"
-                    text: qsTr("Listar servidores")
-                    variant: "secondary"
-                    onClicked: pluginScreen.controller.LoadServers()
-                }
-            }
-
-            Repeater {
-                model: pluginScreen.controller.servers
-                delegate: RadioButton {
-                    required property var modelData
-                    text: modelData.name
-                    checked: modelData.selected === true
-                    onClicked: pluginScreen.controller.SelectServer(modelData.id)
-                }
-            }
-
-            AppButton {
-                visible: pluginScreen.selectedPlugin.userSelection === true && pluginScreen.controller.servers.length > 0
-                text: qsTr("Escolher usuários observados")
-                variant: "secondary"
-                onClicked: pluginScreen.controller.LoadUsers()
-            }
-            Repeater {
-                model: pluginScreen.controller.users
-                delegate: CheckBox {
-                    required property var modelData
-                    text: modelData.name
-                    checked: modelData.selected === true
-                    onToggled: function() { pluginScreen.controller.SetUserSelected(modelData.id, checked) }
-                }
-            }
-        }
-    }
+    // Coming back to this section starts on the list; drafts are kept by the controller.
+    Component.onCompleted: controller.ClosePlugin()
 
     Loader {
-        active: pluginScreen.selectedPlugin.accountConnection === true
-        visible: active
         Layout.fillWidth: true
-        sourceComponent: PluginAccountSection {
+        sourceComponent: pluginScreen.pageOpen ? pageContent : listContent
+    }
+
+    Component {
+        id: pageContent
+        PluginPage {
+            objectName: "pluginPage"
             controller: pluginScreen.controller
         }
     }
 
-    Label {
-        visible: pluginScreen.controller.errorMessage.length > 0
-        text: pluginScreen.controller.errorMessage
-        color: theme.danger
-        font.pixelSize: 11
-        wrapMode: Text.Wrap
-        Layout.fillWidth: true
-    }
-    Label {
-        visible: pluginScreen.controller.statusMessage.length > 0
-        text: pluginScreen.controller.statusMessage
-        color: theme.muted
-        font.pixelSize: 11
-        wrapMode: Text.Wrap
-        Layout.fillWidth: true
-    }
+    Component {
+        id: listContent
+        ColumnLayout {
+            objectName: "pluginList"
+            spacing: 16
 
-    RowLayout {
-        spacing: 8
-        AppButton {
-            visible: pluginScreen.selectedPlugin.connectionTest === true
-            enabled: !pluginScreen.controller.busy
-            text: qsTr("Testar conexão")
-            variant: "secondary"
-            onClicked: pluginScreen.controller.TestConnection()
-        }
-        Item { Layout.fillWidth: true }
-        AppButton {
-            enabled: pluginScreen.controller.dirty
-            text: qsTr("Descartar")
-            variant: "flat"
-            onClicked: pluginScreen.controller.Discard()
-        }
-        AppButton {
-            enabled: pluginScreen.controller.dirty
-            text: qsTr("Salvar")
-            onClicked: pluginScreen.controller.Save()
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: rows.implicitHeight + 12
+                color: pluginScreen.theme.surfaceSoft
+                radius: 7
+                border.color: pluginScreen.theme.line
+
+                ColumnLayout {
+                    id: rows
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 0
+
+                    // The model is the count: a new state must not recreate the rows and drop the keyboard focus.
+                    Repeater {
+                        model: pluginScreen.controller.plugins.length
+                        delegate: ColumnLayout {
+                            id: entry
+                            required property int index
+                            readonly property var plugin: pluginScreen.controller.plugins[index] || ({})
+                            spacing: 0
+                            Layout.fillWidth: true
+
+                            Rectangle {
+                                visible: entry.index > 0
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 11
+                                Layout.rightMargin: 11
+                                implicitHeight: 1
+                                color: pluginScreen.theme.line
+                            }
+                            PluginListRow {
+                                plugin: entry.plugin
+                                Layout.fillWidth: true
+                                onClicked: pluginScreen.controller.OpenPlugin(entry.plugin.id)
+                                onSwitched: enabled => pluginScreen.controller.SetEnabled(entry.plugin.id, enabled)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Label {
+                text: qsTr("Regras de reconhecimento")
+                color: pluginScreen.theme.ink
+                font.pixelSize: 16
+                font.weight: Font.Bold
+                Layout.topMargin: 8
+            }
+            Label {
+                visible: pluginScreen.controller.rules.readOnly
+                text: qsTr("As regras salvas não puderam ser lidas; as regras padrão estão em uso.")
+                color: pluginScreen.theme.danger
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            Rectangle {
+                visible: pluginScreen.controller.rules.fields.length > 0
+                Layout.fillWidth: true
+                implicitHeight: rulesColumn.implicitHeight + 34
+                color: pluginScreen.theme.surfaceSoft
+                radius: 7
+                border.color: pluginScreen.theme.line
+
+                ColumnLayout {
+                    id: rulesColumn
+                    anchors.fill: parent
+                    anchors.margins: 17
+                    spacing: 14
+                    Repeater {
+                        model: pluginScreen.controller.rules.fields.length
+                        delegate: PluginSettingField {
+                            required property int index
+                            field: pluginScreen.controller.rules.fields[index] || ({})
+                            controller: pluginScreen.controller.rules
+                        }
+                    }
+                }
+            }
+            PluginFormActions { form: pluginScreen.controller.rules }
         }
     }
 }

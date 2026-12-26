@@ -264,13 +264,14 @@ std::unique_ptr<PresentationContext> CreatePresentationContext(ApplicationContex
     if (context.recognition && context.recognition->recognition && context.mediaRepository) {
         auto &recognition = *context.recognition;
         pluginSettingsController = std::make_unique<PluginSettingsController>(
-            *recognition.settings, recognition.registry,
-            PlexAccountServices{.authentication = recognition.plexAuthentication.get(),
-                                .api = recognition.plexApi.get(),
-                                .plugin = recognition.plex},
-            [&recognition] { applyRecognitionSettings(recognition); });
-        pluginSettingsController->SetAccounts(
-            {{CrunchyrollAccount::PluginId, recognition.crunchyrollAccount.get()}});
+            *recognition.settings, recognition.registry, RecognitionSettingsId,
+            [&recognition](const QString &schemaId) {
+                if (schemaId == RecognitionSettingsId) {
+                    ApplyRecognitionRules(recognition);
+                } else {
+                    ApplyPluginSettings(recognition, schemaId);
+                }
+            });
         recognitionController = std::make_unique<EpisodeRecognitionController>(
             *recognition.history, *context.mediaRepository);
         nowWatchingController = std::make_unique<NowWatchingController>(

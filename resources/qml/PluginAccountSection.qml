@@ -2,7 +2,7 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 
-// Account of any plugin that declares AccountConnection. Texts about one service come from the plugin,
+// Account of any plugin that has one. Texts about one service come from the plugin,
 // through accountMessage.
 Rectangle {
     id: accountSection
@@ -46,6 +46,7 @@ Rectangle {
         Label {
             visible: text.length > 0
             text: accountSection.controller.accountMessage
+            textFormat: Text.PlainText
             color: accountSection.theme.muted
             font.pixelSize: 11
             wrapMode: Text.Wrap

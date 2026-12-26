@@ -96,7 +96,6 @@ private slots:
     void singleTransientFailureKeepsSessionsObserved();
     void unauthorizedServerRediscoversAfterBackoff();
     void serverSelectionRetriesWhileUnavailable();
-    void resumeRestartsPollingAfterStop();
     void pollIntervalIsCappedAtSixtySeconds();
     void noServerOrNoSelectedUsersMakesNoRequest();
     void observeSchedulesPollingAtConfiguredInterval();
@@ -389,21 +388,6 @@ void PlexPluginTests::serverSelectionRetriesWhileUnavailable() {
     QCOMPARE(observer.started.size(), 1);
     QCOMPARE(plugin.server()->clientIdentifier, QStringLiteral("server-abc"));
     QVERIFY(logs.join(QStringLiteral(" | ")).contains(QStringLiteral("server")));
-}
-
-void PlexPluginTests::resumeRestartsPollingAfterStop() {
-    http.route(SessionsKey, {.status = 200, .body = sessionsBody({episode(QStringLiteral("12"), QStringLiteral("1"), 1, 60)})});
-    PlexPlugin plugin(dependencies());
-    plugin.setServer(livingRoom());
-    plugin.setSelectedUsers({QStringLiteral("1")});
-    plugin.Observe(observer);
-    plugin.Stop();
-    QVERIFY(!plugin.isPolling());
-
-    plugin.resume();
-
-    QVERIFY(plugin.isPolling());
-    QCOMPARE(observer.started.size(), 2);
 }
 
 void PlexPluginTests::pollIntervalIsCappedAtSixtySeconds() {

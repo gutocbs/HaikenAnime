@@ -1,7 +1,6 @@
 #ifndef HAIKENANIME_IPLAYBACKPLUGIN_H
 #define HAIKENANIME_IPLAYBACKPLUGIN_H
 
-#include <QFlags>
 #include <QString>
 #include <QVariantMap>
 
@@ -13,16 +12,6 @@
 #include "IPluginOptionsSource.h"
 #include "PluginSettingsSchema.h"
 #include "PluginStatus.h"
-
-/// Optional actions the plugin settings screen offers (login in the browser, connection test, user list, account).
-enum class PluginCapability {
-    BrowserAuthentication = 0x01,
-    ConnectionTest = 0x02,
-    UserSelection = 0x04,
-    AccountConnection = 0x08,
-};
-Q_DECLARE_FLAGS(PluginCapabilities, PluginCapability)
-Q_DECLARE_OPERATORS_FOR_FLAGS(PluginCapabilities)
 
 struct ConnectionTestResult final {
     bool succeeded = false;
@@ -50,7 +39,6 @@ public:
 
     [[nodiscard]] virtual QString Id() const = 0;
     [[nodiscard]] virtual QString DisplayName() const = 0;
-    [[nodiscard]] virtual PluginCapabilities Capabilities() const = 0;
     /// Must have a Boolean field named PluginEnabledKey.
     [[nodiscard]] virtual PluginSettingsSchema SettingsSchema() const = 0;
     /// Receives the saved values. SetEnabled always follows, so nothing has to be requested here.

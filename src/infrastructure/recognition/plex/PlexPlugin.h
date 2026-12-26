@@ -40,7 +40,6 @@ public:
 
     [[nodiscard]] QString Id() const override;
     [[nodiscard]] QString DisplayName() const override;
-    [[nodiscard]] PluginCapabilities Capabilities() const override;
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
     /// Only stores the values; SetEnabled, which always follows, makes the requests.
     void ApplySettings(const QVariantMap &values) override;
@@ -57,8 +56,6 @@ public:
     void Observe(IPlaybackObserver &observer) override;
     void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
     void Stop() override;
-    /// Restarts polling after Stop() (e.g. after reconnecting the account). No-op while polling.
-    void resume();
     [[nodiscard]] bool isPolling() const { return polling_; }
 
     void setServer(const PlexServer &server);

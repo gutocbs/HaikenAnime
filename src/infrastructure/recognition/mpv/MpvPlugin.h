@@ -58,7 +58,6 @@ public:
 
     [[nodiscard]] QString Id() const override;
     [[nodiscard]] QString DisplayName() const override;
-    [[nodiscard]] PluginCapabilities Capabilities() const override;
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
     void ApplySettings(const QVariantMap &values) override;
     void SetEnabled(bool enabled) override;

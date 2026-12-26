@@ -8,97 +8,103 @@
 
 #include <functional>
 
-#include "../../application/recognition/IPluginAccount.h"
 #include "../../application/recognition/PluginRegistry.h"
 #include "../../application/recognition/PluginSettingsService.h"
-#include "../../infrastructure/recognition/plex/PlexPlugin.h"
+#include "PluginSettingsForm.h"
 
-struct PlexAccountServices final {
-    PlexAuthentication *authentication = nullptr;
-    PlexApiClient *api = nullptr;
-    PlexPlugin *plugin = nullptr;
-};
-
-/// Generic plugin settings screen: renders schema fields, keeps secrets write-only and exposes
-/// capability actions (browser login, connection test, server and user selection).
+/// List of plugins and the page of the open one. Knows plugins only through their interfaces, so a new plugin
+/// needs no change here. The settings, the registry and its plugins must outlive the controller.
 class PluginSettingsController final : public QObject {
     Q_OBJECT
+    /// {id, displayName, enabled, readable, state, statusText, unsaved, error}; state is "off", "ready",
+    /// "connecting", "actionNeeded" or "unavailable".
     Q_PROPERTY(QVariantList plugins READ plugins NOTIFY changed)
-    Q_PROPERTY(QString selectedPluginId READ selectedPluginId NOTIFY changed)
-    Q_PROPERTY(QVariantList fields READ fields NOTIFY changed)
-    Q_PROPERTY(bool dirty READ dirty NOTIFY changed)
-    Q_PROPERTY(bool busy READ busy NOTIFY changed)
-    Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY changed)
-    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY changed)
-    Q_PROPERTY(QString connectionState READ connectionState NOTIFY changed)
+    /// The entry of the open plugin with {hasAccount, enabledLabel, enabledDescription}; empty on the list.
+    Q_PROPERTY(QVariantMap openPlugin READ openPlugin NOTIFY changed)
+    /// PluginSettingsForm of the open plugin.
+    Q_PROPERTY(QObject *page READ page CONSTANT)
+    /// PluginSettingsForm of the rules shared by every plugin.
+    Q_PROPERTY(QObject *rules READ rules CONSTANT)
+    /// "disconnected", "connecting", "connected", "needsLogin" or "unavailable".
     Q_PROPERTY(QString accountState READ accountState NOTIFY changed)
     Q_PROPERTY(QString accountName READ accountName NOTIFY changed)
     Q_PROPERTY(QString accountMessage READ accountMessage NOTIFY changed)
-    Q_PROPERTY(QVariantList servers READ servers NOTIFY changed)
-    Q_PROPERTY(QVariantList users READ users NOTIFY changed)
+    /// A connection test of the open plugin is running.
+    Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    /// Field key -> {state, message, items: [{id, name, selected, available}]}; state is "loading", "ready",
+    /// "failed" or "waiting" (for the account or for the field it depends on).
+    Q_PROPERTY(QVariantMap remoteOptions READ remoteOptions NOTIFY changed)
 
 public:
-    PluginSettingsController(PluginSettingsService &settings, PluginRegistry &registry, PlexAccountServices plex = {},
-                             std::function<void()> settingsApplied = {}, QObject *parent = nullptr);
-
-    /// Accounts of the plugins that declare AccountConnection, by plugin id. They must outlive the calls
-    /// made by the screen; Plex keeps its own login.
-    void SetAccounts(const QHash<QString, IPluginAccount *> &accounts);
+    /// `settingsApplied` runs after settings were saved, with the id of the plugin or `rulesSchemaId`.
+    PluginSettingsController(PluginSettingsService &settings, PluginRegistry &registry, const QString &rulesSchemaId,
+                             std::function<void(const QString &schemaId)> settingsApplied, QObject *parent = nullptr);
+    ~PluginSettingsController() override;
 
     [[nodiscard]] QVariantList plugins() const;
-    [[nodiscard]] QString selectedPluginId() const { return selectedPluginId_; }
-    [[nodiscard]] QVariantList fields() const;
-    [[nodiscard]] bool dirty() const;
-    [[nodiscard]] bool busy() const { return busy_; }
-    [[nodiscard]] QString errorMessage() const { return errorMessage_; }
-    [[nodiscard]] QString statusMessage() const { return statusMessage_; }
-    /// "disconnected", "connecting" or "connected" for plugins with browser authentication.
-    [[nodiscard]] QString connectionState() const;
-    /// "disconnected", "connecting", "connected", "needsLogin" or "unavailable" for plugins in SetAccounts().
+    [[nodiscard]] QVariantMap openPlugin() const;
+    [[nodiscard]] QObject *page() const { return page_; }
+    [[nodiscard]] QObject *rules() const { return rules_; }
     [[nodiscard]] QString accountState() const;
     [[nodiscard]] QString accountName() const;
     [[nodiscard]] QString accountMessage() const;
-    [[nodiscard]] QVariantList servers() const { return servers_; }
-    [[nodiscard]] QVariantList users() const;
+    [[nodiscard]] bool busy() const { return busy_; }
+    [[nodiscard]] QVariantMap remoteOptions() const;
 
-    Q_INVOKABLE void SelectPlugin(const QString &pluginId);
-    Q_INVOKABLE bool SetValue(const QString &key, const QVariant &value);
-    Q_INVOKABLE bool ClearSecret(const QString &key);
-    Q_INVOKABLE bool Save();
-    Q_INVOKABLE void Discard();
+    Q_INVOKABLE void OpenPlugin(const QString &pluginId);
+    /// Goes back to the list; the draft of the page is kept.
+    Q_INVOKABLE void ClosePlugin();
+    /// Saves and applies the switch at once.
+    Q_INVOKABLE bool SetEnabled(const QString &pluginId, bool enabled);
     Q_INVOKABLE void Connect();
     Q_INVOKABLE void CancelConnect();
     Q_INVOKABLE void Disconnect();
     Q_INVOKABLE void TestConnection();
-    Q_INVOKABLE void LoadServers();
-    Q_INVOKABLE void SelectServer(const QString &serverId);
-    Q_INVOKABLE void LoadUsers();
-    Q_INVOKABLE void SetUserSelected(const QString &userId, bool selected);
+    /// Loads the options of a remote field again, e.g. after a failure.
+    Q_INVOKABLE void LoadOptions(const QString &key);
+    Q_INVOKABLE void SetOptionSelected(const QString &key, const QString &optionId, bool selected);
 
 signals:
     void changed();
 
 private:
-    void setMessages(const QString &error, const QString &status);
-    [[nodiscard]] bool isPlexSelected() const;
-    /// Null when the selected plugin has no generic account.
-    [[nodiscard]] IPluginAccount *SelectedAccount() const;
-    [[nodiscard]] QStringList selectedUserIds() const;
+    struct RemoteField {
+        QString state;
+        QString message;
+        QList<PluginSettingOption> options;
+        /// Only the answer to the last request of the field counts.
+        quint64 request = 0;
+    };
+
+    void ShowPage(const QString &pluginId);
+    void OnPluginChanged(const QString &pluginId);
+    void OnValueChanged(const QString &key);
+    void LoadAllOptions();
+    void Load(const PluginSettingField &field);
+    /// Why the options cannot be requested yet; empty when they can.
+    [[nodiscard]] QString MissingFor(const PluginSettingField &field) const;
+    [[nodiscard]] bool IsAccountUsable() const;
+    [[nodiscard]] QVariantMap Describe(const IPlaybackPlugin &plugin) const;
+    /// Null on the list.
+    [[nodiscard]] IPlaybackPlugin *Open() const { return registry_.plugin(openId_); }
+    [[nodiscard]] IPluginAccount *OpenAccount() const;
+    /// Remote fields of the open plugin; none when it cannot load options or its settings are unreadable.
+    [[nodiscard]] QList<PluginSettingField> RemoteFields() const;
+    [[nodiscard]] QStringList SelectedIds(const PluginSettingField &field) const;
 
     PluginSettingsService &settings_;
     PluginRegistry &registry_;
-    PlexAccountServices plex_;
-    std::function<void()> settingsApplied_;
-    QHash<QString, IPluginAccount *> pluginAccounts_;
-    QString selectedPluginId_;
-    QString errorMessage_;
-    QString statusMessage_;
-    QVariantList servers_;
-    // Servers from the last discovery: the chosen one lists its users before Save applies it to the plugin.
-    QList<PlexServer> discoveredServers_;
-    QList<PlexAccount> accounts_;
+    std::function<void(const QString &)> settingsApplied_;
+    PluginSettingsForm *page_;
+    PluginSettingsForm *rules_;
+    QString openId_;
+    /// Plugin id -> why its switch could not be saved.
+    QHash<QString, QString> switchErrors_;
+    QHash<QString, RemoteField> remote_;
+    quint64 requests_ = 0;
+    bool accountUsable_ = false;
+    quint64 test_ = 0;
     bool busy_ = false;
-    bool connecting_ = false;
 };
 
 #endif // HAIKENANIME_PLUGINSETTINGSCONTROLLER_H

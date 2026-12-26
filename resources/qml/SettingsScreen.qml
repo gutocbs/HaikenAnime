@@ -28,7 +28,7 @@ Item {
         { key: "library", label: qsTr("Biblioteca e reconhecimento"), eyebrow: qsTr("BIBLIOTECA"),
           title: qsTr("Biblioteca e reconhecimento"), description: qsTr("Defina pastas, reprodutores e regras usadas para reconhecer arquivos locais.") },
         { key: "plugins", label: qsTr("Reprodutores e plugins"), eyebrow: qsTr("RECONHECIMENTO"),
-          title: qsTr("Reprodutores e plugins"), description: qsTr("Configure o mpv e o Plex para reconhecer automaticamente os episódios assistidos.") },
+          title: qsTr("Reprodutores e plugins"), description: qsTr("Configure os reprodutores e serviços que reconhecem os episódios assistidos.") },
         { key: "filters", label: qsTr("Filtros e listas"), eyebrow: qsTr("ORGANIZAÇÃO"),
           title: qsTr("Filtros e listas"), description: qsTr("Escolha quais estados participam das visualizações e automações da biblioteca.") },
         { key: "appearance", label: qsTr("Aparência"), eyebrow: qsTr("INTERFACE"),
