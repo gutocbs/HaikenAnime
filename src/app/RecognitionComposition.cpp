@@ -133,7 +133,8 @@ std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionComposit
     ctx.mpv = mpv.get();
 
     ctx.network = std::make_unique<QNetworkAccessManager>();
-    ctx.plexHttp = std::make_unique<QtPlexHttp>(*ctx.network, PlexHttpTimeoutMs);
+    ctx.plexHttp = dependencies.plexHttp ? std::move(dependencies.plexHttp)
+                                         : std::make_unique<QtPlexHttp>(*ctx.network, PlexHttpTimeoutMs);
     const PlexClientIdentity identity{.clientIdentifier = PlexClientIdentifier(*ctx.secrets, ctx)};
     ctx.plexApi = std::make_unique<PlexApiClient>(*ctx.plexHttp, identity);
     ctx.plexAuthentication = std::make_unique<PlexAuthentication>(PlexAuthenticationDependencies{

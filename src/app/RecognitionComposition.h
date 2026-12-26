@@ -34,6 +34,8 @@ struct RecognitionCompositionDependencies final {
     std::unique_ptr<IPluginSecretStore> secretStore;
     /// Defaults to detached QProcess.
     std::unique_ptr<IProcessLauncher> processLauncher;
+    /// Defaults to QtPlexHttp over the real network.
+    std::unique_ptr<IPlexHttp> plexHttp;
     /// Defaults to crunchyroll-bridge.exe next to the application.
     std::unique_ptr<ICrunchyrollBridge> crunchyrollBridge;
     /// Defaults to QDesktopServices::openUrl.

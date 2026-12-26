@@ -66,6 +66,18 @@ public:
 private:
     FakeSecretStore &store_;
 };
+
+/// The context owns its HTTP; the test keeps the routes and requests.
+class SharedPlexHttp final : public IPlexHttp {
+public:
+    explicit SharedPlexHttp(FakePlexHttp &http) : http_(http) {}
+    void send(const PlexHttpRequest &request, std::function<void(const PlexHttpResponse &)> completion) override {
+        http_.send(request, std::move(completion));
+    }
+
+private:
+    FakePlexHttp &http_;
+};
 }
 
 class RecognitionCompositionTests final : public QObject {
@@ -91,11 +103,17 @@ private slots:
     void destructionWithPendingLoginIsClean();
     void completionPercentsAreConfigurableFromZeroToOneHundred();
     void savedCompletionPercentsChangeThePolicyInUse();
+    void savedPlexSettingsAreObservedOnStartup();
+    void savingPlexSettingsSelectsTheNewServer();
+    void plexWithoutLoginMakesNoRequest();
+    void plexPollIntervalComesFromTheSettings();
 
 private:
     RecognitionCompositionDependencies dependencies(QSqlDatabase connection);
     /// Stores a Crunchyroll login and turns the plugin on.
     void EnableCrunchyroll(int pollSeconds = 30);
+    /// Stores a Plex login with a server and user "1"; plex.tv lists the servers of the fixture.
+    void ConnectPlex(int pollSeconds = 15);
 
     std::unique_ptr<QTemporaryDir> directory;
     std::unique_ptr<SqliteDatabase> database;
@@ -103,6 +121,7 @@ private:
     FakeChangeWriter changeWriter;
     std::unique_ptr<PersonalListChangeService> changes;
     FakeSecretStore secrets;
+    FakePlexHttp plexHttp;
     FakeLauncher *launcher = nullptr;
     FakeCrunchyrollBridge *bridge = nullptr;
     QList<int> delays;
@@ -116,6 +135,7 @@ void RecognitionCompositionTests::init() {
     QVERIFY2(database->migrate(), qPrintable(database->lastError()));
     changes = std::make_unique<PersonalListChangeService>(changeWriter);
     secrets = FakeSecretStore();
+    plexHttp = FakePlexHttp();
     launcher = nullptr;
     bridge = nullptr;
     delays.clear();
@@ -138,6 +158,7 @@ RecognitionCompositionDependencies RecognitionCompositionTests::dependencies(QSq
             .changes = changes.get(),
             .secretStore = std::make_unique<SharedSecrets>(secrets),
             .processLauncher = std::move(fakeLauncher),
+            .plexHttp = std::make_unique<SharedPlexHttp>(plexHttp),
             .crunchyrollBridge = std::move(fakeBridge),
             .openUrl = [](const QUrl &) { return false; },
             .schedule = [this](const int delay, std::function<void()>) { delays.append(delay); }};
@@ -381,6 +402,55 @@ void RecognitionCompositionTests::savedCompletionPercentsChangeThePolicyInUse() 
 
     QCOMPARE(context->recognition->policy().completionPercents().singleEpisode, 100);
     QCOMPARE(context->recognition->policy().completionPercents().episode, 70);
+}
+
+void RecognitionCompositionTests::ConnectPlex(const int pollSeconds) {
+    QString error;
+    QVERIFY(secrets.writeSecret(QStringLiteral("plex"), QStringLiteral("token"), QStringLiteral("account-token"), error));
+    QSqlQuery query(database->connection());
+    QVERIFY(query.exec(QStringLiteral("INSERT INTO plugin_setting (plugin_id, setting_key, setting_value) VALUES "
+                                      "('plex', 'serverId', '[\"server-abc\"]'), ('plex', 'selectedUsers', '[\"1\"]'), "
+                                      "('plex', 'pollSeconds', '[%1]')")
+                           .arg(pollSeconds)));
+    plexHttp.route(QStringLiteral("GET https://clients.plex.tv/api/v2/resources"),
+                   {.status = 200, .body = PlexFixture(QStringLiteral("plex-resources.json"))});
+}
+
+void RecognitionCompositionTests::savedPlexSettingsAreObservedOnStartup() {
+    ConnectPlex();
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+
+    QVERIFY(context->plex->server().has_value());
+    QCOMPARE(context->plex->server()->clientIdentifier, QStringLiteral("server-abc"));
+    QCOMPARE(plexHttp.requests.first().url.host(), QStringLiteral("clients.plex.tv"));
+    QVERIFY(plexHttp.requests.last().url.path().endsWith(QStringLiteral("/status/sessions")));
+}
+
+void RecognitionCompositionTests::savingPlexSettingsSelectsTheNewServer() {
+    ConnectPlex();
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+    QString error;
+    QVERIFY(context->settings->setValue(QStringLiteral("plex"), QStringLiteral("serverId"),
+                                        QStringLiteral("server-friend"), error));
+    QVERIFY(context->settings->save(QStringLiteral("plex"), error));
+
+    applyRecognitionSettings(*context);
+
+    QCOMPARE(context->plex->server()->clientIdentifier, QStringLiteral("server-friend"));
+}
+
+void RecognitionCompositionTests::plexWithoutLoginMakesNoRequest() {
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+
+    QVERIFY(plexHttp.requests.isEmpty());
+    QVERIFY(context->plex->isPolling());
+}
+
+void RecognitionCompositionTests::plexPollIntervalComesFromTheSettings() {
+    ConnectPlex(20);
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+
+    QVERIFY(delays.contains(20000));
 }
 
 QTEST_MAIN(RecognitionCompositionTests)
