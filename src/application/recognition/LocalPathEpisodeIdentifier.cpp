@@ -2,30 +2,34 @@
 
 #include <QFileInfo>
 
-#include <utility>
-
-#include "EpisodeRecognitionService.h"
+#include "../library/LocalMediaResolver.h"
 
 LocalPathEpisodeIdentifier::LocalPathEpisodeIdentifier(ILocalEpisodeReader &library,
-                                                       const ILocalFileRecognizer &recognizer, IMediaReader &catalog)
-    : library_(library), recognizer_(recognizer), catalog_(catalog) {}
+                                                       const ILocalFileRecognizer &recognizer)
+    : library_(library), recognizer_(recognizer) {}
 
-std::optional<EpisodeCandidate> LocalPathEpisodeIdentifier::Identify(const QString &path) const {
+EpisodeCandidate LocalPathEpisodeIdentifier::Identify(const QString &path) const {
     LocalEpisode known;
     QString error;
     if (library_.FindByPath(path, known, error)) {
-        return EpisodeCandidate::create({}, known.mediaId, std::nullopt, known.episode, 1.0);
+        const auto associated = EpisodeCandidate::create({}, known.mediaId, std::nullopt, known.episode, 1.0);
+        if (associated) return *associated;
     }
-    const auto name = recognizer_.recognize(QFileInfo(path).fileName());
-    if (name.state != LocalRecognitionState::Recognized && !name.missingEpisode) return std::nullopt;
-    const auto candidate = EpisodeCandidate::create({.title = name.extractedTitle,
-                                                     .season = name.season,
-                                                     .episode = name.episode,
-                                                     .isMovie = name.missingEpisode,
-                                                     .confidence = 1.0});
-    if (!candidate) return std::nullopt;
-    // Files outside the library are rarely opened, so the catalog is read each time and is never outdated.
-    auto resolved = CatalogEpisodeCandidateResolver(catalog_).resolve(*candidate);
-    if (!resolved.mediaId()) return std::nullopt;
-    return resolved;
+    const QFileInfo file(path);
+    const auto name = recognizer_.recognize(file.fileName());
+    // A numbered part without an episode ("Part 2") is not the whole movie, so it keeps its full name.
+    const bool isMovie = name.missingEpisode && !name.season;
+    if (name.state == LocalRecognitionState::Recognized || isMovie) {
+        const auto candidate = EpisodeCandidate::create({.title = name.extractedTitle,
+                                                         .season = name.season,
+                                                         .episode = name.episode,
+                                                         .specificTitles = isMovie
+                                                             ? SplitAlternativeTitles(name.extractedTitle)
+                                                             : QStringList(),
+                                                         .isMovie = isMovie,
+                                                         .confidence = 1.0});
+        if (candidate) return *candidate;
+    }
+    const auto title = file.completeBaseName().trimmed();
+    return EpisodeCandidate::create({.title = title.isEmpty() ? file.fileName() : title, .confidence = 1.0}).value();
 }

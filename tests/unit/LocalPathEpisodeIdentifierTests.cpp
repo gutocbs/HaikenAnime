@@ -1,10 +1,13 @@
 #include <QtTest>
 
+#include "../../src/application/recognition/EpisodeRecognitionService.h"
 #include "../../src/application/recognition/LocalPathEpisodeIdentifier.h"
 #include "../../src/infrastructure/library/AnitomyLocalFileRecognizer.h"
 
 namespace {
 const auto LibraryFile = QStringLiteral("Q:/Animes/One Piece/06.mkv");
+const auto Reviewers = QStringLiteral("Q:/Animes/[Judas] Ishuzoku Reviewers (Interspecies Reviewers) - 01 "
+                                      "[UNCENSORED 1080p][HEVC x265 10bit][Eng-Subs].mkv");
 
 class FakeLibrary final : public ILocalEpisodeReader {
 public:
@@ -21,13 +24,11 @@ public:
 
 class FakeCatalog final : public IMediaReader {
 public:
-    bool readAll(QList<Media> &result, QString &error) override {
-        if (fail) error = QStringLiteral("locked");
-        result = fail ? QList<Media>() : media;
-        return !fail;
+    bool readAll(QList<Media> &result, QString &) override {
+        result = media;
+        return true;
     }
     QList<Media> media;
-    bool fail = false;
 };
 
 Media Anime(const int id, const QString &name, const int episodes) {
@@ -38,6 +39,11 @@ Media Anime(const int id, const QString &name, const int episodes) {
     media.TotalChapters = episodes;
     return media;
 }
+
+EpisodeCandidate Identify(const QString &path, FakeLibrary library = {}) {
+    const AnitomyLocalFileRecognizer recognizer;
+    return LocalPathEpisodeIdentifier(library, recognizer).Identify(path);
+}
 }
 
 class LocalPathEpisodeIdentifierTests final : public QObject {
@@ -45,61 +51,73 @@ class LocalPathEpisodeIdentifierTests final : public QObject {
 
 private slots:
     void libraryAssociationWins();
-    void fileNameIsComparedWithTheCatalog_data();
-    void fileNameIsComparedWithTheCatalog();
-    void unreadableCatalogIdentifiesNothing();
+    void unreadableLibraryStillUsesTheName();
+    void everyFileHasATitle_data();
+    void everyFileHasATitle();
+    void catalogAssociatesTheName_data();
+    void catalogAssociatesTheName();
 };
 
 void LocalPathEpisodeIdentifierTests::libraryAssociationWins() {
-    FakeLibrary library;
-    FakeCatalog catalog;
-    const AnitomyLocalFileRecognizer recognizer;
+    const auto candidate = Identify(LibraryFile);
 
-    const auto candidate = LocalPathEpisodeIdentifier(library, recognizer, catalog).Identify(LibraryFile);
-
-    QVERIFY(candidate);
-    QCOMPARE(candidate->mediaId(), std::optional(21));
-    QCOMPARE(candidate->episode(), std::optional(6));
-    QCOMPARE(candidate->confidence(), 1.0);
+    QCOMPARE(candidate.mediaId(), std::optional(21));
+    QCOMPARE(candidate.episode(), std::optional(6));
+    QCOMPARE(candidate.confidence(), 1.0);
 }
 
-void LocalPathEpisodeIdentifierTests::fileNameIsComparedWithTheCatalog_data() {
+void LocalPathEpisodeIdentifierTests::unreadableLibraryStillUsesTheName() {
+    FakeLibrary library;
+    library.fail = true;
+
+    QCOMPARE(Identify(Reviewers, library).episode(), std::optional(1));
+}
+
+void LocalPathEpisodeIdentifierTests::everyFileHasATitle_data() {
+    QTest::addColumn<QString>("path");
+    QTest::addColumn<QString>("title");
+    QTest::addColumn<int>("episode");
+    QTest::newRow("episode") << Reviewers << QStringLiteral("Ishuzoku Reviewers (Interspecies Reviewers)") << 1;
+    QTest::newRow("no number") << QStringLiteral("D:/Videos/Ferias na praia.mp4") << QStringLiteral("Ferias na praia") << 0;
+    QTest::newRow("several episodes") << QStringLiteral("D:/Show - 01-02.mkv") << QStringLiteral("Show - 01-02") << 0;
+    QTest::newRow("episode zero") << QStringLiteral("D:/Show - 00.mkv") << QStringLiteral("Show - 00") << 0;
+    QTest::newRow("only a number") << QStringLiteral("D:/01.mkv") << QStringLiteral("01") << 0;
+    QTest::newRow("no name") << QStringLiteral("D:/.mkv") << QStringLiteral(".mkv") << 0;
+}
+
+void LocalPathEpisodeIdentifierTests::everyFileHasATitle() {
+    QFETCH(QString, path);
+    QFETCH(QString, title);
+    QFETCH(int, episode);
+
+    const auto candidate = Identify(path);
+
+    QCOMPARE(candidate.title(), title);
+    QCOMPARE(candidate.episode().value_or(0), episode);
+    QVERIFY(!candidate.mediaId());
+}
+
+void LocalPathEpisodeIdentifierTests::catalogAssociatesTheName_data() {
     QTest::addColumn<QString>("path");
     QTest::addColumn<int>("mediaId");
-    QTest::addColumn<int>("episode");
-    QTest::newRow("episode") << QStringLiteral("D:/Downloads/[Group] Futari Solo Camp - 07 [1080p].mkv") << 185965 << 7;
-    QTest::newRow("movie") << QStringLiteral("D:/Downloads/[Group] Akira [1080p].mkv") << 47 << 1;
-    QTest::newRow("unknown title") << QStringLiteral("D:/Downloads/Other Show - 07.mkv") << 0 << 0;
-    QTest::newRow("personal video") << QStringLiteral("D:/Videos/Ferias na praia.mp4") << 0 << 0;
-    QTest::newRow("trailer") << QStringLiteral("D:/Downloads/Akira Trailer.mkv") << 0 << 0;
+    QTest::newRow("episode") << Reviewers << 110270;
+    QTest::newRow("movie") << QStringLiteral("D:/Downloads/[Group] Akira [1080p].mkv") << 47;
+    QTest::newRow("movie with two titles") << QStringLiteral("D:/Downloads/Akira (Neo Tokyo) [1080p].mkv") << 47;
+    // Watching these must not complete the movie.
+    QTest::newRow("trailer") << QStringLiteral("D:/Downloads/Akira Trailer.mkv") << 0;
+    QTest::newRow("part of a movie") << QStringLiteral("D:/Downloads/Akira Part 2.mkv") << 0;
+    QTest::newRow("opening") << QStringLiteral("D:/Downloads/Akira - NCOP.mkv") << 0;
 }
 
-void LocalPathEpisodeIdentifierTests::fileNameIsComparedWithTheCatalog() {
+void LocalPathEpisodeIdentifierTests::catalogAssociatesTheName() {
     QFETCH(QString, path);
     QFETCH(int, mediaId);
-    QFETCH(int, episode);
-    FakeLibrary library;
-    // A library that cannot be read is not the end: the name still identifies the file.
-    library.fail = true;
     FakeCatalog catalog;
-    catalog.media = {Anime(185965, QStringLiteral("Futari Solo Camp"), 24), Anime(47, QStringLiteral("Akira"), 1)};
-    const AnitomyLocalFileRecognizer recognizer;
+    catalog.media = {Anime(110270, QStringLiteral("Ishuzoku Reviewers"), 12), Anime(47, QStringLiteral("Akira"), 1)};
 
-    const auto candidate = LocalPathEpisodeIdentifier(library, recognizer, catalog).Identify(path);
+    const auto resolved = CatalogEpisodeCandidateResolver(catalog).resolve(Identify(path));
 
-    QCOMPARE(candidate.has_value(), mediaId > 0);
-    if (!candidate) return;
-    QCOMPARE(candidate->mediaId(), std::optional(mediaId));
-    QCOMPARE(candidate->episode(), std::optional(episode));
-}
-
-void LocalPathEpisodeIdentifierTests::unreadableCatalogIdentifiesNothing() {
-    FakeLibrary library;
-    FakeCatalog catalog;
-    catalog.fail = true;
-    const AnitomyLocalFileRecognizer recognizer;
-
-    QVERIFY(!LocalPathEpisodeIdentifier(library, recognizer, catalog).Identify(QStringLiteral("D:/Akira.mkv")));
+    QCOMPARE(resolved.mediaId().value_or(0), mediaId);
 }
 
 QTEST_GUILESS_MAIN(LocalPathEpisodeIdentifierTests)

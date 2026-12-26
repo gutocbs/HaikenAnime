@@ -111,13 +111,13 @@ private slots:
     void relativePathUsesTheFolderOfTheWindow();
     void ignoredFiles_data();
     void ignoredFiles();
-    void ignoredFileAfterAnEpisodeEndsTheSession();
+    void unknownVideoIsASessionWithItsOwnTitle();
+    void addressAfterAnEpisodeEndsTheSession();
     void lateAnswerAboutThePreviousFileIsHarmless();
     void closedWindowEndsTheSession();
     void refusedWindowIsTriedAgain();
     void stopEndsTheSessionsAndTheSearch();
     void startAgainFindsTheWindows();
-    void logNeverNamesAFile();
 
 private:
     MpvWindowWatcherDependencies Dependencies();
@@ -157,11 +157,12 @@ MpvWindowWatcherDependencies MpvWindowWatcherTests::Dependencies() {
             .schedule = [this](int, std::function<void()> work) { scheduled.append(std::move(work)); },
             .clock = [] { return ::Start; },
             .listPipes = [this] { return pipes; },
-            .identify = [this](const QString &path) -> std::optional<EpisodeCandidate> {
+            .identify = [this](const QString &path) {
                 identified.append(path);
                 bool isEpisode = false;
                 const int episode = QFileInfo(path).completeBaseName().toInt(&isEpisode);
-                return isEpisode ? EpisodeCandidate::create({}, 21, std::nullopt, episode, 1.0) : std::nullopt;
+                return isEpisode ? EpisodeCandidate::create({}, 21, std::nullopt, episode, 1.0).value()
+                                 : EpisodeCandidate::create({.title = QStringLiteral("Holiday"), .confidence = 1.0}).value();
             },
             .info = [this](const QString &message) { log.append(message); }};
 }
@@ -257,15 +258,12 @@ void MpvWindowWatcherTests::relativePathUsesTheFolderOfTheWindow() {
 
 void MpvWindowWatcherTests::ignoredFiles_data() {
     QTest::addColumn<QJsonValue>("path");
-    QTest::addColumn<bool>("asked");
-    QTest::newRow("personal video") << QJsonValue(QStringLiteral("D:/Videos/holiday.mp4")) << true;
-    QTest::newRow("internet") << QJsonValue(QStringLiteral("https://example.com/01.mkv")) << false;
-    QTest::newRow("nothing open") << QJsonValue(QJsonValue::Undefined) << false;
+    QTest::newRow("internet") << QJsonValue(QStringLiteral("https://example.com/01.mkv"));
+    QTest::newRow("nothing open") << QJsonValue(QJsonValue::Undefined);
 }
 
 void MpvWindowWatcherTests::ignoredFiles() {
     QFETCH(QJsonValue, path);
-    QFETCH(bool, asked);
     first.properties.insert(QStringLiteral("path"), path);
     MpvWindowWatcher watcher(Dependencies());
 
@@ -273,14 +271,24 @@ void MpvWindowWatcherTests::ignoredFiles() {
     first.Event(R"({"event":"end-file","reason":"eof"})");
 
     QVERIFY(recorder.events.isEmpty());
-    QCOMPARE(!identified.isEmpty(), asked);
+    QVERIFY(identified.isEmpty());
 }
 
-void MpvWindowWatcherTests::ignoredFileAfterAnEpisodeEndsTheSession() {
+void MpvWindowWatcherTests::unknownVideoIsASessionWithItsOwnTitle() {
+    first.properties.insert(QStringLiteral("path"), QStringLiteral("D:/Videos/holiday.mp4"));
+    MpvWindowWatcher watcher(Dependencies());
+
+    watcher.Start(recorder);
+
+    QCOMPARE(recorder.events, QStringList{QStringLiteral("start 0")});
+    QCOMPARE(recorder.sessions.first().details.sourceTitle, QStringLiteral("Holiday"));
+}
+
+void MpvWindowWatcherTests::addressAfterAnEpisodeEndsTheSession() {
     MpvWindowWatcher watcher(Dependencies());
     watcher.Start(recorder);
 
-    first.Open(QStringLiteral("D:/Videos/holiday.mp4"));
+    first.Open(QStringLiteral("https://example.com/01.mkv"));
     first.Event(R"({"event":"property-change","id":2,"name":"time-pos","data":900.0})");
 
     QCOMPARE(recorder.events, (QStringList{QStringLiteral("start 1"), Stop(StopReason::Replaced)}));
@@ -351,16 +359,6 @@ void MpvWindowWatcherTests::startAgainFindsTheWindows() {
     QCOMPARE(first.connections, 2);
     // Only the search of the last Start goes on.
     QCOMPARE(scheduled.size(), 1);
-}
-
-void MpvWindowWatcherTests::logNeverNamesAFile() {
-    first.properties.insert(QStringLiteral("path"), QStringLiteral("D:/Videos/holiday.mp4"));
-    MpvWindowWatcher watcher(Dependencies());
-
-    watcher.Start(recorder);
-
-    QVERIFY(!log.isEmpty());
-    QVERIFY2(!log.join(QLatin1Char('\n')).contains(QStringLiteral("holiday")), qPrintable(log.join(QLatin1Char('\n'))));
 }
 
 QTEST_GUILESS_MAIN(MpvWindowWatcherTests)

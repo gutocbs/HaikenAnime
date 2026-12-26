@@ -111,13 +111,6 @@ void MpvWindowWatcher::OnFile(Window &window, const QString &path) {
     window.reporter.reset();
     if (path.isEmpty()) return;
     const auto candidate = dependencies_.identify(path);
-    if (!candidate) {
-        if (dependencies_.info) {
-            dependencies_.info(QStringLiteral("mpv window ignored: %1 plays a file that is not a known anime")
-                                   .arg(window.pipe));
-        }
-        return;
-    }
     const auto name = QFileInfo(path).fileName();
     const auto file = window.file;
     window.reporter = std::make_unique<MpvSessionReporter>(
@@ -131,8 +124,8 @@ void MpvWindowWatcher::OnFile(Window &window, const QString &path) {
                         .title = name,
                         .filePath = path,
                         .startedAt = dependencies_.clock(),
-                        .details = {.sourceTitle = name}},
-        *candidate);
+                        .details = {.sourceTitle = candidate.title().isEmpty() ? name : candidate.title()}},
+        candidate);
     window.reporter->Start();
     // Changes reported before the session existed were dropped.
     for (const auto *property : {"media-title", "duration", "pause"}) {

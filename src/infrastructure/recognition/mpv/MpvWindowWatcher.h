@@ -8,7 +8,6 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <optional>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
 #include "IMpvTransport.h"
@@ -19,9 +18,9 @@ struct MpvWindowWatcherDependencies final {
     std::function<QDateTime()> clock;
     /// Pipes of the mpv windows open now, without the ones HaikenAnime started.
     std::function<QStringList()> listPipes;
-    /// Episode of a file; empty when it is not a known anime, and then the file is ignored.
-    std::function<std::optional<EpisodeCandidate>(const QString &path)> identify;
-    /// Routine messages, never with the name of a file; optional.
+    /// What a file is, as far as its path tells.
+    std::function<EpisodeCandidate(const QString &path)> identify;
+    /// Routine messages; optional.
     std::function<void(const QString &)> info;
 };
 

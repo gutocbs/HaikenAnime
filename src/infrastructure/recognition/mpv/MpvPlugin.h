@@ -41,11 +41,11 @@ struct MpvPluginDependencies final {
     std::function<void(const QString &)> log;
     /// Routine messages, such as the duration of each session; optional.
     std::function<void(const QString &)> info;
-    /// Script, open pipes and episode of a file, for the windows HaikenAnime did not open; without them only
+    /// Script, open pipes and what a file is, for the windows HaikenAnime did not open; without them only
     /// launched episodes are recognized.
     IMpvWindowScript *windowScript = nullptr;
     std::function<QStringList()> listWindowPipes;
-    std::function<std::optional<EpisodeCandidate>(const QString &path)> identify;
+    std::function<EpisodeCandidate(const QString &path)> identify;
 };
 
 /// Recognizes episodes played in mpv through its JSON IPC: always in the mpv that HaikenAnime launches and,

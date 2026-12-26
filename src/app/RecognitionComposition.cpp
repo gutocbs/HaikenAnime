@@ -89,8 +89,7 @@ std::unique_ptr<MpvPlugin> CreateMpv(RecognitionContext &context, RecognitionCom
         : std::make_unique<MpvWindowScriptFile>(MpvConfigurationFolders::FromEnvironment());
     context.localEpisodes = std::make_unique<SqliteLocalEpisodeReader>(dependencies.connection);
     context.fileNames = std::make_unique<AnitomyLocalFileRecognizer>();
-    context.localPaths = std::make_unique<LocalPathEpisodeIdentifier>(*context.localEpisodes, *context.fileNames,
-                                                                      *dependencies.mediaReader);
+    context.localPaths = std::make_unique<LocalPathEpisodeIdentifier>(*context.localEpisodes, *context.fileNames);
     return std::make_unique<MpvPlugin>(MpvPluginDependencies{
         .transportFactory = [] { return std::make_unique<QtLocalSocketMpvTransport>(); },
         .launcher = context.processLauncher.get(),
