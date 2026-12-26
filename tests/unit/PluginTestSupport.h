@@ -1,11 +1,53 @@
 #ifndef HAIKENANIME_PLUGINTESTSUPPORT_H
 #define HAIKENANIME_PLUGINTESTSUPPORT_H
 
+#include <QHash>
 #include <QStringList>
 
 #include <utility>
 
 #include "../../src/application/recognition/IPlaybackPlugin.h"
+#include "../../src/application/recognition/IPluginSecretStore.h"
+#include "../../src/application/recognition/IPluginSettingsRepository.h"
+
+class MemoryPluginSettings final : public IPluginSettingsRepository {
+public:
+    bool read(const QString &pluginId, QVariantMap &values, QString &error) override {
+        error = unreadable.contains(pluginId) ? QStringLiteral("unreadable") : QString();
+        values = stored.value(pluginId);
+        return error.isEmpty();
+    }
+    bool replace(const QString &pluginId, const QVariantMap &values, QString &error) override {
+        error = failWrites ? QStringLiteral("disk full") : QString();
+        if (!failWrites) stored.insert(pluginId, values);
+        return !failWrites;
+    }
+
+    QHash<QString, QVariantMap> stored;
+    QStringList unreadable;
+    bool failWrites = false;
+};
+
+class MemoryPluginSecrets final : public IPluginSecretStore {
+public:
+    [[nodiscard]] bool hasSecret(const QString &pluginId, const QString &key) const override {
+        return values.contains(pluginId + QLatin1Char('/') + key);
+    }
+    bool readSecret(const QString &pluginId, const QString &key, QString &value, QString &) override {
+        value = values.value(pluginId + QLatin1Char('/') + key);
+        return hasSecret(pluginId, key);
+    }
+    bool writeSecret(const QString &pluginId, const QString &key, const QString &value, QString &) override {
+        values.insert(pluginId + QLatin1Char('/') + key, value);
+        return true;
+    }
+    bool clearSecret(const QString &pluginId, const QString &key, QString &) override {
+        values.remove(pluginId + QLatin1Char('/') + key);
+        return true;
+    }
+
+    QHash<QString, QString> values;
+};
 
 class FakeAccount final : public IPluginAccount {
 public:
