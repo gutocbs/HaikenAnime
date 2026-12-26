@@ -124,6 +124,8 @@ private slots:
     void refusedAccountTokenNeedsLogin();
     void refusedServerTokenIsUnavailable();
     void newLoginForgetsThePreviousServer();
+    void optionsRequestedWhenTheLoginEndsUseTheNewAccount();
+    void usersOfThePreviousAccountAreNotReported();
     void lateAnswerOfThePreviousAccountIsIgnored();
     void disconnectingStopsPollingAndForgetsTheServer();
     void applySettingsWhileDisabledMakesNoRequest();
@@ -895,6 +897,71 @@ void PlexPluginTests::newLoginForgetsThePreviousServer() {
     QCOMPARE(observer.started.size(), 2);
 }
 
+namespace {
+const auto UsersKey = QStringLiteral("GET https://10-0-0-20.server-abc.plex.direct:32400/accounts");
+}
+
+void PlexPluginTests::optionsRequestedWhenTheLoginEndsUseTheNewAccount() {
+    Login();
+    RouteServer();
+    http.route(UsersKey, {.status = 200, .body = PlexFixture(QStringLiteral("plex-users.json"))});
+    PlexPlugin plugin(dependencies());
+    StartPlugin(plugin);
+    plugin.LoadOptions(QStringLiteral("serverId"), settings(), [](const PluginOptionsResult &) {});
+    authentication->MarkNeedsLogin();
+    http.route(QStringLiteral("POST https://plex.tv/api/v2/pins"),
+               {.status = 201, .body = R"({"id":4242,"code":"abcd","expiresIn":1800})"});
+    http.route(QStringLiteral("GET https://plex.tv/api/v2/pins/4242"),
+               {.status = 200, .body = R"({"id":4242,"code":"abcd","authToken":"new-token"})"});
+    http.routes[ResourcesKey] = {{.status = 200,
+                                  .body = PlexFixture(QStringLiteral("plex-resources.json"))
+                                              .replace("server-access-token-xyz", "other-server-token")}};
+    http.requests.clear();
+    // The settings page asks for the options as soon as it hears that the account is connected.
+    QList<PluginOptionsResult> results;
+    bool asked = false;
+    plugin.SetStatusChangedCallback([&] {
+        if (asked || authentication->State() != PluginAccountState::Connected) return;
+        asked = true;
+        // From here on the answers arrive later, as in the real network.
+        http.hold = true;
+        for (const auto *key : {"serverId", "selectedUsers"}) {
+            plugin.LoadOptions(QString::fromLatin1(key), settings(),
+                               [&](const PluginOptionsResult &result) { results.append(result); });
+        }
+    });
+
+    authentication->ConnectAccount();
+    while (!http.held.isEmpty()) http.Release();
+
+    QCOMPARE(results.size(), 2);
+    for (const auto &result : results) QVERIFY2(result.succeeded, qPrintable(result.safeMessage));
+    for (const auto &request : http.requests) {
+        QVERIFY(http.header(request, "X-Plex-Token") != QByteArray("server-access-token-xyz"));
+    }
+}
+
+void PlexPluginTests::usersOfThePreviousAccountAreNotReported() {
+    Login();
+    RouteServer();
+    http.route(UsersKey, {.status = 200, .body = PlexFixture(QStringLiteral("plex-users.json"))});
+    PlexPlugin plugin(dependencies());
+    StartPlugin(plugin);
+    plugin.LoadOptions(QStringLiteral("serverId"), settings(), [](const PluginOptionsResult &) {});
+    QList<PluginOptionsResult> results;
+    http.hold = true;
+    plugin.LoadOptions(QStringLiteral("selectedUsers"), settings(),
+                       [&](const PluginOptionsResult &result) { results.append(result); });
+    QString error;
+    QVERIFY(authentication->DisconnectAccount(error));
+
+    while (!http.held.isEmpty()) http.Release();
+
+    QCOMPARE(results.size(), 1);
+    QVERIFY(!results.first().succeeded);
+    QVERIFY(results.first().options.isEmpty());
+}
+
 void PlexPluginTests::lateAnswerOfThePreviousAccountIsIgnored() {
     Login();
     RouteServer();
@@ -989,7 +1056,6 @@ void PlexPluginTests::statusCallbackRunsOnlyOnChange() {
 }
 
 namespace {
-const auto UsersKey = QStringLiteral("GET https://10-0-0-20.server-abc.plex.direct:32400/accounts");
 const auto FriendUsersKey = QStringLiteral("GET https://relay.server-friend.plex.direct:8443/accounts");
 
 PluginOptionsResult loadOptions(PlexPlugin &plugin, const QString &key, const QVariantMap &values = {}) {

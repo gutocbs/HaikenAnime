@@ -275,8 +275,13 @@ void PlexPlugin::DiscoverServers(std::function<void(const QString &)> completion
 }
 
 void PlexPlugin::LoadUsers(const PlexServer &server, std::function<void(const PluginOptionsResult &)> completion) {
-    dependencies_.api->listUsers(server, [this, serverId = server.clientIdentifier, completion = std::move(completion)](
+    dependencies_.api->listUsers(server, [this, account = account_, serverId = server.clientIdentifier,
+                                           completion = std::move(completion)](
                                              const PlexApiError result, const QList<PlexAccount> &accounts) {
+        if (account != account_) {
+            completion({.safeMessage = tr("The Plex account changed. Try again.")});
+            return;
+        }
         if (result != PlexApiError::None) {
             // Its token or address may have changed: the next attempt asks plex.tv again.
             listedServers_.removeIf([&serverId](const PlexServer &listed) { return listed.clientIdentifier == serverId; });
@@ -284,7 +289,7 @@ void PlexPlugin::LoadUsers(const PlexServer &server, std::function<void(const Pl
             return;
         }
         PluginOptionsResult options{.succeeded = true};
-        for (const auto &account : accounts) options.options.append({account.id, account.name});
+        for (const auto &user : accounts) options.options.append({user.id, user.name});
         completion(options);
     });
 }

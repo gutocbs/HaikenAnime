@@ -188,11 +188,14 @@ void PlexAuthentication::finish(const PlexLoginStatus status, const QString &mes
     const bool succeeded = status == PlexLoginStatus::Succeeded;
     // After any other end, the previous login, if there was one, is still the valid one.
     if (succeeded) {
-        SetState(PluginAccountState::Connected, {});
+        state_ = PluginAccountState::Connected;
+        message_.clear();
+        // Before anyone else hears of it: the plugin must forget the previous account first.
+        if (connected_) connected_();
+        NotifyChanged();
     } else {
         SetState(state_, status == PlexLoginStatus::Cancelled ? QString() : message);
     }
-    if (succeeded && connected_) connected_();
     if (auto completion = std::exchange(completion_, {})) completion({.status = status, .safeMessage = message});
 }
 
