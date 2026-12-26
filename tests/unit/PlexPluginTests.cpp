@@ -118,8 +118,27 @@ private slots:
     void reopenedMovieKeepsOnlyTheNewestSession();
     void seasonZeroCarriesTheEpisodeTitle();
     void otherMediaTypesAreIgnored();
+    void statusTellsWhatIsMissing_data();
+    void statusTellsWhatIsMissing();
+    void disablingEndsSessionsAndStopsRequests();
+    void enablingAgainPollsAtOnce();
+    void refusedAccountTokenNeedsLogin();
+    void refusedServerTokenIsUnavailable();
+    void newLoginForgetsThePreviousServer();
+    void lateAnswerOfThePreviousAccountIsIgnored();
+    void disconnectingStopsPollingAndForgetsTheServer();
+    void applySettingsWhileDisabledMakesNoRequest();
+    void changingTheServerEndsTheSessionsOfThePreviousOne();
+    void failedSelectionIsReportedAsAWarning();
+    void statusCallbackRunsOnlyOnChange();
 
 private:
+    /// Stores an account token, as if the login had been done before the application started.
+    void Login();
+    /// plex.tv lists the servers of the fixture and the server reports one session of user "1".
+    void RouteServer();
+    /// Observes "server-abc" for user "1" with the saved login.
+    void StartPlugin(PlexPlugin &plugin);
     PlexPluginDependencies dependencies(std::function<void(int, std::function<void()>)> schedule = {});
 
     FakePlexHttp http;
@@ -715,6 +734,266 @@ void PlexPluginTests::otherMediaTypesAreIgnored() {
     plugin.Observe(observer);
 
     QVERIFY(observer.started.isEmpty());
+}
+
+namespace {
+QVariantMap settings(const QString &server = QStringLiteral("server-abc"), const QString &users = QStringLiteral("1")) {
+    return {{PluginEnabledKey, true},
+            {QStringLiteral("serverId"), server},
+            {QStringLiteral("selectedUsers"), users},
+            {QStringLiteral("pollSeconds"), 15}};
+}
+}
+
+void PlexPluginTests::Login() {
+    secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = QStringLiteral("account-token");
+    authentication = std::make_unique<PlexAuthentication>(PlexAuthenticationDependencies{
+        .http = &http, .secrets = &secrets, .identity = {.clientIdentifier = QStringLiteral("client-123")},
+        .openUrl = [](const QUrl &) { return true; },
+        .schedule = [](int, std::function<void()> callback) { callback(); }});
+}
+
+void PlexPluginTests::RouteServer() {
+    http.route(ResourcesKey, {.status = 200, .body = PlexFixture(QStringLiteral("plex-resources.json"))});
+    http.route(SessionsKey, {.status = 200, .body = sessionsBody({episode(QStringLiteral("12"), QStringLiteral("1"), 1, 60)})});
+}
+
+void PlexPluginTests::StartPlugin(PlexPlugin &plugin) {
+    plugin.ApplySettings(settings());
+    plugin.SetEnabled(true);
+    plugin.Observe(observer);
+}
+
+void PlexPluginTests::statusTellsWhatIsMissing_data() {
+    QTest::addColumn<PluginStatusKind>("kind");
+    QTest::addColumn<QString>("message");
+    QTest::newRow("login") << PluginStatusKind::Connecting << "Waiting for the login in the browser";
+    QTest::newRow("no account") << PluginStatusKind::ActionNeeded << "Connect your account";
+    QTest::newRow("refused") << PluginStatusKind::ActionNeeded << "Sign in again";
+    QTest::newRow("no server") << PluginStatusKind::ActionNeeded << "Choose a server";
+    QTest::newRow("no users") << PluginStatusKind::ActionNeeded << "Choose the users";
+    QTest::newRow("plex.tv down") << PluginStatusKind::Unavailable << "Plex servers could not be listed.";
+    QTest::newRow("server gone") << PluginStatusKind::Unavailable << "The selected Plex server is no longer available.";
+    QTest::newRow("server down") << PluginStatusKind::Unavailable << "The Plex server is unavailable.";
+    QTest::newRow("no answer yet") << PluginStatusKind::Connecting << "Connecting";
+    QTest::newRow("working") << PluginStatusKind::Ready << QString::fromUtf8("Connected · Living Room PMS");
+}
+
+void PlexPluginTests::statusTellsWhatIsMissing() {
+    QFETCH(PluginStatusKind, kind);
+    QFETCH(QString, message);
+    const auto row = QString::fromLatin1(QTest::currentDataTag());
+    if (row != QStringLiteral("no account") && row != QStringLiteral("login")) Login();
+    if (row == QStringLiteral("refused")) http.route(ResourcesKey, {.status = 401});
+    if (row == QStringLiteral("plex.tv down")) http.route(ResourcesKey, {.status = 0});
+    if (row == QStringLiteral("server down")) http.route(SessionsKey, {.status = 500});
+    // The last answer of a route repeats, so a failing plex.tv must not be followed by a good answer.
+    if (!http.routes.contains(ResourcesKey)) RouteServer();
+    http.hold = row == QStringLiteral("no answer yet") || row == QStringLiteral("login");
+    PlexPlugin plugin(dependencies());
+
+    plugin.ApplySettings(settings(row == QStringLiteral("no server")     ? QString()
+                                  : row == QStringLiteral("server gone") ? QStringLiteral("server-old")
+                                                                         : QStringLiteral("server-abc"),
+                                  row == QStringLiteral("no users") ? QString() : QStringLiteral("1")));
+    plugin.SetEnabled(true);
+    plugin.Observe(observer);
+    if (row == QStringLiteral("login")) authentication->ConnectAccount();
+
+    QCOMPARE(plugin.Status(), (PluginStatus{kind, message}));
+}
+
+void PlexPluginTests::disablingEndsSessionsAndStopsRequests() {
+    Login();
+    RouteServer();
+    QList<std::function<void()>> scheduled;
+    PlexPlugin plugin(dependencies([&](int, std::function<void()> callback) { scheduled.append(std::move(callback)); }));
+    StartPlugin(plugin);
+    QCOMPARE(observer.started.size(), 1);
+    http.hold = true;
+    plugin.pollSessions();
+
+    plugin.SetEnabled(false);
+    const auto requests = http.requests.size();
+    http.Release();
+    for (const auto &work : std::exchange(scheduled, {})) work();
+    plugin.pollSessions();
+
+    QVERIFY(!plugin.IsEnabled());
+    QCOMPARE(http.requests.size(), requests);
+    QCOMPARE(observer.started.size(), 1);
+    QCOMPARE(observer.stops.size(), 1);
+    QCOMPARE(observer.stops.first().second, StopReason::Closed);
+    QCOMPARE(authentication->State(), PluginAccountState::Connected);
+}
+
+void PlexPluginTests::enablingAgainPollsAtOnce() {
+    Login();
+    http.route(SessionsKey, {.status = 401});
+    RouteServer();
+    QList<int> delays;
+    PlexPlugin plugin(dependencies([&](const int delay, std::function<void()>) { delays.append(delay); }));
+    StartPlugin(plugin);
+    QCOMPARE(delays.last(), PlexPlugin::UnauthorizedRetrySeconds * 1000);
+    QVERIFY(observer.started.isEmpty());
+
+    plugin.SetEnabled(true);
+    QCOMPARE(observer.started.size(), 1);
+
+    plugin.SetEnabled(false);
+    plugin.SetEnabled(true);
+    QCOMPARE(observer.started.size(), 2);
+}
+
+void PlexPluginTests::refusedAccountTokenNeedsLogin() {
+    Login();
+    http.route(ResourcesKey, {.status = 401});
+    http.route(ResourcesKey, {.status = 401});
+    RouteServer();
+    std::function<void()> next;
+    PlexPlugin plugin(dependencies([&](int, std::function<void()> callback) { next = std::move(callback); }));
+    StartPlugin(plugin);
+    QCOMPARE(authentication->State(), PluginAccountState::NeedsLogin);
+
+    std::exchange(next, {})();
+
+    QCOMPARE(authentication->State(), PluginAccountState::Connected);
+    QCOMPARE(plugin.Status().kind, PluginStatusKind::Ready);
+}
+
+void PlexPluginTests::refusedServerTokenIsUnavailable() {
+    Login();
+    http.route(SessionsKey, {.status = 401});
+    RouteServer();
+    QList<int> delays;
+    PlexPlugin plugin(dependencies([&](const int delay, std::function<void()>) { delays.append(delay); }));
+
+    StartPlugin(plugin);
+
+    QCOMPARE(authentication->State(), PluginAccountState::Connected);
+    QCOMPARE(plugin.Status().kind, PluginStatusKind::Unavailable);
+    QCOMPARE(delays.last(), 300000);
+}
+
+void PlexPluginTests::newLoginForgetsThePreviousServer() {
+    Login();
+    RouteServer();
+    PlexPlugin plugin(dependencies());
+    StartPlugin(plugin);
+    http.route(QStringLiteral("POST https://plex.tv/api/v2/pins"),
+               {.status = 201, .body = R"({"id":4242,"code":"abcd","expiresIn":1800})"});
+    http.route(QStringLiteral("GET https://plex.tv/api/v2/pins/4242"),
+               {.status = 200, .body = R"({"id":4242,"code":"abcd","authToken":"new-token"})"});
+    // The new account sees the same server with another token.
+    http.routes[ResourcesKey] = {{.status = 200,
+                                  .body = PlexFixture(QStringLiteral("plex-resources.json"))
+                                              .replace("server-access-token-xyz", "other-server-token")}};
+    http.requests.clear();
+
+    authentication->ConnectAccount();
+
+    const auto afterLogin = http.requests.mid(2);
+    QVERIFY(afterLogin.size() >= 2);
+    QCOMPARE(afterLogin.first().url.host(), QStringLiteral("clients.plex.tv"));
+    QCOMPARE(http.header(afterLogin.first(), "X-Plex-Token"), QByteArray("new-token"));
+    for (const auto &request : afterLogin) {
+        QVERIFY(http.header(request, "X-Plex-Token") != QByteArray("server-access-token-xyz"));
+    }
+    QCOMPARE(observer.stops.size(), 1);
+    QCOMPARE(observer.started.size(), 2);
+}
+
+void PlexPluginTests::lateAnswerOfThePreviousAccountIsIgnored() {
+    Login();
+    RouteServer();
+    http.hold = true;
+    PlexPlugin plugin(dependencies());
+    plugin.ApplySettings(settings());
+    plugin.SetEnabled(true);
+    QString error;
+
+    QVERIFY(authentication->DisconnectAccount(error));
+    http.Release();
+
+    QVERIFY(!plugin.server().has_value());
+    QCOMPARE(authentication->State(), PluginAccountState::Disconnected);
+}
+
+void PlexPluginTests::disconnectingStopsPollingAndForgetsTheServer() {
+    Login();
+    RouteServer();
+    QList<std::function<void()>> scheduled;
+    PlexPlugin plugin(dependencies([&](int, std::function<void()> callback) { scheduled.append(std::move(callback)); }));
+    StartPlugin(plugin);
+    const auto requests = http.requests.size();
+    QString error;
+
+    QVERIFY(authentication->DisconnectAccount(error));
+    for (const auto &work : std::exchange(scheduled, {})) work();
+
+    QCOMPARE(http.requests.size(), requests);
+    QVERIFY(!plugin.server().has_value());
+    QCOMPARE(observer.stops.size(), 1);
+    QCOMPARE(plugin.Status(), (PluginStatus{PluginStatusKind::ActionNeeded, QStringLiteral("Connect your account")}));
+}
+
+void PlexPluginTests::applySettingsWhileDisabledMakesNoRequest() {
+    Login();
+    RouteServer();
+    PlexPlugin plugin(dependencies());
+
+    plugin.ApplySettings(settings());
+    plugin.SetEnabled(false);
+    plugin.Observe(observer);
+    plugin.ApplySettings(settings(QStringLiteral("server-friend")));
+    plugin.SetEnabled(false);
+
+    QVERIFY(http.requests.isEmpty());
+}
+
+void PlexPluginTests::changingTheServerEndsTheSessionsOfThePreviousOne() {
+    Login();
+    RouteServer();
+    PlexPlugin plugin(dependencies());
+    StartPlugin(plugin);
+    http.hold = true;
+
+    // The new server is not known yet, and the previous one must not be observed meanwhile.
+    plugin.ApplySettings(settings(QStringLiteral("server-friend")));
+    plugin.SetEnabled(true);
+
+    QCOMPARE(observer.stops.size(), 1);
+    QVERIFY(!plugin.server().has_value());
+}
+
+void PlexPluginTests::failedSelectionIsReportedAsAWarning() {
+    Login();
+    http.route(ResourcesKey, {.status = 0});
+    QStringList warnings;
+    auto deps = dependencies();
+    deps.warning = [&warnings](const QString &message) { warnings.append(message); };
+    PlexPlugin plugin(deps);
+
+    plugin.ApplySettings(settings());
+    plugin.SetEnabled(true);
+
+    QCOMPARE(warnings, QStringList{QStringLiteral("Plex servers could not be listed.")});
+}
+
+void PlexPluginTests::statusCallbackRunsOnlyOnChange() {
+    Login();
+    RouteServer();
+    PlexPlugin plugin(dependencies());
+    StartPlugin(plugin);
+    int changes = 0;
+    plugin.SetStatusChangedCallback([&changes] { ++changes; });
+
+    plugin.pollSessions();
+    QCOMPARE(changes, 0);
+    plugin.SetEnabled(false);
+    QCOMPARE(changes, 1);
+    authentication->MarkNeedsLogin();
+    QCOMPARE(changes, 2);
 }
 
 QTEST_MAIN(PlexPluginTests)

@@ -56,13 +56,30 @@ EpisodeDetails DetailsOf(const PlexSession &session) {
             .airDate = session.airDate};
 }
 
+QSet<QString> SplitUsers(const QString &value) {
+    QSet<QString> users;
+    for (const auto &user : value.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+        if (!user.trimmed().isEmpty()) users.insert(user.trimmed());
+    }
+    return users;
+}
+
 PlaybackState StateOf(const QString &plexState) {
     // Buffering is not watching: only "playing" accumulates time.
     return plexState == QStringLiteral("playing") ? PlaybackState::Playing : PlaybackState::Paused;
 }
 }
 
-PlexPlugin::PlexPlugin(PlexPluginDependencies dependencies) : dependencies_(std::move(dependencies)) {}
+PlexPlugin::PlexPlugin(PlexPluginDependencies dependencies) : dependencies_(std::move(dependencies)) {
+    if (dependencies_.authentication == nullptr) return;
+    dependencies_.authentication->SetSessionCallbacks([this] { OnAccountConnected(); },
+                                                      [this] { OnAccountDisconnected(); });
+    // Always passed on: the account page also shows the message, which is not part of the status.
+    dependencies_.authentication->SetChangedCallback([this] {
+        reportedStatus_ = Status();
+        if (statusChanged_) statusChanged_();
+    });
+}
 
 QString PlexPlugin::Id() const {
     return PluginId;
@@ -80,7 +97,12 @@ PluginCapabilities PlexPlugin::Capabilities() const {
 PluginSettingsSchema PlexPlugin::SettingsSchema() const {
     return {.pluginId = PluginId,
             .displayName = DisplayName(),
-            .fields = {{.key = QStringLiteral("serverId"),
+            .fields = {{.key = PluginEnabledKey,
+                        .type = PluginSettingType::Boolean,
+                        .label = Translate("Recognize episodes watched on Plex"),
+                        .description = Translate("Observes the chosen server while HaikenAnime is open."),
+                        .defaultValue = true},
+                       {.key = QStringLiteral("serverId"),
                         .type = PluginSettingType::Text,
                         .label = Translate("Server"),
                         .description = Translate("Plex Media Server whose sessions are observed.")},
@@ -94,6 +116,105 @@ PluginSettingsSchema PlexPlugin::SettingsSchema() const {
                         .defaultValue = DefaultPollSeconds,
                         .minimum = 5,
                         .maximum = MaximumPollSeconds}}};
+}
+
+void PlexPlugin::ApplySettings(const QVariantMap &values) {
+    setPollInterval(values.value(QStringLiteral("pollSeconds"), DefaultPollSeconds).toInt());
+    setSelectedUsers(SplitUsers(values.value(QStringLiteral("selectedUsers")).toString()));
+    const auto serverId = values.value(QStringLiteral("serverId")).toString();
+    if (serverId != wantedServerId_) ForgetServer();
+    wantedServerId_ = serverId;
+    NotifyIfChanged();
+}
+
+void PlexPlugin::SetEnabled(const bool enabled) {
+    const bool changed = std::exchange(enabled_, enabled) != enabled;
+    if (enabled) {
+        Start();
+    } else if (changed) {
+        ++generation_;
+        stopAll(StopReason::Closed);
+        answered_ = false;
+        lastError_.clear();
+    }
+    if (changed) {
+        reportedStatus_ = Status();
+        if (statusChanged_) statusChanged_();
+    }
+}
+
+PluginStatus PlexPlugin::Status() const {
+    const auto account = dependencies_.authentication ? dependencies_.authentication->State()
+                                                      : PluginAccountState::Disconnected;
+    if (account == PluginAccountState::Connecting) {
+        return {PluginStatusKind::Connecting, dependencies_.authentication->SafeMessage()};
+    }
+    if (account == PluginAccountState::Disconnected) {
+        return {PluginStatusKind::ActionNeeded, Translate("Connect your account")};
+    }
+    if (account == PluginAccountState::NeedsLogin) return {PluginStatusKind::ActionNeeded, Translate("Sign in again")};
+    if (wantedServerId_.isEmpty()) return {PluginStatusKind::ActionNeeded, Translate("Choose a server")};
+    if (selectedUsers_.isEmpty()) return {PluginStatusKind::ActionNeeded, Translate("Choose the users")};
+    if (!lastError_.isEmpty()) return {PluginStatusKind::Unavailable, lastError_};
+    if (!answered_ || !server_) return {PluginStatusKind::Connecting, Translate("Connecting")};
+    return {PluginStatusKind::Ready, Translate("Connected · %1").arg(server_->name)};
+}
+
+void PlexPlugin::SetStatusChangedCallback(std::function<void()> callback) {
+    statusChanged_ = std::move(callback);
+}
+
+void PlexPlugin::NotifyIfChanged() {
+    auto status = Status();
+    if (std::exchange(reportedStatus_, status) != status && statusChanged_) statusChanged_();
+}
+
+void PlexPlugin::Start() {
+    const auto generation = ++generation_;
+    consecutiveFailures_ = 0;
+    if (wantedServerId_.isEmpty() || dependencies_.authentication == nullptr
+        || !dependencies_.authentication->hasToken()) {
+        if (polling_) pollSessions();
+        return;
+    }
+    selectServer(wantedServerId_, [this, generation](const bool selected, const QString &message) {
+        if (!selected && !message.isEmpty() && dependencies_.warning) dependencies_.warning(message);
+        if (generation != generation_) return;
+        // A server that is already known may answer even while plex.tv does not.
+        if (!server_) lastError_ = message;
+        if (polling_) {
+            if (server_) {
+                pollSessions();
+            } else {
+                scheduleNextPoll(generation);
+            }
+        }
+        NotifyIfChanged();
+    });
+}
+
+void PlexPlugin::OnAccountConnected() {
+    // The new account may not see the previous server, and its token must not be used again.
+    OnAccountDisconnected();
+    if (enabled_) Start();
+}
+
+void PlexPlugin::OnAccountDisconnected() {
+    ++account_;
+    ++generation_;
+    ForgetServer();
+}
+
+void PlexPlugin::ForgetServer() {
+    stopAll(StopReason::Closed);
+    server_.reset();
+    answered_ = false;
+    lastError_.clear();
+}
+
+void PlexPlugin::MarkAccount(const PlexApiError result) {
+    if (result == PlexApiError::Unauthorized) dependencies_.authentication->MarkNeedsLogin();
+    if (result == PlexApiError::None) dependencies_.authentication->MarkConnected();
 }
 
 void PlexPlugin::Observe(IPlaybackObserver &observer) {
@@ -111,8 +232,9 @@ void PlexPlugin::TestConnection(std::function<void(const ConnectionTestResult &)
         completion({.succeeded = false, .safeMessage = Translate("Connect your Plex account first.")});
         return;
     }
-    dependencies_.api->discoverServers(token, [completion = std::move(completion)](const PlexApiError result,
-                                                                                    const QList<PlexServer> &servers) {
+    dependencies_.api->discoverServers(token, [this, account = account_, completion = std::move(completion)](
+                                                  const PlexApiError result, const QList<PlexServer> &servers) {
+        if (account == account_) MarkAccount(result);
         if (result == PlexApiError::Unauthorized) {
             completion({.succeeded = false, .safeMessage = Translate("The Plex login is no longer valid.")});
         } else if (result != PlexApiError::None) {
@@ -140,7 +262,7 @@ void PlexPlugin::resume() {
 }
 
 void PlexPlugin::setServer(const PlexServer &server) {
-    if (server_.has_value() && server_->clientIdentifier != server.clientIdentifier) stopAll(StopReason::Closed);
+    if (server_.has_value() && server_->clientIdentifier != server.clientIdentifier) ForgetServer();
     server_ = server;
     wantedServerId_ = server.clientIdentifier;
 }
@@ -156,8 +278,14 @@ void PlexPlugin::selectServer(const QString &serverId, std::function<void(bool, 
         completion(false, Translate("Connect your Plex account first."));
         return;
     }
-    dependencies_.api->discoverServers(token, [this, serverId, completion = std::move(completion)](
+    dependencies_.api->discoverServers(token, [this, serverId, account = account_, completion = std::move(completion)](
                                                   const PlexApiError result, const QList<PlexServer> &servers) {
+        if (account != account_ || serverId != wantedServerId_) {
+            // Another account or server was chosen meanwhile; there is nothing to explain to anyone.
+            completion(false, {});
+            return;
+        }
+        MarkAccount(result);
         if (result != PlexApiError::None) {
             log(QStringLiteral("Plex server selection failed: server=%1 reason=%2")
                     .arg(serverId, result == PlexApiError::Unauthorized ? QStringLiteral("unauthorized")
@@ -187,9 +315,14 @@ void PlexPlugin::setPollInterval(const int seconds) {
 }
 
 void PlexPlugin::pollSessions() {
+    if (!enabled_) return;
     const auto generation = generation_;
     if (selectedUsers_.isEmpty() || dependencies_.api == nullptr || (!server_ && wantedServerId_.isEmpty())) {
         stopAll(StopReason::Closed);
+        scheduleNextPoll(generation);
+        return;
+    }
+    if (!server_.has_value() && (dependencies_.authentication == nullptr || !dependencies_.authentication->hasToken())) {
         scheduleNextPoll(generation);
         return;
     }
@@ -204,6 +337,7 @@ void PlexPlugin::pollSessions() {
             }
             lastError_ = message;
             scheduleNextPoll(generation);
+            NotifyIfChanged();
         });
         return;
     }
@@ -230,8 +364,10 @@ void PlexPlugin::pollSessions() {
         case PlexApiError::None:
             lastError_.clear();
             consecutiveFailures_ = 0;
+            answered_ = true;
             applySessions(sessions);
             scheduleNextPoll(generation);
+            NotifyIfChanged();
             return;
         case PlexApiError::Unauthorized:
             // The server token may have rotated: drop it and rediscover the server after a long pause.
@@ -240,6 +376,7 @@ void PlexPlugin::pollSessions() {
             server_.reset();
             consecutiveFailures_ = 0;
             scheduleNextPoll(generation, UnauthorizedRetrySeconds * 1000);
+            NotifyIfChanged();
             return;
         case PlexApiError::Unavailable:
         case PlexApiError::InvalidResponse:
@@ -248,6 +385,7 @@ void PlexPlugin::pollSessions() {
             // already keeps the missing interval from counting.
             if (++consecutiveFailures_ >= FailuresBeforeSessionsEnd) stopAll(StopReason::Unavailable);
             scheduleNextPoll(generation);
+            NotifyIfChanged();
             return;
         }
     });

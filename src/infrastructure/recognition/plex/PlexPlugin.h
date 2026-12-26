@@ -10,6 +10,7 @@
 #include <optional>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
+#include "../../../application/recognition/PluginStatus.h"
 #include "PlexApiClient.h"
 #include "PlexAuthentication.h"
 
@@ -20,6 +21,8 @@ struct PlexPluginDependencies final {
     std::function<QDateTime()> clock;
     /// Diagnostic lines (never contain tokens); routed to the structured log by the composition.
     std::function<void(const QString &)> log;
+    /// Told when the saved server cannot be selected; never contains tokens.
+    std::function<void(const QString &)> warning;
 };
 
 /// Polls /status/sessions of the selected server and reports episodes of the selected users only.
@@ -40,6 +43,14 @@ public:
     [[nodiscard]] QString DisplayName() const override;
     [[nodiscard]] PluginCapabilities Capabilities() const override;
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
+    /// Only stores the values; SetEnabled, which always follows, makes the requests.
+    void ApplySettings(const QVariantMap &values);
+    /// Enabling again also looks for the server and polls at once, even while waiting to retry.
+    void SetEnabled(bool enabled);
+    [[nodiscard]] bool IsEnabled() const { return enabled_; }
+    [[nodiscard]] PluginStatus Status() const;
+    void SetStatusChangedCallback(std::function<void()> callback);
+    [[nodiscard]] IPluginAccount *Account() { return dependencies_.authentication; }
     void Observe(IPlaybackObserver &observer) override;
     void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
     void Stop() override;
@@ -65,6 +76,15 @@ private:
         EpisodeDetails details;
     };
 
+    /// Finds the chosen server again and polls it.
+    void Start();
+    void OnAccountConnected();
+    void OnAccountDisconnected();
+    /// Ends the sessions and drops the server found; the chosen one is remembered.
+    void ForgetServer();
+    /// Records what plex.tv thinks of the account token.
+    void MarkAccount(PlexApiError result);
+    void NotifyIfChanged();
     void scheduleNextPoll(quint64 generation, int delayMs = -1);
     void applySessions(const QList<PlexSession> &sessions);
     void stopAll(StopReason reason);
@@ -73,7 +93,14 @@ private:
 
     PlexPluginDependencies dependencies_;
     IPlaybackObserver *observer_ = nullptr;
+    bool enabled_ = true;
+    std::function<void()> statusChanged_;
+    PluginStatus reportedStatus_;
+    /// Changes with every login or disconnection, so late answers about the previous account are ignored.
+    quint64 account_ = 0;
     std::optional<PlexServer> server_;
+    /// The current server already answered a poll.
+    bool answered_ = false;
     QSet<QString> selectedUsers_;
     int pollSeconds_ = DefaultPollSeconds;
     QHash<QString, TrackedSession> tracked_;

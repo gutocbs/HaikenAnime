@@ -67,14 +67,6 @@ QString PlexClientIdentifier(IPluginSecretStore &secrets, RecognitionContext &co
     return identifier;
 }
 
-QSet<QString> SplitUsers(const QString &value) {
-    QSet<QString> users;
-    for (const auto &user : value.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-        if (!user.trimmed().isEmpty()) users.insert(user.trimmed());
-    }
-    return users;
-}
-
 void RegisterSchema(RecognitionContext &context, const PluginSettingsSchema &schema) {
     QString error;
     if (!context.settings->registerSchema(schema, error)) {
@@ -142,7 +134,8 @@ std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionComposit
         .openUrl = openUrl, .schedule = schedule});
     auto plex = std::make_unique<PlexPlugin>(PlexPluginDependencies{
         .api = ctx.plexApi.get(), .authentication = ctx.plexAuthentication.get(), .schedule = schedule,
-        .log = dependencies.info});
+        .log = dependencies.info,
+        .warning = [&ctx](const QString &message) { ctx.Warn(message); }});
     ctx.plex = plex.get();
 
     ctx.crunchyrollBridge = std::move(dependencies.crunchyrollBridge);
@@ -193,17 +186,6 @@ void applyRecognitionSettings(RecognitionContext &context) {
     context.crunchyroll->SetEnabled(crunchyroll.value(QStringLiteral("enabled")).toBool());
 
     const auto plex = context.settings->values(QStringLiteral("plex"));
-    context.plex->setPollInterval(plex.value(QStringLiteral("pollSeconds")).toInt());
-    context.plex->setSelectedUsers(SplitUsers(plex.value(QStringLiteral("selectedUsers")).toString()));
-    const auto serverId = plex.value(QStringLiteral("serverId")).toString();
-    if (!serverId.isEmpty() && context.plexAuthentication->hasToken()) {
-        context.plex->selectServer(serverId, [&context](const bool selected, const QString &message) {
-            if (!selected) {
-                context.Warn(message);
-                return;
-            }
-            // A saved server must be observed even if polling had stopped (e.g. after a rejected token).
-            context.plex->resume();
-        });
-    }
+    context.plex->ApplySettings(plex);
+    context.plex->SetEnabled(plex.value(PluginEnabledKey).toBool());
 }
