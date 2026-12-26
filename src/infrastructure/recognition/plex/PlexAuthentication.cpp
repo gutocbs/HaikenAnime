@@ -50,7 +50,9 @@ void PlexAuthentication::MarkNeedsLogin() {
 }
 
 void PlexAuthentication::MarkConnected() {
-    if (state_ == PluginAccountState::NeedsLogin) SetState(PluginAccountState::Connected, {});
+    // The message of a login that failed meanwhile no longer matters either.
+    const bool outdatedMessage = state_ == PluginAccountState::Connected && !message_.isEmpty();
+    if (state_ == PluginAccountState::NeedsLogin || outdatedMessage) SetState(PluginAccountState::Connected, {});
 }
 
 void PlexAuthentication::SetState(const PluginAccountState state, const QString &message) {

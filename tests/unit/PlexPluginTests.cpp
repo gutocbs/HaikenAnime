@@ -127,6 +127,7 @@ private slots:
     void optionsRequestedWhenTheLoginEndsUseTheNewAccount();
     void usersOfThePreviousAccountAreNotReported();
     void optionsAskedTogetherShareOneServerRequest();
+    void failedLoginMessageGoesAwayWhenTheAccountAnswers();
     void lateAnswerOfThePreviousAccountIsIgnored();
     void disconnectingStopsPollingAndForgetsTheServer();
     void applySettingsWhileDisabledMakesNoRequest();
@@ -981,6 +982,20 @@ void PlexPluginTests::optionsAskedTogetherShareOneServerRequest() {
     for (const auto &result : results) QVERIFY2(result.succeeded, qPrintable(result.safeMessage));
     // One for the servers and one for the users.
     QCOMPARE(http.requests.size(), 2);
+}
+
+void PlexPluginTests::failedLoginMessageGoesAwayWhenTheAccountAnswers() {
+    Login();
+    RouteServer();
+    PlexPlugin plugin(dependencies());
+    http.route(QStringLiteral("POST https://plex.tv/api/v2/pins"), {.status = 500, .body = {}});
+    authentication->ConnectAccount();
+    QCOMPARE(authentication->State(), PluginAccountState::Connected);
+    QVERIFY(!authentication->SafeMessage().isEmpty());
+
+    plugin.LoadOptions(QStringLiteral("serverId"), settings(), [](const PluginOptionsResult &) {});
+
+    QVERIFY2(authentication->SafeMessage().isEmpty(), qPrintable(authentication->SafeMessage()));
 }
 
 void PlexPluginTests::lateAnswerOfThePreviousAccountIsIgnored() {
