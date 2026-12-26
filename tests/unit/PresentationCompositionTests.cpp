@@ -2,6 +2,7 @@
 #include <QQmlEngine>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QtTest>
 
 #include "../../src/app/AniListOAuthCallbackReceiver.h"
@@ -29,6 +30,7 @@ class PresentationCompositionTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void languageIsInstalledBeforeThePluginsAreCreated();
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
     void homeSortChangeIsStoredInTheUserPreferences();
     void completedUserListSynchronizationReloadsTheHome();
@@ -212,6 +214,34 @@ void PresentationCompositionTests::nowWatchingLoadFailureInvalidatesTheCachedCov
     presentation->nowWatching->ReportCoverLoadFailure(7);
 
     QVERIFY(presentation->home->fullMediaModel()->CoverSource(7).isEmpty());
+}
+
+void PresentationCompositionTests::languageIsInstalledBeforeThePluginsAreCreated() {
+    class Marker final : public QTranslator {
+    public:
+        [[nodiscard]] bool isEmpty() const override { return false; }
+        [[nodiscard]] QString translate(const char *, const char *text, const char *, int) const override {
+            return QStringLiteral("translated ") + QString::fromUtf8(text);
+        }
+    } marker;
+    QTemporaryDir directory;
+    auto options = OptionsFor(directory);
+    QStringList languages;
+    options.preferencesLoaded = [&](const UserPreferences &preferences) {
+        languages.append(preferences.languageKey);
+        QCoreApplication::installTranslator(&marker);
+    };
+
+    auto context = createApplicationContext(options);
+    QCoreApplication::removeTranslator(&marker);
+
+    QVERIFY2(context.isReady(), qPrintable(context.initializationError));
+    QCOMPARE(languages, QStringList{context.userPreferences.languageKey});
+    for (const auto &schema : context.recognition->settings->schemas()) {
+        for (const auto &field : schema.fields) {
+            QVERIFY2(field.label.startsWith(QStringLiteral("translated ")), qPrintable(field.label));
+        }
+    }
 }
 
 void PresentationCompositionTests::exposesEveryControllerUnderItsQmlName() {

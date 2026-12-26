@@ -150,15 +150,16 @@ Regras de dependência (obrigatórias):
    1. lê `Settings.json` (`:/config/Settings.json`) e inicia o `AsyncLogger`;
    2. abre o SQLite e aplica as migrações;
    3. cria repositórios de mídia/outbox, `PersonalListChangeService`;
-   4. cria os coordenadores de **scan** e **reconhecimento local** e o leitor de episódios locais;
-   5. cria o contexto de **reconhecimento de episódios** (`createRecognitionContext`, plugins mpv/Plex/Crunchyroll);
-   6. lê `UserPreferences` do banco (ou grava os defaults de `Settings.json` na primeira execução);
+   4. lê `UserPreferences` do banco (ou grava os defaults de `Settings.json` na primeira execução) e chama
+      `preferencesLoaded`, em que o `main.cpp` instala a tradução do idioma salvo, antes de criar os plugins;
+   5. cria os coordenadores de **scan** e **reconhecimento local** e o leitor de episódios locais;
+   6. cria o contexto de **reconhecimento de episódios** (`createRecognitionContext`, plugins mpv/Plex/Crunchyroll);
    7. monta capas (cache, temporário, downloader, coordenador) e limpeza de cache;
    8. carrega credenciais AniList, cliente GraphQL, cliente *viewer* e launcher OAuth;
    9. cria o `AdaptiveSyncRuntime` (thread própria) e o coordenador do catálogo sazonal.
    Falha ao abrir/migrar o banco ou ao carregar queries → `initializationError` preenchido e repositórios
    nulos; a janela abre mesmo assim e mostra o erro.
-3. Registra o protocolo `haikenanime` no registro do Windows e instala a tradução do idioma salvo.
+3. Registra o protocolo `haikenanime` no registro do Windows.
 4. `CreatePresentationContext` (`src/app/PresentationComposition.cpp`) cria os controllers
    (`HomeScreenController`, `SeasonalCatalogController`, `SettingsController`,
    `SynchronizationStatusController`, `PluginSettingsController`, `EpisodeRecognitionController`,

@@ -92,6 +92,9 @@ struct ApplicationContext final {
 struct ApplicationCompositionOptions final {
     QString databasePath;
     QString settingsPath = QStringLiteral(":/config/Settings.json");
+    /// Called once the preferences are known and before anything reads a translated text, so the language can
+    /// be installed. Not called when the database cannot be opened.
+    std::function<void(const UserPreferences &)> preferencesLoaded;
 };
 [[nodiscard]] ApplicationContext createApplicationContext(const ApplicationCompositionOptions &options);
 // Call only after the settings controller and QML have been initialized.

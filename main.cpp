@@ -15,7 +15,16 @@ int main(int argc, char *argv[]) {
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/HaikenAnime.png")));
     app.setQuitOnLastWindowClosed(false);
 
-    auto context = createApplicationContext();
+    bool languageInstalled = false;
+    QString translationError;
+    const auto installLanguage = [&](const UserPreferences &preferences) {
+        languageInstalled = TranslationLoader::Install(app, preferences.languageKey, translationError);
+    };
+    ApplicationCompositionOptions options;
+    options.preferencesLoaded = installLanguage;
+    auto context = createApplicationContext(options);
+    // Without a database the window still opens, in the default language.
+    if (!languageInstalled) installLanguage(context.userPreferences);
     AniListOAuthCallbackReceiver oauthCallbackReceiver(
         QStringLiteral("HaikenAnime.AniListOAuthCallback"));
     oauthCallbackReceiver.setAuditLogger(LogSink(context.logger.get(), LogCategory::Application));
@@ -41,9 +50,7 @@ int main(int argc, char *argv[]) {
         && context.logger) {
         context.logger->warning(LogCategory::Configuration, protocolRegistrationError);
     }
-    QString translationError;
-    if (!TranslationLoader::Install(app, context.userPreferences.languageKey, translationError)
-        && context.logger) {
+    if (!languageInstalled && context.logger) {
         context.logger->warning(LogCategory::Configuration, translationError);
     }
     const auto presentation = CreatePresentationContext(context, oauthCallbackReceiver, app);

@@ -160,11 +160,6 @@ ApplicationContext createApplicationContext(const ApplicationCompositionOptions 
     context.personalListChangeService = std::make_unique<PersonalListChangeService>(
         *context.personalListChangeWriter);
 
-    composeLibraryScanner(context);
-    composeLibraryRecognition(context);
-    composeLocalEpisodeServices(context);
-    composeEpisodeRecognition(context);
-
     {
         auto preferencesRepository = std::make_unique<SqliteUserPreferencesRepository>(context.database->connection());
         bool found = false;
@@ -185,6 +180,13 @@ ApplicationContext createApplicationContext(const ApplicationCompositionOptions 
         }
         context.userPreferencesRepository = std::move(preferencesRepository);
     }
+    // The plugins created below already show translated texts.
+    if (options.preferencesLoaded) options.preferencesLoaded(context.userPreferences);
+
+    composeLibraryScanner(context);
+    composeLibraryRecognition(context);
+    composeLocalEpisodeServices(context);
+    composeEpisodeRecognition(context);
 
     context.coverCacheRepository = std::make_unique<SqliteCoverCacheRepository>(context.database->connection());
     const QString cacheRoot = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath("covers");
