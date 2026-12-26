@@ -1,5 +1,6 @@
 #include "LocalMediaResolver.h"
 
+#include <QHash>
 #include <QRegularExpression>
 
 namespace {
@@ -160,9 +161,8 @@ LocalMediaMatch ResolveWholeTitle(const LocalFileRecognition &recognition, const
     }
     return Associated(matches.first(), *recognition.episode);
 }
-}
 
-QStringList SplitAlternativeTitles(const QString &title) {
+QStringList TitlesInParentheses(const QString &title) {
     static const QRegularExpression twoTitles(QStringLiteral(R"(^([^()]+)\(([^()]+)\)\s*$)"));
     // Words that make the parentheses describe another work instead of naming the same one.
     static const QRegularExpression distinction(
@@ -177,6 +177,30 @@ QStringList SplitAlternativeTitles(const QString &title) {
     return {first, second};
 }
 
+QStringList TitlesBetweenDashes(const QString &name) {
+    static const QRegularExpression dash(QStringLiteral(R"(\s+[-\x{2013}\x{2014}]\s+)"));
+    return name.trimmed().split(dash, Qt::SkipEmptyParts);
+}
+}
+
+QSet<int> MatchAlternativeTitles(const QString &name, const std::function<QList<int>(const QString &title)> &find) {
+    auto titles = TitlesInParentheses(name);
+    const bool oneIsEnough = !titles.isEmpty();
+    if (!oneIsEnough) titles = TitlesBetweenDashes(name);
+    if (titles.size() < 2) return {};
+    QSet<QString> compared;
+    QHash<int, int> titlesOfMedia;
+    for (const auto &title : titles) {
+        const auto normalized = LocalMediaCatalogIndex::NormalizeTitle(title);
+        if (normalized.isEmpty() || compared.contains(normalized)) continue;
+        compared.insert(normalized);
+        for (const int mediaId : find(title)) ++titlesOfMedia[mediaId];
+    }
+    const auto found = titlesOfMedia.keys();
+    if (found.size() == 1 && !oneIsEnough && titlesOfMedia.value(found.first()) < 2) return {};
+    return QSet<int>(found.cbegin(), found.cend());
+}
+
 LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognition,
                                             const QList<Media> &catalog) const {
     return resolve(recognition, LocalMediaCatalogIndex(catalog));
@@ -188,18 +212,23 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
     bool titleUnknown = false;
     const auto whole = ResolveWholeTitle(recognition, index, absoluteFilePath, titleUnknown);
     if (!titleUnknown) return whole;
-    auto result = whole;
-    for (const auto &title : SplitAlternativeTitles(recognition.extractedTitle)) {
+    bool severalWithOneTitle = false;
+    LocalMediaMatch last;
+    const auto media = MatchAlternativeTitles(recognition.extractedTitle, [&](const QString &title) -> QList<int> {
         auto alternative = recognition;
         alternative.extractedTitle = title;
         bool alternativeUnknown = false;
         const auto match = ResolveWholeTitle(alternative, index, {}, alternativeUnknown);
-        if (alternativeUnknown || (result.mediaId > 0 && match.mediaId == result.mediaId)) continue;
-        if (result.mediaId > 0 || match.mediaId <= 0) {
-            return {.state = LocalRecognitionState::Ambiguous,
-                    .diagnostic = QStringLiteral("The two titles of the local file match different catalog media.")};
+        if (match.mediaId > 0) {
+            last = match;
+            return {match.mediaId};
         }
-        result = match;
+        severalWithOneTitle = severalWithOneTitle || !alternativeUnknown;
+        return {};
+    });
+    if (severalWithOneTitle || media.size() > 1) {
+        return {.state = LocalRecognitionState::Ambiguous,
+                .diagnostic = QStringLiteral("The titles in the local file name match different catalog media.")};
     }
-    return result;
+    return media.isEmpty() ? whole : last;
 }

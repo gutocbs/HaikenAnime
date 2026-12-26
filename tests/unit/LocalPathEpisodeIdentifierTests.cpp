@@ -103,6 +103,8 @@ void LocalPathEpisodeIdentifierTests::catalogAssociatesTheName_data() {
     QTest::newRow("episode") << Reviewers << 110270;
     QTest::newRow("movie") << QStringLiteral("D:/Downloads/[Group] Akira [1080p].mkv") << 47;
     QTest::newRow("movie with two titles") << QStringLiteral("D:/Downloads/Akira (Neo Tokyo) [1080p].mkv") << 47;
+    QTest::newRow("movie with three titles")
+        << QStringLiteral("D:/Downloads/Weathering With You - Tenki no Ko - 天気の子.mkv") << 106286;
     // Watching these must not complete the movie.
     QTest::newRow("trailer") << QStringLiteral("D:/Downloads/Akira Trailer.mkv") << 0;
     QTest::newRow("part of a movie") << QStringLiteral("D:/Downloads/Akira Part 2.mkv") << 0;
@@ -113,7 +115,10 @@ void LocalPathEpisodeIdentifierTests::catalogAssociatesTheName() {
     QFETCH(QString, path);
     QFETCH(int, mediaId);
     FakeCatalog catalog;
-    catalog.media = {Anime(110270, QStringLiteral("Ishuzoku Reviewers"), 12), Anime(47, QStringLiteral("Akira"), 1)};
+    catalog.media = {Anime(110270, QStringLiteral("Ishuzoku Reviewers"), 12), Anime(47, QStringLiteral("Akira"), 1),
+                     Anime(106286, QStringLiteral("Tenki no Ko"), 1)};
+    catalog.media.last().EnglishName = QStringLiteral("Weathering With You");
+    catalog.media.last().OriginalName = QStringLiteral("天気の子");
 
     const auto resolved = CatalogEpisodeCandidateResolver(catalog).resolve(Identify(path));
 

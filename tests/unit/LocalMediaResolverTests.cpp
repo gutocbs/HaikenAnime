@@ -41,6 +41,8 @@ private slots:
     void matchesEitherOfTwoTitles_data();
     void matchesEitherOfTwoTitles();
     void twoTitlesOfDifferentMediaAreAmbiguous();
+    void dashedTitlesNeedTwoNamesOfTheSameMedia_data();
+    void dashedTitlesNeedTwoNamesOfTheSameMedia();
     void normalizesCaseWhitespaceAndEquivalentSeparators();
     void returnsUnrecognizedForUnknownTitle();
     void doesNotUseFuzzyMatching();
@@ -167,6 +169,35 @@ void LocalMediaResolverTests::matchesEitherOfTwoTitles() {
 
     QCOMPARE(match.mediaId, mediaId);
     QCOMPARE(match.state == LocalRecognitionState::Associated, mediaId > 0);
+}
+
+void LocalMediaResolverTests::dashedTitlesNeedTwoNamesOfTheSameMedia_data() {
+    QTest::addColumn<LocalFileRecognition>("file");
+    QTest::addColumn<int>("mediaId");
+    QTest::newRow("three titles") << WithoutNumber(QStringLiteral("Weathering With You - Tenki no Ko - 天気の子")) << 1;
+    QTest::newRow("two titles") << WithoutNumber(QStringLiteral("Tenki no Ko – Weathering With You")) << 1;
+    QTest::newRow("one title unknown") << WithoutNumber(QStringLiteral("Weathering With You - Tenki no Ko - Other")) << 1;
+    QTest::newRow("episode") << Recognized(QStringLiteral("Naruto - ナルト")) << 3;
+    QTest::newRow("whole title wins") << WithoutNumber(QStringLiteral("Given Movie 2 - Hiiragi Mix")) << 2;
+    // Only the series is known: the rest is the name of another work.
+    QTest::newRow("sequel not in the list") << Recognized(QStringLiteral("Naruto - Shippuden")) << 0;
+    QTest::newRow("same title twice") << Recognized(QStringLiteral("Naruto - Naruto")) << 0;
+    QTest::newRow("hyphen inside a word") << Recognized(QStringLiteral("Naruto-ナルト-X")) << 0;
+    QTest::newRow("different media") << Recognized(QStringLiteral("Naruto - ナルト - Bleach")) << 0;
+}
+
+void LocalMediaResolverTests::dashedTitlesNeedTwoNamesOfTheSameMedia() {
+    QFETCH(LocalFileRecognition, file);
+    QFETCH(int, mediaId);
+    auto weathering = CatalogMedia(1, QStringLiteral("Tenki no Ko"), 1);
+    weathering.EnglishName = QStringLiteral("Weathering With You");
+    weathering.OriginalName = QStringLiteral("天気の子");
+    auto naruto = CatalogMedia(3, QStringLiteral("Naruto"), 220);
+    naruto.OriginalName = QStringLiteral("ナルト");
+    const QList catalog{weathering, CatalogMedia(2, QStringLiteral("Given Movie 2: Hiiragi Mix"), 1), naruto,
+                        CatalogMedia(4, QStringLiteral("Bleach"), 366)};
+
+    QCOMPARE(LocalMediaResolver().resolve(file, catalog).mediaId, mediaId);
 }
 
 void LocalMediaResolverTests::twoTitlesOfDifferentMediaAreAmbiguous() {

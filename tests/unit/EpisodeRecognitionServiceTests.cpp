@@ -492,6 +492,10 @@ void EpisodeRecognitionServiceTests::eitherOfTwoTitlesIsMatchedForEveryPlugin_da
         << EpisodeCandidateData{.title = movie, .specialLabel = QStringLiteral("SP1"), .specificTitles = {movie}, .isMovie = true, .confidence = 1.0} << 0;
     QTest::newRow("second title unknown")
         << EpisodeCandidateData{.title = QStringLiteral("Kimi no Na wa (Other Name)"), .isMovie = true, .confidence = 1.0} << 2;
+    QTest::newRow("movie with dashed titles")
+        << EpisodeCandidateData{.title = QStringLiteral("Weathering With You - Tenki no Ko - 天気の子"), .isMovie = true, .confidence = 1.0} << 4;
+    QTest::newRow("dashed subtitle of an unknown movie")
+        << EpisodeCandidateData{.title = QStringLiteral("Sky Castle - The Return"), .isMovie = true, .confidence = 1.0} << 0;
     QTest::newRow("different movies")
         << EpisodeCandidateData{.title = QStringLiteral("Kimi no Na wa (Sky Castle)"), .isMovie = true, .confidence = 1.0} << 0;
 }
@@ -500,7 +504,9 @@ void EpisodeRecognitionServiceTests::eitherOfTwoTitlesIsMatchedForEveryPlugin() 
     QFETCH(EpisodeCandidateData, playing);
     QFETCH(int, mediaId);
     library.items = {anime(1, QStringLiteral("Ishuzoku Reviewers"), 12), anime(2, QStringLiteral("Kimi no Na wa."), 1),
-                     anime(3, QStringLiteral("Sky Castle"), 1)};
+                     anime(3, QStringLiteral("Sky Castle"), 1), anime(4, QStringLiteral("Tenki no Ko"), 1)};
+    library.items.last().EnglishName = QStringLiteral("Weathering With You");
+    library.items.last().OriginalName = QStringLiteral("天気の子");
     CatalogEpisodeCandidateResolver catalogResolver(library);
 
     QCOMPARE(catalogResolver.resolve(EpisodeCandidate::create(playing).value()).mediaId().value_or(0), mediaId);

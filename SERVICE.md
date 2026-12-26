@@ -314,7 +314,9 @@ temporários abandonados, e informa contagens e falhas parciais; nunca toca nos 
    episódios não entram nessa regra. Em subpastas da pasta da mídia, o título também precisa ser o da obra. "Part 2" só
    é associado à obra com esse número no título, nunca à de título simples. Um ano no fim do título é ignorado quando o
    título completo não existe na biblioteca. Um nome com dois títulos, como "Kimi no Na wa (Your Name)", é associado por
-   qualquer um deles, desde que os parênteses não tragam ano, formato, temporada ou uma palavra só.
+   qualquer um deles, desde que os parênteses não tragam ano, formato, temporada ou uma palavra só. Títulos separados por
+   traço, como "Weathering With You - Tenki no Ko - 天気の子", também são comparados um a um, mas dois deles precisam ser da
+   mesma obra: "Naruto - Shippuden" não pode virar "Naruto". O nome completo sempre vence.
 3. **Assistir** (`ILocalEpisodeReader`, implementado por `SqliteLocalEpisodeReader`, + `ILocalFileOpener`): a Home mostra o próximo episódio disponível e
    abre o arquivo. `MpvAwareLocalFileOpener` abre pelo mpv (com IPC) quando o plugin mpv está habilitado,
    senão usa o handler padrão do sistema.
@@ -331,7 +333,7 @@ mídia) → `PlaybackObservationService` + `RecognitionPolicy` (reprodução con
 
 **Filmes e especiais sem número** (`EpisodeCandidate` com `episode` vazio; `specialLabel` guarda o número original, como
 "13.5"). O `CatalogEpisodeCandidateResolver` procura, nesta ordem
-(em todos os plugins, um nome com dois títulos, como "Kimi no Na wa (Your Name)", vale por qualquer um deles):
+(em todos os plugins, um nome com vários títulos segue a mesma regra da biblioteca local, `MatchAlternativeTitles`):
 1. um anime de **1 episódio** com um dos títulos específicos (temporada, episódio ou título original) e, se não houver
    `specialLabel`, com o título principal: passa a ser o episódio 1 dessa obra;
 2. para especiais, a série de mesmo título: fica associado, mas sem número. Ao ser assistido, o registro recebe

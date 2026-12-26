@@ -6,7 +6,9 @@
 #include "../../domain/media/Media.h"
 
 #include <QList>
-#include <QStringList>
+#include <QSet>
+
+#include <functional>
 
 struct LocalMediaMatch final {
     LocalRecognitionState state = LocalRecognitionState::Unrecognized;
@@ -16,9 +18,14 @@ struct LocalMediaMatch final {
     QString diagnostic;
 };
 
-/// The two titles of a name such as "Kimi no Na wa (Your Name)". Empty when the parentheses hold something
-/// else, such as a year, a format or a season, which tells one work from another.
-[[nodiscard]] QStringList SplitAlternativeTitles(const QString &title);
+/// Compares the parts of a name that carries several titles of one work, given that nothing has the whole name.
+/// "Kimi no Na wa (Your Name)": one known title is enough, unless the parentheses hold something that tells
+/// one work from another, such as a year, a format or a season.
+/// "Weathering With You - Tenki no Ko": two titles must belong to the same media, because a dash also
+/// separates a series from the subtitle of its sequel ("Naruto - Shippuden").
+/// Returns the media found; more than one means the name is ambiguous.
+[[nodiscard]] QSet<int> MatchAlternativeTitles(const QString &name,
+                                               const std::function<QList<int>(const QString &title)> &find);
 
 class LocalMediaResolver final {
 public:
