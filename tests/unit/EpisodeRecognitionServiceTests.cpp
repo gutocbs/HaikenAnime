@@ -157,6 +157,7 @@ private slots:
     void catalogResolverReadsTheLibraryOnceForManySessions();
     void catalogResolverRereadsAfterInvalidate();
     void catalogResolverRetriesAfterAReadFailure();
+    void seasonZeroEpisodeNeverAdvancesTheSeries();
 
 private:
     std::unique_ptr<EpisodeRecognitionService> makeService(RecognitionPolicy policy = RecognitionPolicy());
@@ -424,6 +425,17 @@ void EpisodeRecognitionServiceTests::catalogResolverRetriesAfterAReadFailure() {
     const auto resolved = catalogResolver.resolve(onePiece(7));
 
     QCOMPARE(resolved.mediaId(), std::optional<int>(21));
+}
+
+void EpisodeRecognitionServiceTests::seasonZeroEpisodeNeverAdvancesTheSeries() {
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+    EpisodeRecognitionService service(registry, catalogResolver, *decisions, *history, RecognitionPolicy());
+    service.start();
+    const auto special = EpisodeCandidate::create(QStringLiteral("One Piece"), std::nullopt, 0, 9, 0.9).value();
+
+    plex->play(QStringLiteral("srv:12"), special, 200);
+
+    QVERIFY(progress.applied.isEmpty());
 }
 
 QTEST_MAIN(EpisodeRecognitionServiceTests)

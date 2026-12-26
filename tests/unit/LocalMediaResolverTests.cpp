@@ -70,6 +70,8 @@ private slots:
     void folderRuleRescuesSubtitleOnlySequel();
     void aoNoHakoSeason2FileInsideFolderResolvesToFolderMedia();
     void aoNoHakoSeason2WithoutFolderMatchesSeasonMedia();
+    void seasonZeroFileIsNotAssociatedByTitle();
+    void seasonZeroFileInsideTheMediaFolderKeepsTheFolder();
 };
 
 void LocalMediaResolverTests::matchesPrimaryTitle() {
@@ -638,6 +640,30 @@ void LocalMediaResolverTests::aoNoHakoSeason2WithoutFolderMatchesSeasonMedia() {
 
     QCOMPARE(match.state, LocalRecognitionState::Associated);
     QCOMPARE(match.mediaId, 189123);
+}
+
+void LocalMediaResolverTests::seasonZeroFileIsNotAssociatedByTitle() {
+    auto special = Recognized(QStringLiteral("Show"), 5);
+    special.season = 0;
+
+    const auto match = LocalMediaResolver().resolve(special, {CatalogMedia(1, QStringLiteral("Show"))});
+
+    QCOMPARE(match.state, LocalRecognitionState::Ambiguous);
+    QCOMPARE(match.mediaId, 0);
+    QVERIFY(!match.diagnostic.isEmpty());
+}
+
+void LocalMediaResolverTests::seasonZeroFileInsideTheMediaFolderKeepsTheFolder() {
+    auto special = Recognized(QStringLiteral("Show"), 2);
+    special.season = 0;
+    Media ova = CatalogMedia(9, QStringLiteral("Show OVA"));
+    ova.LocalPath = QStringLiteral("Q:/Animes/Show OVA");
+
+    const auto match = LocalMediaResolver().resolve(special, LocalMediaCatalogIndex({ova}),
+                                                    QStringLiteral("Q:/Animes/Show OVA/Show S00E02.mkv"));
+
+    QCOMPARE(match.state, LocalRecognitionState::Associated);
+    QCOMPARE(match.mediaId, 9);
 }
 
 QTEST_MAIN(LocalMediaResolverTests)

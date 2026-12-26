@@ -76,6 +76,12 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
         return result;
     }
 
+    if (recognition.season == 0) {
+        result.state = LocalRecognitionState::Ambiguous;
+        result.diagnostic = QStringLiteral("Season 0 holds specials, not numbered episodes.");
+        return result;
+    }
+
     const auto title = LocalMediaCatalogIndex::NormalizeTitle(recognition.extractedTitle);
     if (title.isEmpty()) {
         result.state = LocalRecognitionState::Unrecognized;
