@@ -1,10 +1,10 @@
 # Plugins de player
 
-Um plugin conecta um player (mpv, Plex…) ao reconhecimento de episódios. Ele **só observa**: diz quais
+Um plugin conecta um player ou serviço (mpv, Plex, Crunchyroll…) ao reconhecimento de episódios. Ele **só observa**: diz quais
 sessões existem, o que está tocando e quando cada sessão para. Quem decide se o episódio conta como assistido,
 grava o histórico e atualiza o progresso é o app (`EpisodeRecognitionService`, ver `SERVICE.md`). Este guia
-basta para escrever um plugin novo; [`mpv.md`](mpv.md) e [`plex.md`](plex.md) descrevem só os dois plugins
-existentes.
+basta para escrever um plugin novo; [`mpv.md`](mpv.md), [`plex.md`](plex.md) e
+[`crunchyroll.md`](crunchyroll.md) descrevem só os plugins existentes.
 
 ## Contrato (`src/application/recognition/IPlaybackPlugin.h`)
 
@@ -53,7 +53,19 @@ descrição, *default*, mínimo/máximo e opções. A tela de Configurações re
 `applyRecognitionSettings` (`src/app/RecognitionComposition.cpp`), na inicialização e a cada "Salvar".
 
 Capacidades (`PluginCapability`) que a tela entende: `BrowserAuthentication` (botão de login no navegador),
-`ConnectionTest` (botão "Testar conexão") e `UserSelection` (lista de usuários do serviço).
+`ConnectionTest` (botão "Testar conexão"), `UserSelection` (lista de usuários do serviço) e `AccountConnection`
+(seção de conta).
+
+## Conta (`src/application/recognition/IPluginAccount.h`)
+
+Um plugin com `AccountConnection` oferece um `IPluginAccount`: estado (`Disconnected`, `Connecting`, `Connected`,
+`NeedsLogin`, `Unavailable`), nome da conta, mensagem segura, `connectAccount`, `cancelConnect` e
+`disconnectAccount`. A composição entrega as contas à tela por `PluginSettingsController::SetAccounts`, e
+`PluginAccountSection.qml` mostra a seção sem saber de qual serviço se trata; textos específicos do serviço vêm
+em `safeMessage()`.
+
+Hoje só o Crunchyroll usa essa interface. O Plex mantém o próprio login (`BrowserAuthentication`), com servidores
+e usuários; a migração para uma interface geral é um trabalho separado.
 
 ## Como adicionar um plugin
 

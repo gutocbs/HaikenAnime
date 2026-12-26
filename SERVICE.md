@@ -6,7 +6,7 @@
 >
 > - Visão de usuário, build e execução: [`README.md`](README.md)
 > - Regras para assistentes de IA: [`AGENTS.md`](AGENTS.md)
-> - Plugins de player (contrato genérico, mpv e Plex): [`docs/plugins/`](docs/plugins/README.md)
+> - Plugins de player (contrato genérico, mpv, Plex e Crunchyroll): [`docs/plugins/`](docs/plugins/README.md)
 
 ---
 
@@ -22,7 +22,7 @@ HaikenAnime é um aplicativo desktop (Qt 6 / QML, Windows) para organizar uma bi
 | **Catálogo sazonal** | Navega pelo catálogo de uma temporada no AniList (sem login) e permite adicionar/editar mídias na lista pessoal. |
 | **Capas** | Baixa, valida e mantém em cache (disco + SQLite) as capas em três qualidades. |
 | **Biblioteca local** | Varre pastas configuradas, registra os arquivos de vídeo, reconhece título/temporada/episódio com Anitomy e associa à mídia do catálogo. Permite "assistir próximo episódio". |
-| **Reconhecimento de episódios** | Plugins de player (**mpv** via IPC e **Plex** via API) observam a reprodução; ao completar um episódio o progresso é atualizado automaticamente e entra no outbox. Telas "Histórico de atualizações" (reconhecimentos e edições manuais) e "Assistindo agora". |
+| **Reconhecimento de episódios** | Plugins de player (**mpv** via IPC, **Plex** via API e **Crunchyroll** pelo histórico da conta) observam a reprodução; ao completar um episódio o progresso é atualizado automaticamente e entra no outbox. Telas "Histórico de atualizações" (reconhecimentos e edições manuais) e "Assistindo agora". |
 | **Configurações** | Preferências do usuário (pastas, extensões, escala de nota, qualidade de capa, idioma, título preferido, listas sincronizadas, conteúdo adulto, …), configurações dinâmicas de plugins, limpeza de cache, pasta de logs. |
 | **Idiomas** | Interface em pt-BR e en (Qt Linguist). |
 
@@ -92,7 +92,7 @@ src/
 │   ├── database/         #   SqliteDatabase (+migrações), repositórios Sqlite*, SqlQueryStore
 │   ├── library/          #   scanner, enumerador de diretórios, Anitomy, abridor de arquivo
 │   ├── logging/          #   AsyncLogger
-│   ├── recognition/      #   mpv (IPC), plex (HTTP/auth), launcher de processo
+│   ├── recognition/      #   mpv (IPC), plex (HTTP/auth), crunchyroll (bridge), launcher de processo
 │   └── secrets/          #   Windows Credential Manager (AniList e plugins)
 ├── presentation/         # Controllers QObject e QAbstractListModel expostos ao QML
 │   ├── home/  seasonal/  settings/  sync/  recognition/
@@ -109,6 +109,8 @@ tests/
 translations/             # HaikenAnime_pt_BR.ts, HaikenAnime_en.ts
 Settings.json             # Configuração da aplicação (embutida como recurso :/config/Settings.json)
 scripts/build-release.ps1 # Empacotamento de release
+scripts/build-crunchyroll-bridge.ps1 # Testa e compila a bridge do Crunchyroll
+tools/crunchyroll-bridge/ # Bridge do Crunchyroll (Rust), processo separado do app
 lib/anitomy/              # Parser de nomes de arquivo (terceiro)
 ```
 
@@ -149,7 +151,7 @@ Regras de dependência (obrigatórias):
    2. abre o SQLite e aplica as migrações;
    3. cria repositórios de mídia/outbox, `PersonalListChangeService`;
    4. cria os coordenadores de **scan** e **reconhecimento local** e o leitor de episódios locais;
-   5. cria o contexto de **reconhecimento de episódios** (`createRecognitionContext`, plugins mpv/Plex);
+   5. cria o contexto de **reconhecimento de episódios** (`createRecognitionContext`, plugins mpv/Plex/Crunchyroll);
    6. lê `UserPreferences` do banco (ou grava os defaults de `Settings.json` na primeira execução);
    7. monta capas (cache, temporário, downloader, coordenador) e limpeza de cache;
    8. carrega credenciais AniList, cliente GraphQL, cliente *viewer* e launcher OAuth;
@@ -311,10 +313,10 @@ temporários abandonados, e informa contagens e falhas parciais; nunca toca nos 
 
 ### 6.7 Reconhecimento de episódios (players)
 
-Contrato dos plugins e detalhes do mpv e do Plex: [`docs/plugins/`](docs/plugins/README.md).
+Contrato dos plugins e detalhes do mpv, do Plex e do Crunchyroll: [`docs/plugins/`](docs/plugins/README.md).
 
 Pipeline (`EpisodeRecognitionService`):
-`IPlaybackPlugin` (mpv/Plex) → `IPlaybackObserver` → `CatalogEpisodeCandidateResolver` (associa título à
+`IPlaybackPlugin` (mpv/Plex/Crunchyroll) → `IPlaybackObserver` → `CatalogEpisodeCandidateResolver` (associa título à
 mídia) → `PlaybackObservationService` + `RecognitionPolicy` (reprodução contínua / limiar de conclusão) →
 `ProgressDecisionService` (aplicar, ignorar, já assistido…) → `RecognitionHistoryService`
 (`recognition_record`) → `PersonalListProgressWriter` → `PersonalListChangeService` (outbox).
@@ -323,6 +325,10 @@ mídia) → `PlaybackObservationService` + `RecognitionPolicy` (reprodução con
   named pipe (`MpvIpcClient`, `QtLocalSocketMpvTransport`).
 - **Plex** (`infrastructure/recognition/plex`): autenticação por PIN no navegador, descoberta de servidores,
   *polling* de sessões filtrado por usuários selecionados.
+- **Crunchyroll** (`infrastructure/recognition/crunchyroll`): `CrunchyrollBridgeClient` executa
+  `crunchyroll-bridge.exe` (Rust, `tools/crunchyroll-bridge`) e troca JSON por stdin/stdout;
+  `CrunchyrollPlaybackTracker` transforma históricos consecutivos em início, pausa e fim; `CrunchyrollAccount`
+  guarda a sessão no Credential Manager. Sem a bridge, só este plugin fica indisponível.
 - Configurações de plugin são **dinâmicas**: cada plugin declara um `PluginSettingsSchema`;
   `PluginSettingsService` valida e persiste em `plugin_setting` (segredos no Credential Manager via
   `WindowsPluginSecretStore`); `applyRecognitionSettings` empurra os valores para o runtime.
@@ -351,7 +357,7 @@ LocalLibrary). Camadas internas recebem *callbacks* (`std::function<void(const Q
 `diagnostics`, `info`) em vez do logger concreto. As Configurações têm "Abrir pasta de logs" no rodapé
 "Suporte" da barra lateral (`SettingsController::OpenLogsFolder`, pasta de `AsyncLogger::logDirectory()`).
 
-**Nunca registrar** tokens, códigos/fragmentos de callback OAuth, tokens Plex ou segredos de plugin.
+**Nunca registrar** tokens, códigos/fragmentos de callback OAuth, tokens Plex, sessão ou perfil do Crunchyroll, ou segredos de plugin.
 
 ---
 
@@ -482,7 +488,8 @@ Para adicionar uma migração:
   no alvo do teste (cada suíte embute só as queries de que precisa).
 - Persistência sempre em **banco temporário** (`QTemporaryDir`); nunca o banco real do usuário.
 - Rede e players nunca reais: fixtures em `tests/fixtures/` e transportes/HTTP falsos
-  (ex.: `PlexTestSupport.h`, transporte mpv falso).
+  (ex.: `PlexTestSupport.h`, transporte mpv falso, `CrunchyrollTestSupport.h`). `FakeBridgeProcess` é um executável
+  que imita a bridge do Crunchyroll; a bridge real tem testes próprios (`cargo test` em `tools/crunchyroll-bridge`).
 - Testes de QML carregam os arquivos de `resources/qml` direto da pasta: `QmlScreensLoadTests` monta Home,
   catálogo e Configurações com os controllers reais sobre *fakes* e falha em qualquer aviso de QML;
   `QmlRecognitionStructureTests` e `QmlStructureTests` carregam as telas de reconhecimento e a grade de
@@ -502,7 +509,7 @@ Mapa rápido de suítes por área:
 | Sync | `SyncTaskPolicyTests`, `AdaptiveSyncCoordinatorTests`, `AdaptiveSyncRuntimeTests` |
 | Biblioteca local | `LocalLibraryScanner*Tests`, `LocalLibraryScanCoordinatorTests`, `LocalLibraryRecognitionCoordinatorTests`, `AnitomyLocalFileRecognizerTests`, `LocalMediaResolverTests`, `SqliteLocalEpisodeReaderTests` |
 | Capas/cache | `Cover*Tests`, `QtCoverDownloaderTests`, `ClearLocalCacheUseCaseTests` |
-| Reconhecimento | `Mpv*Tests`, `Plex*Tests`, `Plugin*Tests`, `PlaybackObservationServiceTests`, `ProgressDecisionServiceTests`, `RecognitionHistory*Tests`, `RecognitionSyncFeedbackTests`, `EpisodeRecognition*Tests`, `RecognitionCompositionTests`, `ActiveSessionRegistryTests`, `NowWatchingControllerTests` |
+| Reconhecimento | `Mpv*Tests`, `Plex*Tests`, `Crunchyroll*Tests`, `Plugin*Tests`, `PlaybackObservationServiceTests`, `ProgressDecisionServiceTests`, `RecognitionHistory*Tests`, `RecognitionSyncFeedbackTests`, `EpisodeRecognition*Tests`, `RecognitionCompositionTests`, `ActiveSessionRegistryTests`, `NowWatchingControllerTests` |
 | Apresentação | `MediaPresentationTests`, `HomeScreenControllerTests`, `SettingsControllerTests`, `SeasonalCatalog*Tests`, `SynchronizationStatusControllerTests`, `QmlScreensLoadTests`, `QmlStructureTests`, `QmlRecognitionStructureTests` |
 | Composição | `ApplicationCompositionTests`, `PresentationCompositionTests`, `LocalLibraryRecognitionCompositionTests`, `RecognitionCompositionTests` |
 | Configuração/plataforma | `JsonSettingsReaderTests`, `UserPreferencesValidatorTests`, `TranslationLoaderTests`, `Windows*Tests` |

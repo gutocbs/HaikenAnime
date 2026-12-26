@@ -2,7 +2,7 @@
 
 HaikenAnime is a Qt desktop application for organizing an anime library, keeping personal lists synchronized with [AniList](https://anilist.co/), and connecting catalog data with files stored locally on the computer.
 
-The application separates presentation, application workflows, domain rules, and infrastructure, and keeps local data available when remote synchronization is unavailable. It also recognizes episodes watched in mpv or Plex and updates their progress.
+The application separates presentation, application workflows, domain rules, and infrastructure, and keeps local data available when remote synchronization is unavailable. It also recognizes episodes watched in mpv, Plex, or Crunchyroll and updates their progress.
 
 ## What it does
 
@@ -43,6 +43,7 @@ The source tree is organized around explicit application boundaries:
 ├── resources/anilist/      # AniList GraphQL queries and mutations
 ├── tests/unit/             # CTest-backed unit tests
 ├── tests/fixtures/         # Recorded responses used by the tests
+├── tools/crunchyroll-bridge/ # Rust process that reads the Crunchyroll watch history (optional)
 ├── translations/           # Qt translation sources
 ├── lib/anitomy/            # Local file-name parsing library
 ├── CMakeLists.txt          # Application and test targets
@@ -79,7 +80,7 @@ To produce a clean Release build packaged with only the executable and its runti
 powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 
-The script uses the MSVC 2022 kit (`C:/Qt/6.8.3/msvc2022_64`) and Ninja, recreates `cmake-build-release` from scratch, and writes the package to `dist/`. Override the defaults with `-QtDir`, `-Ninja`, `-BuildDir` or `-OutputDir`.
+The script uses the MSVC 2022 kit (`C:/Qt/6.8.3/msvc2022_64`) and Ninja, recreates `cmake-build-release` from scratch, and writes the package to `dist/`. Override the defaults with `-QtDir`, `-Ninja`, `-BuildDir` or `-OutputDir`. When [Rust](https://rustup.rs) and `cargo-about` are installed, the package also includes the optional Crunchyroll bridge; see [`docs/plugins/crunchyroll.md`](docs/plugins/crunchyroll.md).
 
 ## Tests
 
