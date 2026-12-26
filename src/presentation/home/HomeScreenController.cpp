@@ -199,11 +199,12 @@ QHash<int, QByteArray> HomeMediaModel::roleNames() const {
 }
 
 bool HomeMediaModel::UpdateCover(int mediaId, QString source, CoverState state) {
+    // Kept even when the current filter hides the media: "now watching" shows it too.
+    if (!source.isEmpty()) coverSources_[mediaId] = std::move(source);
+    else if (state == CoverState::Missing) coverSources_.remove(mediaId);
+    coverStates_[mediaId] = state;
     for (int row = 0; row < media_.size(); ++row) {
         if (media_[row].Id != mediaId) continue;
-        if (!source.isEmpty()) coverSources_[mediaId] = std::move(source);
-        else if (state == CoverState::Missing) coverSources_.remove(mediaId);
-        coverStates_[mediaId] = state;
         emit dataChanged(index(row), index(row), {CoverSourceRole, CoverStateRole});
         return true;
     }

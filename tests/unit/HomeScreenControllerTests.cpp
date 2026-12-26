@@ -182,6 +182,7 @@ private slots:
     void announcesSavedEditsAndRemovalsForTheHistory();
     void selectedCoverFallsBackWhenCachedFileIsMissing();
     void requestingOneCoverResolvesAnExistingCacheEntry();
+    void requestedCoverIsKeptWhileTheListFilterHidesTheMedia();
     void updatesOnlyOneCoverRowAndPreservesOldCoverOnFailure();
     void coverQualityChangesFutureRequestsWithoutClearingDisplayedCover();
     void exposesAndOpensNextLocalEpisodeForSelectedAnime();
@@ -1538,6 +1539,33 @@ void HomeScreenControllerTests::requestingOneCoverResolvesAnExistingCacheEntry()
 
     QCOMPARE(controller.fullMediaModel()->CoverSource(42), QStringLiteral("file:///C:/covers/42.jpg"));
     QVERIFY(downloader.requests.isEmpty());
+}
+
+void HomeScreenControllerTests::requestedCoverIsKeptWhileTheListFilterHidesTheMedia() {
+    FakeMediaReader reader;
+    Media media;
+    media.Id = 42;
+    media.Name = QStringLiteral("Grand Blue");
+    media.Type = MediaType::Anime;
+    media.ListStatus = UserListStatus::Completed;
+    media.CoverUrl = QStringLiteral("https://example/42.jpg");
+    reader.result.append(media);
+    InertCoverDownloader downloader;
+    MemoryCoverCache cache;
+    cache.entries[42] = {42, media.CoverUrl, CoverQuality::Medium, QStringLiteral("42.jpg"),
+                         QStringLiteral("image/jpeg"), 100};
+    ExistingCoverFiles files;
+    CoverDownloadCoordinator covers(downloader, cache, files, {});
+    HomeScreenController controller(&reader, &covers, CoverQuality::Medium);
+    controller.Reload();
+    controller.SetListFilter(QStringLiteral("current"));
+    QCOMPARE(controller.fullMediaModel()->rowCount(), 0);
+
+    controller.RequestCover(42);
+    QCOMPARE(controller.fullMediaModel()->CoverSource(42), QStringLiteral("file:///C:/covers/42.jpg"));
+
+    controller.ReportCoverLoadFailure(42);
+    QVERIFY(controller.fullMediaModel()->CoverSource(42).isEmpty());
 }
 
 void HomeScreenControllerTests::updatesOnlyOneCoverRowAndPreservesOldCoverOnFailure() {

@@ -37,6 +37,7 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     void SetMedia(QList<Media> media);
+    /// Remembers the cover of any media; returns whether a listed row changed.
     bool UpdateCover(int mediaId, QString source, CoverState state);
     /// Locally cached cover of the media, empty when none was downloaded yet.
     [[nodiscard]] QString CoverSource(int mediaId) const;

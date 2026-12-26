@@ -34,6 +34,7 @@ private slots:
     void completedUserListSynchronizationReloadsTheHome();
     void manualHomeEditsAreRecordedInTheHistory();
     void nowWatchingRefreshesWhenAHomeCoverBecomesAvailable();
+    void nowWatchingShowsTheCoverOfAMediaHiddenByTheHomeFilter();
     void nowWatchingLoadFailureInvalidatesTheCachedCover();
     void exposesEveryControllerUnderItsQmlName();
     void shutdownStopsTheServicesOnlyOnce();
@@ -151,6 +152,39 @@ void PresentationCompositionTests::nowWatchingRefreshesWhenAHomeCoverBecomesAvai
 
     QCOMPARE(presentation->nowWatching->current().value(QStringLiteral("coverUrl")).toString(),
              QStringLiteral("file:///C:/covers/frieren.jpg"));
+}
+
+void PresentationCompositionTests::nowWatchingShowsTheCoverOfAMediaHiddenByTheHomeFilter() {
+    QTemporaryDir directory;
+    auto context = createApplicationContext(OptionsFor(directory));
+    QVERIFY2(context.isReady(), qPrintable(context.initializationError));
+    QVERIFY(context.recognition && context.recognition->recognition);
+    AniListOAuthCallbackReceiver receiver(ReceiverName());
+    QObject lifetime;
+    const auto presentation = CreatePresentationContext(context, receiver, lifetime);
+
+    Media media;
+    media.Id = 8;
+    media.Name = QStringLiteral("Grand Blue");
+    media.Type = MediaType::Anime;
+    media.ListStatus = UserListStatus::Planning;
+    media.CoverLargeUrl = QStringLiteral("https://img/grand-blue.jpg");
+    QString error;
+    QVERIFY2(context.mediaRepository->upsert({media}, error), qPrintable(error));
+    presentation->home->Reload();
+    QCOMPARE(presentation->home->fullMediaModel()->rowCount(), 0);
+
+    const auto sessionId = PlaybackSessionId::create(QStringLiteral("crunchyroll"), QStringLiteral("hidden"));
+    const auto candidate = EpisodeCandidate::create(QStringLiteral("Grand Blue"), 8, 1, 1, 1.0);
+    QVERIFY(sessionId && candidate);
+    context.recognition->recognition->activeSessions().start(
+        {.id = *sessionId, .startedAt = QDateTime::currentDateTimeUtc()}, *candidate);
+    presentation->nowWatching->Refresh();
+
+    emit context.coverCoordinator->CoverAvailable(8, QStringLiteral("C:/covers/grand-blue.jpg"));
+
+    QCOMPARE(presentation->nowWatching->current().value(QStringLiteral("coverUrl")).toString(),
+             QStringLiteral("file:///C:/covers/grand-blue.jpg"));
 }
 
 void PresentationCompositionTests::nowWatchingLoadFailureInvalidatesTheCachedCover() {
