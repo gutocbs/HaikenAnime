@@ -11,6 +11,8 @@ ColumnLayout {
 
     readonly property Theme theme: Theme {}
     readonly property bool pageOpen: controller.openPlugin.id !== undefined
+    // Plugin whose page was opened here; its row takes the focus back.
+    property string lastOpened: ""
 
     spacing: 16
 
@@ -20,6 +22,8 @@ ColumnLayout {
     Loader {
         Layout.fillWidth: true
         sourceComponent: pluginScreen.pageOpen ? pageContent : listContent
+        // The focused control is gone with the previous content; without this, the keyboard would be lost.
+        onLoaded: if (pluginScreen.lastOpened.length > 0) item.takeFocus(Qt.TabFocusReason)
     }
 
     Component {
@@ -36,6 +40,13 @@ ColumnLayout {
             objectName: "pluginList"
             spacing: 16
 
+            function takeFocus(reason) {
+                for (let index = 0; index < rowRepeater.count; ++index) {
+                    const entry = rowRepeater.itemAt(index)
+                    if (entry.plugin.id === pluginScreen.lastOpened) entry.takeFocus(reason)
+                }
+            }
+
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: rows.implicitHeight + 12
@@ -51,6 +62,7 @@ ColumnLayout {
 
                     // The model is the count: a new state must not recreate the rows and drop the keyboard focus.
                     Repeater {
+                        id: rowRepeater
                         model: pluginScreen.controller.plugins.length
                         delegate: ColumnLayout {
                             id: entry
@@ -58,6 +70,10 @@ ColumnLayout {
                             readonly property var plugin: pluginScreen.controller.plugins[index] || ({})
                             spacing: 0
                             Layout.fillWidth: true
+
+                            function takeFocus(reason) {
+                                row.forceActiveFocus(reason)
+                            }
 
                             Rectangle {
                                 visible: entry.index > 0
@@ -68,9 +84,13 @@ ColumnLayout {
                                 color: pluginScreen.theme.line
                             }
                             PluginListRow {
+                                id: row
                                 plugin: entry.plugin
                                 Layout.fillWidth: true
-                                onClicked: pluginScreen.controller.OpenPlugin(entry.plugin.id)
+                                onClicked: {
+                                    pluginScreen.lastOpened = entry.plugin.id
+                                    pluginScreen.controller.OpenPlugin(entry.plugin.id)
+                                }
                                 onSwitched: enabled => pluginScreen.controller.SetEnabled(entry.plugin.id, enabled)
                             }
                         }

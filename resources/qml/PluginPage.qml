@@ -17,7 +17,12 @@ ColumnLayout {
 
     spacing: 16
 
+    function takeFocus(reason) {
+        backButton.forceActiveFocus(reason)
+    }
+
     AppButton {
+        id: backButton
         objectName: "backButton"
         variant: "flat"
         text: qsTr("‹  Plugins")

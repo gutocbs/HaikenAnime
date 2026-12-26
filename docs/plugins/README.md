@@ -121,8 +121,8 @@ formulário. Um plugin novo não exige mudança em controller nem em QML.
 | Arquivo | Papel |
 | --- | --- |
 | `PluginSettingsScreen.qml` | lista de plugins e regras de reconhecimento, ou a página do plugin aberto |
-| `PluginListRow.qml` | nome, estado, "Alterações não salvas" e chave |
-| `PluginPage.qml` | estado, conta, opções, "Testar conexão", "Descartar" e "Salvar", sempre nesta ordem |
+| `PluginListRow.qml` | nome, estado, "Alterações não salvas" (só quando algum valor difere do salvo) e chave |
+| `PluginPage.qml` | estado, conta, opções, "Testar conexão", "Descartar" e "Salvar", sempre nesta ordem; o foco do teclado vai para "Plugins" ao abrir e volta à linha ao fechar |
 | `PluginRemoteOptions.qml` | opções vindas do serviço |
 
 ## Como adicionar um plugin

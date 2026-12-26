@@ -199,6 +199,7 @@ private slots:
     void pluginListShowsEveryPluginAndTheRules();
     void rowOpensThePage_data();
     void rowOpensThePage();
+    void keyboardFocusFollowsThePage();
     void switchOnTheListActsAtOnce();
     void failedSwitchReturnsToTheRealState_data();
     void failedSwitchReturnsToTheRealState();
@@ -262,6 +263,26 @@ void QmlRecognitionStructureTests::rowOpensThePage() {
     QVERIFY(fixture.Visible(QStringLiteral("pluginRow")).isEmpty());
     fixture.Click(fixture.Visible(QStringLiteral("backButton")).first());
     QTRY_COMPARE(fixture.Visible(QStringLiteral("pluginRow")).size(), 2);
+}
+
+void QmlRecognitionStructureTests::keyboardFocusFollowsThePage() {
+    PluginFixture fixture;
+    fixture.Show();
+    QVERIFY(!fixture.window.activeFocusItem() || fixture.window.activeFocusItem()->objectName() != QStringLiteral("pluginRow"));
+    auto *row = fixture.Visible(QStringLiteral("pluginRow")).last();
+    const auto id = row->property("plugin").toMap().value(QStringLiteral("id"));
+    row->forceActiveFocus(Qt::TabFocusReason);
+
+    QTest::keyClick(&fixture.window, Qt::Key_Return);
+
+    QTRY_COMPARE(fixture.Visible(QStringLiteral("backButton")).size(), 1);
+    QCOMPARE(fixture.window.activeFocusItem(), fixture.Visible(QStringLiteral("backButton")).first());
+    QTest::keyClick(&fixture.window, Qt::Key_Space);
+    QTRY_COMPARE(fixture.Visible(QStringLiteral("pluginRow")).size(), 2);
+    auto *focused = fixture.window.activeFocusItem();
+    QVERIFY(focused);
+    QCOMPARE(focused->objectName(), QStringLiteral("pluginRow"));
+    QCOMPARE(focused->property("plugin").toMap().value(QStringLiteral("id")), id);
 }
 
 void QmlRecognitionStructureTests::switchOnTheListActsAtOnce() {
