@@ -34,6 +34,7 @@ private slots:
     void rollsBackWhenCommitFails();
     void readsRecognitionQueueInPriorityOrder();
     void savesRecognitionBatch();
+    void fileWithoutTitleDoesNotRejectTheBatch();
     void readsOnlyAvailableFilesUnderTheFolderRegardlessOfRecognitionState();
     void matchesFolderWithUnicodeCaseFolding();
     void returnsEveryFileWhenFolderIsTheRoot();
@@ -146,6 +147,24 @@ void SqliteLocalFileRepositoryTests::savesRecognitionBatch() {
     QCOMPARE(scalar(QStringLiteral("SELECT extracted_title FROM local_files")).toString(), QStringLiteral("Example"));
     QCOMPARE(scalar(QStringLiteral("SELECT episode FROM local_files")).toInt(), 3);
     QCOMPARE(scalar(QStringLiteral("SELECT media_id FROM local_files")).toLongLong(), 42);
+}
+
+void SqliteLocalFileRepositoryTests::fileWithoutTitleDoesNotRejectTheBatch() {
+    qint64 scanId = 0;
+    QVERIFY(repository_->beginScan(QStringLiteral("Q:/"), scanId, error_));
+    QVERIFY(repository_->upsertBatch(scanId, {Observation(QStringLiteral("01.mkv")),
+                                              Observation(QStringLiteral("show.mkv"))}, error_));
+    QList<LocalFileRecognitionRecord> records;
+    QVERIFY(repository_->readPendingRecognition(QStringLiteral("Q:/"), records, error_));
+    QCOMPARE(records.size(), 2);
+    for (auto &record : records) record.recognitionState = QStringLiteral("unrecognized");
+    // The recognizer leaves the title null when it finds none.
+    records[0].extractedTitle = QString();
+    records[1].extractedTitle = QStringLiteral("Show");
+
+    QVERIFY2(repository_->saveRecognitionBatch(records, error_), qPrintable(error_));
+    QCOMPARE(scalar(QStringLiteral("SELECT extracted_title FROM local_files WHERE file_name = '01.mkv'")).toString(), QString());
+    QCOMPARE(scalar(QStringLiteral("SELECT extracted_title FROM local_files WHERE file_name = 'show.mkv'")).toString(), QStringLiteral("Show"));
 }
 
 void SqliteLocalFileRepositoryTests::readsOnlyAvailableFilesUnderTheFolderRegardlessOfRecognitionState() {

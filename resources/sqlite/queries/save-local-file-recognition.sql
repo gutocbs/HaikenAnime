@@ -1,6 +1,6 @@
 UPDATE local_files
 SET recognition_state = :recognition_state,
-    extracted_title = :extracted_title,
+    extracted_title = COALESCE(:extracted_title, ''),
     media_kind = :media_kind,
     season = :season,
     episode = :episode,
