@@ -14,10 +14,9 @@ padrões de desenvolvimento e de teste. Leia a seção da área antes de mudá-l
   `cmake -S . -B build-mingw -G Ninja -DCMAKE_C_COMPILER=C:/Qt/Tools/mingw1310_64/bin/gcc.exe`
   `-DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1310_64/bin/g++.exe -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/mingw_64`
   `-DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug`.
-- **Não rode build nem `ctest`.** O build é lento: quando precisar compilar ou testar, pare e peça ao revisor.
-  Ele roda `scripts/validate.ps1` (`-Tests <regex>` filtra suítes) e
-  informa o resultado. Os logs ficam em
-  `cmake-build-validation/Testing/Temporary/LastTest.log` e podem ser lidos.
+- **Compile e teste o que mudar** com `powershell -ExecutionPolicy Bypass -File scripts/validate.ps1`
+  (`-Tests <regex>` filtra suítes; sem o filtro, roda todas). Rode as suítes afetadas a cada mudança e a suíte
+  completa antes de concluir. Os logs ficam em `cmake-build-validation/Testing/Temporary/LastTest.log`.
 - **Um item = um commit pequeno** (`refactor:`, `fix:`, `test:`, `docs:`, `build:`), adicionando os arquivos
   explicitamente (nunca `git add -a`).
 - **Refatoração não muda comportamento.** Quando a área não tem teste que prove a equivalência, primeiro um
