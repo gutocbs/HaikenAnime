@@ -16,7 +16,57 @@ QString Translate(const char *text) {
 }
 
 PlexAuthentication::PlexAuthentication(PlexAuthenticationDependencies dependencies)
-    : dependencies_(std::move(dependencies)) {}
+    : dependencies_(std::move(dependencies)),
+      state_(hasToken() ? PluginAccountState::Connected : PluginAccountState::Disconnected) {}
+
+PluginAccountState PlexAuthentication::State() const {
+    return loggingIn_ ? PluginAccountState::Connecting : state_;
+}
+
+QString PlexAuthentication::SafeMessage() const {
+    return loggingIn_ ? Translate("Waiting for the login in the browser") : message_;
+}
+
+void PlexAuthentication::ConnectAccount() {
+    if (!loggingIn_) beginBrowserLogin({});
+}
+
+void PlexAuthentication::CancelConnect() {
+    cancel();
+}
+
+bool PlexAuthentication::DisconnectAccount(QString &error) {
+    return disconnect(error);
+}
+
+void PlexAuthentication::SetChangedCallback(std::function<void()> callback) {
+    changed_ = std::move(callback);
+}
+
+void PlexAuthentication::SetSessionCallbacks(std::function<void()> connected, std::function<void()> disconnected) {
+    connected_ = std::move(connected);
+    disconnected_ = std::move(disconnected);
+}
+
+void PlexAuthentication::MarkNeedsLogin() {
+    if (state_ == PluginAccountState::Connected) {
+        SetState(PluginAccountState::NeedsLogin, Translate("Plex no longer accepts this login. Sign in again."));
+    }
+}
+
+void PlexAuthentication::MarkConnected() {
+    if (state_ == PluginAccountState::NeedsLogin) SetState(PluginAccountState::Connected, {});
+}
+
+void PlexAuthentication::SetState(const PluginAccountState state, const QString &message) {
+    state_ = state;
+    message_ = message;
+    NotifyChanged();
+}
+
+void PlexAuthentication::NotifyChanged() const {
+    if (changed_) changed_();
+}
 
 QUrl PlexAuthentication::authUrl(const QString &clientIdentifier, const QString &code, const QString &product) {
     const auto encode = [](const QString &value) { return QString::fromLatin1(QUrl::toPercentEncoding(value)); };
@@ -32,6 +82,8 @@ void PlexAuthentication::beginBrowserLogin(std::function<void(const PlexLoginRes
     if (isLoginInProgress()) finish(PlexLoginStatus::Cancelled, Translate("A newer Plex login replaced this one."));
     completion_ = std::move(completion);
     const auto generation = ++generation_;
+    loggingIn_ = true;
+    NotifyChanged();
     if (dependencies_.http == nullptr || dependencies_.secrets == nullptr) {
         finish(PlexLoginStatus::Failed, Translate("Plex integration is not configured."));
         return;
@@ -67,7 +119,7 @@ void PlexAuthentication::beginBrowserLogin(std::function<void(const PlexLoginRes
 }
 
 void PlexAuthentication::pollLogin() {
-    if (!isLoginInProgress()) return;
+    if (pinId_ == 0) return;
     const auto generation = generation_;
     PlexApiClient api(*dependencies_.http, dependencies_.identity);
     QUrl url(PinsUrl + QStringLiteral("/%1").arg(pinId_));
@@ -107,12 +159,14 @@ void PlexAuthentication::cancel() {
 
 bool PlexAuthentication::disconnect(QString &error) {
     error.clear();
-    cancel();
     QString storeError;
     if (dependencies_.secrets == nullptr || !dependencies_.secrets->clearSecret(PluginId, SecretKey, storeError)) {
         error = Translate("The Plex login could not be removed.");
         return false;
     }
+    cancel();
+    if (disconnected_) disconnected_();
+    SetState(PluginAccountState::Disconnected, {});
     return true;
 }
 
@@ -135,6 +189,15 @@ void PlexAuthentication::finish(const PlexLoginStatus status, const QString &mes
     ++generation_;
     pinId_ = 0;
     pinCode_.clear();
+    loggingIn_ = false;
+    const bool succeeded = status == PlexLoginStatus::Succeeded;
+    // After any other end, the previous login, if there was one, is still the valid one.
+    if (succeeded) {
+        SetState(PluginAccountState::Connected, {});
+    } else {
+        SetState(state_, status == PlexLoginStatus::Cancelled ? QString() : message);
+    }
+    if (succeeded && connected_) connected_();
     if (auto completion = std::exchange(completion_, {})) completion({.status = status, .safeMessage = message});
 }
 

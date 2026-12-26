@@ -40,8 +40,18 @@ private slots:
     void cancelStopsPolling();
     void disconnectClearsStoredToken();
     void tokenNeverAppearsInMessagesOrLogs();
+    void savedTokenStartsConnected();
+    void connectAccountIsConnectingBeforeThePinArrives();
+    void cancelBeforeThePinArrivesIgnoresTheLateAnswer();
+    void cancelKeepsThePreviousLogin();
+    void failedLoginKeepsThePreviousStateAndExplains();
+    void needsLoginEndsWithANewLogin();
+    void refusedTokenAcceptedLaterIsConnectedAgain();
+    void disconnectRunsTheDisconnectedCallback();
+    void failedDisconnectKeepsTheAccount();
 
 private:
+    void SaveToken() { secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = QStringLiteral("old-token"); }
     PlexAuthentication makeAuthentication();
 
     FakePlexHttp http;
@@ -217,6 +227,132 @@ void PlexAuthenticationTests::tokenNeverAppearsInMessagesOrLogs() {
     QVERIFY(!result->safeMessage.contains(Token));
     QVERIFY(!logs.contains(Token));
     for (const auto &url : opened) QVERIFY(!url.toString().contains(Token));
+}
+
+void PlexAuthenticationTests::savedTokenStartsConnected() {
+    QCOMPARE(makeAuthentication().State(), PluginAccountState::Disconnected);
+    SaveToken();
+    QCOMPARE(makeAuthentication().State(), PluginAccountState::Connected);
+}
+
+void PlexAuthenticationTests::connectAccountIsConnectingBeforeThePinArrives() {
+    http.hold = true;
+    auto authentication = makeAuthentication();
+    int changes = 0;
+    authentication.SetChangedCallback([&changes] { ++changes; });
+
+    authentication.ConnectAccount();
+    authentication.ConnectAccount();
+
+    QCOMPARE(authentication.State(), PluginAccountState::Connecting);
+    QVERIFY(!authentication.SafeMessage().isEmpty());
+    QCOMPARE(changes, 1);
+    QCOMPARE(http.requests.size(), 1);
+}
+
+void PlexAuthenticationTests::cancelBeforeThePinArrivesIgnoresTheLateAnswer() {
+    http.route(PinsUrl, pinCreated());
+    http.hold = true;
+    auto authentication = makeAuthentication();
+    authentication.ConnectAccount();
+
+    authentication.CancelConnect();
+    QCOMPARE(authentication.State(), PluginAccountState::Disconnected);
+    http.Release();
+
+    QVERIFY(opened.isEmpty());
+    QCOMPARE(authentication.State(), PluginAccountState::Disconnected);
+    QVERIFY(authentication.SafeMessage().isEmpty());
+}
+
+void PlexAuthenticationTests::cancelKeepsThePreviousLogin() {
+    SaveToken();
+    http.hold = true;
+    auto authentication = makeAuthentication();
+    authentication.ConnectAccount();
+
+    authentication.CancelConnect();
+
+    QCOMPARE(authentication.State(), PluginAccountState::Connected);
+    QVERIFY(authentication.SafeMessage().isEmpty());
+    QVERIFY(authentication.hasToken());
+}
+
+void PlexAuthenticationTests::failedLoginKeepsThePreviousStateAndExplains() {
+    SaveToken();
+    http.route(PinsUrl, {.status = 0});
+    auto authentication = makeAuthentication();
+    int connected = 0;
+    authentication.SetSessionCallbacks([&connected] { ++connected; }, {});
+
+    authentication.ConnectAccount();
+
+    QCOMPARE(authentication.State(), PluginAccountState::Connected);
+    QCOMPARE(authentication.SafeMessage(), QStringLiteral("Plex login could not be started."));
+    QCOMPARE(connected, 0);
+}
+
+void PlexAuthenticationTests::needsLoginEndsWithANewLogin() {
+    SaveToken();
+    http.route(PinsUrl, pinCreated());
+    http.route(PinUrl, pinClaimed());
+    auto authentication = makeAuthentication();
+    int connected = 0;
+    authentication.SetSessionCallbacks([&connected] { ++connected; }, {});
+    authentication.MarkNeedsLogin();
+    QCOMPARE(authentication.State(), PluginAccountState::NeedsLogin);
+    QVERIFY(!authentication.SafeMessage().isEmpty());
+
+    authentication.ConnectAccount();
+
+    QCOMPARE(authentication.State(), PluginAccountState::Connected);
+    QVERIFY(authentication.SafeMessage().isEmpty());
+    QCOMPARE(connected, 1);
+}
+
+void PlexAuthenticationTests::refusedTokenAcceptedLaterIsConnectedAgain() {
+    SaveToken();
+    auto authentication = makeAuthentication();
+    int changes = 0;
+    authentication.SetChangedCallback([&changes] { ++changes; });
+
+    authentication.MarkConnected();
+    QCOMPARE(changes, 0);
+    authentication.MarkNeedsLogin();
+    authentication.MarkNeedsLogin();
+    QCOMPARE(changes, 1);
+    authentication.MarkConnected();
+
+    QCOMPARE(authentication.State(), PluginAccountState::Connected);
+    QCOMPARE(changes, 2);
+}
+
+void PlexAuthenticationTests::disconnectRunsTheDisconnectedCallback() {
+    SaveToken();
+    auto authentication = makeAuthentication();
+    int disconnected = 0;
+    authentication.SetSessionCallbacks({}, [&disconnected] { ++disconnected; });
+    QString error;
+
+    QVERIFY(authentication.DisconnectAccount(error));
+
+    QCOMPARE(disconnected, 1);
+    QCOMPARE(authentication.State(), PluginAccountState::Disconnected);
+}
+
+void PlexAuthenticationTests::failedDisconnectKeepsTheAccount() {
+    SaveToken();
+    secrets.failClears = true;
+    auto authentication = makeAuthentication();
+    int disconnected = 0;
+    authentication.SetSessionCallbacks({}, [&disconnected] { ++disconnected; });
+    QString error;
+
+    QVERIFY(!authentication.DisconnectAccount(error));
+
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(disconnected, 0);
+    QCOMPARE(authentication.State(), PluginAccountState::Connected);
 }
 
 QTEST_MAIN(PlexAuthenticationTests)

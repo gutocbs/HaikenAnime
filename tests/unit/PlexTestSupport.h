@@ -19,17 +19,15 @@ class FakePlexHttp final : public IPlexHttp {
 public:
     void send(const PlexHttpRequest &request, std::function<void(const PlexHttpResponse &)> completion) override {
         requests.append(request);
-        auto url = request.url;
-        url.setQuery(QString());
-        const auto key = QString::fromLatin1(request.method) + QLatin1Char(' ') + url.toString();
-        auto &queue = routes[key];
-        if (queue.isEmpty()) {
-            completion({.status = 404});
+        if (hold) {
+            held.append([this, request, completion = std::move(completion)] { Answer(request, completion); });
             return;
         }
-        const auto response = queue.size() > 1 ? queue.takeFirst() : queue.first();
-        completion(response);
+        Answer(request, completion);
     }
+
+    /// Delivers the oldest answer that is being held.
+    void Release() { held.takeFirst()(); }
 
     void route(const QString &key, PlexHttpResponse response) { routes[key].append(std::move(response)); }
 
@@ -42,6 +40,23 @@ public:
 
     QHash<QString, QList<PlexHttpResponse>> routes;
     QList<PlexHttpRequest> requests;
+    /// Answers wait for Release() instead of arriving at once.
+    bool hold = false;
+    QList<std::function<void()>> held;
+
+private:
+    void Answer(const PlexHttpRequest &request, const std::function<void(const PlexHttpResponse &)> &completion) {
+        auto url = request.url;
+        url.setQuery(QString());
+        const auto key = QString::fromLatin1(request.method) + QLatin1Char(' ') + url.toString();
+        auto &queue = routes[key];
+        if (queue.isEmpty()) {
+            completion({.status = 404});
+            return;
+        }
+        const auto response = queue.size() > 1 ? queue.takeFirst() : queue.first();
+        completion(response);
+    }
 };
 
 class FakeSecretStore final : public IPluginSecretStore {
@@ -63,11 +78,13 @@ public:
         return true;
     }
     bool clearSecret(const QString &pluginId, const QString &key, QString &) override {
+        if (failClears) return false;
         secrets.erase({pluginId, key});
         return true;
     }
 
     std::map<std::pair<QString, QString>, QString> secrets;
+    bool failClears = false;
 };
 
 /// Captures every Qt log message emitted while alive.
