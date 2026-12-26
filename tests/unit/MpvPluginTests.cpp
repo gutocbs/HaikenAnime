@@ -53,6 +53,42 @@ public:
     QStringList arguments;
 };
 
+class FakeScript final : public IMpvWindowScript {
+public:
+    bool Install(const QString &executable, QString &error) override {
+        calls.append(QStringLiteral("install ") + executable);
+        if (fail) error = QStringLiteral("denied");
+        return !fail;
+    }
+    bool Remove(const QString &executable, QString &) override {
+        calls.append(QStringLiteral("remove ") + executable);
+        return true;
+    }
+    bool fail = false;
+    QStringList calls;
+};
+
+/// An mpv window that plays one file.
+class WindowTransport final : public IMpvTransport {
+public:
+    void open(const QString &, std::function<void(bool)> completion) override { completion(true); }
+    void write(const QByteArray &bytes) override {
+        const auto message = QJsonDocument::fromJson(bytes).object();
+        const auto command = message.value(QStringLiteral("command")).toArray();
+        if (command.at(0) != QStringLiteral("get_property")) return;
+        const auto data = command.at(1) == QStringLiteral("path") ? QStringLiteral("D:/Anime/05.mkv") : QString();
+        read_(QJsonDocument(QJsonObject{{QStringLiteral("request_id"), message.value(QStringLiteral("request_id"))},
+                                        {QStringLiteral("error"), QStringLiteral("success")},
+                                        {QStringLiteral("data"), data}}).toJson(QJsonDocument::Compact) + '\n');
+    }
+    void close() override {}
+    void setReadHandler(std::function<void(const QByteArray &)> handler) override { read_ = std::move(handler); }
+    void setDisconnectedHandler(std::function<void()>) override {}
+
+private:
+    std::function<void(const QByteArray &)> read_;
+};
+
 class RecordingObserver final : public IPlaybackObserver {
 public:
     void onSessionStarted(const PlaybackSession &session, const EpisodeCandidate &candidate) override {
@@ -128,13 +164,24 @@ private slots:
     void connectionTestRefreshesTheStatus();
     void disablingEndsTheActiveSession();
     void statusCallbackRunsOnlyOnChange();
+    void windowsAreLeftAloneByDefault();
+    void windowOptionInstallsTheScriptAndObserves();
+    void turningTheWindowsOffRemovesTheScript_data();
+    void turningTheWindowsOffRemovesTheScript();
+    void closingTheAppKeepsTheScript();
+    void failedScriptIsExplainedInTheStatus();
+    void launchedEpisodeDoesNotEndTheOtherWindows();
 
 private:
     MpvPluginDependencies dependencies();
 
     FakeTransport *transport = nullptr;
     QList<FakeTransport *> transports;
+    /// Dependencies of a plugin that sees one external window playing D:/Anime/05.mkv.
+    MpvPluginDependencies WindowDependencies();
+
     FakeLauncher launcher;
+    FakeScript script;
     RecordingObserver observer;
     QDateTime now;
     int pipeCounter = 0;
@@ -144,6 +191,7 @@ void MpvPluginTests::init() {
     transport = nullptr;
     transports.clear();
     launcher = FakeLauncher();
+    script = FakeScript();
     observer = RecordingObserver();
     now = Start;
     pipeCounter = 0;
@@ -577,6 +625,125 @@ void MpvPluginTests::statusCallbackRunsOnlyOnChange() {
     QCOMPARE(changes, 2);
     plugin.SetEnabled(false);
     QCOMPARE(changes, 3);
+}
+
+namespace {
+QVariantMap Windows(const bool recognize) {
+    return {{QStringLiteral("executablePath"), QStringLiteral("mpv")}, {QStringLiteral("recognizeWindows"), recognize}};
+}
+}
+
+MpvPluginDependencies MpvPluginTests::WindowDependencies() {
+    auto deps = dependencies();
+    deps.transportFactory = [] { return std::make_unique<WindowTransport>(); };
+    deps.schedule = [](int, std::function<void()>) {};
+    deps.windowScript = &script;
+    deps.listWindowPipes = [] { return QStringList{QStringLiteral("haikenanime-mpv-window-7")}; };
+    deps.identify = [](const QString &) { return candidate(5); };
+    return deps;
+}
+
+void MpvPluginTests::windowsAreLeftAloneByDefault() {
+    MpvPlugin plugin(WindowDependencies());
+    const auto schema = plugin.SettingsSchema();
+    const auto *field = schema.field(QStringLiteral("recognizeWindows"));
+    QVERIFY(field != nullptr);
+    QCOMPARE(field->defaultValue, QVariant(false));
+
+    plugin.ApplySettings(Windows(false));
+    plugin.SetEnabled(true);
+    plugin.Observe(observer);
+    plugin.SetEnabled(false);
+
+    QVERIFY(script.calls.isEmpty());
+    QVERIFY(observer.started.isEmpty());
+}
+
+void MpvPluginTests::windowOptionInstallsTheScriptAndObserves() {
+    MpvPlugin plugin(WindowDependencies());
+
+    // Startup applies the settings before the observation begins.
+    plugin.ApplySettings(Windows(true));
+    plugin.SetEnabled(true);
+    QCOMPARE(script.calls, QStringList{QStringLiteral("install mpv")});
+    QVERIFY(observer.started.isEmpty());
+    plugin.Observe(observer);
+
+    QCOMPARE(observer.episodes, QList<int>{5});
+    QCOMPARE(plugin.Status().kind, PluginStatusKind::Ready);
+}
+
+void MpvPluginTests::turningTheWindowsOffRemovesTheScript_data() {
+    QTest::addColumn<bool>("wholePlugin");
+    QTest::newRow("option") << false;
+    QTest::newRow("plugin") << true;
+}
+
+void MpvPluginTests::turningTheWindowsOffRemovesTheScript() {
+    QFETCH(bool, wholePlugin);
+    MpvPlugin plugin(WindowDependencies());
+    plugin.Observe(observer);
+    plugin.ApplySettings(Windows(true));
+    plugin.SetEnabled(true);
+    QCOMPARE(observer.started.size(), 1);
+
+    plugin.ApplySettings(Windows(wholePlugin));
+    plugin.SetEnabled(!wholePlugin);
+    plugin.SetEnabled(!wholePlugin);
+
+    QCOMPARE(observer.stops, QList<StopReason>{StopReason::Closed});
+    QCOMPARE(script.calls, (QStringList{QStringLiteral("install mpv"), QStringLiteral("remove mpv")}));
+}
+
+void MpvPluginTests::closingTheAppKeepsTheScript() {
+    {
+        MpvPlugin plugin(WindowDependencies());
+        plugin.Observe(observer);
+        plugin.ApplySettings(Windows(true));
+        plugin.SetEnabled(true);
+
+        plugin.Stop();
+    }
+
+    QCOMPARE(observer.stops, QList<StopReason>{StopReason::Closed});
+    QCOMPARE(script.calls, QStringList{QStringLiteral("install mpv")});
+}
+
+void MpvPluginTests::failedScriptIsExplainedInTheStatus() {
+    script.fail = true;
+    QStringList log;
+    auto deps = WindowDependencies();
+    deps.log = [&log](const QString &line) { log.append(line); };
+    MpvPlugin plugin(deps);
+    plugin.ApplySettings(Windows(true));
+    plugin.SetEnabled(true);
+
+    QCOMPARE(plugin.Status().kind, PluginStatusKind::ActionNeeded);
+    QVERIFY(plugin.Status().safeMessage != QStringLiteral("mpv was not found."));
+    QCOMPARE(log.size(), 1);
+    ConnectionTestResult result;
+    plugin.TestConnection([&result](const ConnectionTestResult &value) { result = value; });
+    QVERIFY(!result.succeeded);
+    QCOMPARE(result.safeMessage, plugin.Status().safeMessage);
+
+    // Saving again tries again.
+    script.fail = false;
+    plugin.ApplySettings(Windows(true));
+    plugin.SetEnabled(true);
+    QCOMPARE(plugin.Status().kind, PluginStatusKind::Ready);
+}
+
+void MpvPluginTests::launchedEpisodeDoesNotEndTheOtherWindows() {
+    MpvPlugin plugin(WindowDependencies());
+    plugin.Observe(observer);
+    plugin.ApplySettings(Windows(true));
+    plugin.SetEnabled(true);
+    QString error;
+
+    QVERIFY(plugin.launchEpisode(QStringLiteral("D:/Anime/ep01.mkv"), {.candidate = candidate()}, error));
+
+    QCOMPARE(observer.episodes, (QList<int>{5, 1}));
+    QVERIFY(observer.stops.isEmpty());
 }
 
 QTEST_MAIN(MpvPluginTests)

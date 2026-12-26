@@ -14,6 +14,7 @@
 #include "../application/media/PersonalListChangeService.h"
 #include "../application/recognition/EpisodeRecognitionService.h"
 #include "../application/recognition/IPluginSecretStore.h"
+#include "../application/recognition/LocalPathEpisodeIdentifier.h"
 #include "../application/recognition/PersonalListProgressWriter.h"
 #include "../application/recognition/PluginRegistry.h"
 #include "../application/recognition/PluginSettingsService.h"
@@ -37,6 +38,8 @@ struct RecognitionCompositionDependencies final {
     std::unique_ptr<IPluginSecretStore> secretStore;
     /// Defaults to detached QProcess.
     std::unique_ptr<IProcessLauncher> processLauncher;
+    /// Defaults to the scripts folder of the installed mpv.
+    std::unique_ptr<IMpvWindowScript> mpvWindowScript;
     /// Defaults to QtPlexHttp over the real network.
     std::unique_ptr<IPlexHttp> plexHttp;
     /// Defaults to crunchyroll-bridge.exe next to the application.
@@ -66,6 +69,10 @@ struct RecognitionContext final {
     std::unique_ptr<ProgressDecisionService> decisions;
     std::unique_ptr<CatalogEpisodeCandidateResolver> resolver;
     std::unique_ptr<IProcessLauncher> processLauncher;
+    std::unique_ptr<IMpvWindowScript> mpvWindowScript;
+    std::unique_ptr<ILocalEpisodeReader> localEpisodes;
+    std::unique_ptr<ILocalFileRecognizer> fileNames;
+    std::unique_ptr<LocalPathEpisodeIdentifier> localPaths;
     std::unique_ptr<QNetworkAccessManager> network;
     std::unique_ptr<IPlexHttp> plexHttp;
     std::unique_ptr<PlexApiClient> plexApi;

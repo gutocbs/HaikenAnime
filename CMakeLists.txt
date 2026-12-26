@@ -125,6 +125,12 @@ qt_add_resources(HaikenAnime application_config_resource
         Settings.json
 )
 
+qt_add_resources(HaikenAnime mpv_script_resource
+        PREFIX "/mpv"
+        BASE resources/mpv
+        FILES resources/mpv/haikenanime.lua
+)
+
 qt_add_resources(HaikenAnime anilist_mutation_resource_bundle
         PREFIX "/anilist/mutations"
         FILES ${ANILIST_MUTATION_RESOURCES}
@@ -269,6 +275,8 @@ haiken_add_test(RecognitionSyncFeedbackTests)
 haiken_add_test(MpvIpcClientTests QT Network SOURCE_DIR)
 haiken_add_test(MpvPluginTests)
 haiken_add_test(MpvWindowWatcherTests)
+haiken_add_test(MpvWindowScriptFileTests QT Network)
+qt_add_resources(MpvWindowScriptFileTests mpv_window_script_test_resources PREFIX "/mpv" BASE resources/mpv FILES resources/mpv/haikenanime.lua)
 haiken_add_test(LocalPathEpisodeIdentifierTests)
 haiken_add_test(PlexAuthenticationTests QT Network SOURCE_DIR)
 haiken_add_test(PlexApiClientTests QT Network SOURCE_DIR)

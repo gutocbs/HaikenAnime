@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
+#include "IMpvWindowScript.h"
 #include "MpvIpcClient.h"
 
 /// Starts external programs without waiting for them.
@@ -21,6 +22,8 @@ public:
     virtual bool start(const QString &program, const QStringList &arguments, QString &error) = 0;
     [[nodiscard]] virtual bool canStart(const QString &program) const = 0;
 };
+
+class MpvWindowWatcher;
 
 struct MpvLaunchOptions final {
     /// Episode known from the local library; without it the session is not reported.
@@ -38,10 +41,15 @@ struct MpvPluginDependencies final {
     std::function<void(const QString &)> log;
     /// Routine messages, such as the duration of each session; optional.
     std::function<void(const QString &)> info;
+    /// Script, open pipes and episode of a file, for the windows HaikenAnime did not open; without them only
+    /// launched episodes are recognized.
+    IMpvWindowScript *windowScript = nullptr;
+    std::function<QStringList()> listWindowPipes;
+    std::function<std::optional<EpisodeCandidate>(const QString &path)> identify;
 };
 
-/// Recognizes episodes played in an mpv instance launched by HaikenAnime with JSON IPC.
-/// External mpv instances without IPC are never reported.
+/// Recognizes episodes played in mpv through its JSON IPC: always in the mpv that HaikenAnime launches and,
+/// when the person asks for it, in the windows opened by anything else.
 class MpvPlugin final : public IPlaybackPlugin {
 public:
     // mpv on a cold start (or a slow disk) can take several seconds to open its IPC pipe: ~15 s in total.
@@ -80,21 +88,30 @@ private:
     void onConnected();
     void onPropertyChanged(const QString &name, const QJsonValue &data);
     void finishSession(StopReason reason);
-    [[nodiscard]] PluginStatus FindExecutable() const;
-    /// Looks for the executable and returns whether it can be started.
+    [[nodiscard]] PluginStatus CurrentStatus() const;
+    /// Looks for the executable again and returns whether everything is ready.
     bool RefreshStatus();
+    /// Installs or removes the window script and starts or ends the observation, as the settings say.
+    void UpdateWindows();
+    void ObserveWindows();
     [[nodiscard]] QDateTime now() const;
 
     MpvPluginDependencies dependencies_;
     IPlaybackObserver *observer_ = nullptr;
     QString executable_ = QStringLiteral("mpv");
     bool enabled_ = false;
+    bool recognizeWindows_ = false;
+    /// The script was asked for in this run, so turning the option off has something to remove.
+    bool windowsActive_ = false;
+    bool scriptFailed_ = false;
     PluginStatus status_;
     std::function<void()> statusChanged_;
     std::unique_ptr<ActiveSession> active_;
     /// Replaced sessions stay alive until the next launch: their transport may still be
     /// delivering callbacks when they are replaced.
     std::vector<std::unique_ptr<ActiveSession>> retired_;
+    /// Null when the dependencies of external windows are missing.
+    std::unique_ptr<MpvWindowWatcher> windows_;
 };
 
 #endif // HAIKENANIME_MPVPLUGIN_H

@@ -67,6 +67,17 @@ private:
     FakeSecretStore &store_;
 };
 
+/// The context owns the script; the test keeps the calls, and nothing reaches the mpv of this computer.
+class SharedMpvScript final : public IMpvWindowScript {
+public:
+    explicit SharedMpvScript(QStringList &calls) : calls_(calls) {}
+    bool Install(const QString &, QString &) override { calls_.append(QStringLiteral("install")); return true; }
+    bool Remove(const QString &, QString &) override { calls_.append(QStringLiteral("remove")); return true; }
+
+private:
+    QStringList &calls_;
+};
+
 /// The context owns its HTTP; the test keeps the routes and requests.
 class SharedPlexHttp final : public IPlexHttp {
 public:
@@ -118,6 +129,7 @@ private slots:
     void unreadableSettingsKeepThePluginOff();
     void savingOnePluginDoesNotReapplyTheOthers();
     void draftsAreNotApplied();
+    void mpvWindowOptionReachesTheScript();
     void pluginStatusReachesTheLog();
 
 private:
@@ -133,6 +145,7 @@ private:
     FakeChangeWriter changeWriter;
     std::unique_ptr<PersonalListChangeService> changes;
     FakeSecretStore secrets;
+    QStringList mpvScriptCalls;
     FakePlexHttp plexHttp;
     FakeLauncher *launcher = nullptr;
     FakeCrunchyrollBridge *bridge = nullptr;
@@ -170,6 +183,7 @@ RecognitionCompositionDependencies RecognitionCompositionTests::dependencies(QSq
             .changes = changes.get(),
             .secretStore = std::make_unique<SharedSecrets>(secrets),
             .processLauncher = std::move(fakeLauncher),
+            .mpvWindowScript = std::make_unique<SharedMpvScript>(mpvScriptCalls),
             .plexHttp = std::make_unique<SharedPlexHttp>(plexHttp),
             .crunchyrollBridge = std::move(fakeBridge),
             .openUrl = [](const QUrl &) { return false; },
@@ -536,6 +550,23 @@ void RecognitionCompositionTests::savingOnePluginDoesNotReapplyTheOthers() {
     QVERIFY(context->isMpvEnabled());
     QCOMPARE(plexHttp.requests.size(), plexRequests);
     QCOMPARE(bridge->requests, bridgeRequests);
+}
+
+void RecognitionCompositionTests::mpvWindowOptionReachesTheScript() {
+    mpvScriptCalls.clear();
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+    const auto id = QStringLiteral("mpv");
+    const auto option = QStringLiteral("recognizeWindows");
+    QString error;
+    QVERIFY(context->settings->SetEnabled(id, true, error));
+    ApplyPluginSettings(*context, id);
+    QVERIFY(mpvScriptCalls.isEmpty());
+
+    QVERIFY2(context->settings->setValue(id, option, true, error), qPrintable(error));
+    QVERIFY2(context->settings->save(id, error), qPrintable(error));
+    ApplyPluginSettings(*context, id);
+
+    QCOMPARE(mpvScriptCalls, QStringList{QStringLiteral("install")});
 }
 
 void RecognitionCompositionTests::draftsAreNotApplied() {

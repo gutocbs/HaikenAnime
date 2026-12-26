@@ -5,8 +5,12 @@
 #include <QTimer>
 #include <QUuid>
 
+#include "../infrastructure/database/SqliteLocalEpisodeReader.h"
+#include "../infrastructure/library/AnitomyLocalFileRecognizer.h"
 #include "../infrastructure/recognition/QtProcessLauncher.h"
 #include "../infrastructure/recognition/crunchyroll/CrunchyrollBridgeClient.h"
+#include "../infrastructure/recognition/mpv/MpvWindowPipes.h"
+#include "../infrastructure/recognition/mpv/MpvWindowScriptFile.h"
 #include "../infrastructure/recognition/mpv/QtLocalSocketMpvTransport.h"
 #include "../infrastructure/secrets/WindowsPluginSecretStore.h"
 
@@ -80,12 +84,22 @@ std::unique_ptr<MpvPlugin> CreateMpv(RecognitionContext &context, RecognitionCom
                                      const Schedule &schedule) {
     context.processLauncher = dependencies.processLauncher ? std::move(dependencies.processLauncher)
                                                            : std::make_unique<QtProcessLauncher>();
+    context.mpvWindowScript = dependencies.mpvWindowScript
+        ? std::move(dependencies.mpvWindowScript)
+        : std::make_unique<MpvWindowScriptFile>(MpvConfigurationFolders::FromEnvironment());
+    context.localEpisodes = std::make_unique<SqliteLocalEpisodeReader>(dependencies.connection);
+    context.fileNames = std::make_unique<AnitomyLocalFileRecognizer>();
+    context.localPaths = std::make_unique<LocalPathEpisodeIdentifier>(*context.localEpisodes, *context.fileNames,
+                                                                      *dependencies.mediaReader);
     return std::make_unique<MpvPlugin>(MpvPluginDependencies{
         .transportFactory = [] { return std::make_unique<QtLocalSocketMpvTransport>(); },
         .launcher = context.processLauncher.get(),
         .schedule = schedule,
         .log = dependencies.diagnostics,
-        .info = dependencies.info});
+        .info = dependencies.info,
+        .windowScript = context.mpvWindowScript.get(),
+        .listWindowPipes = ListMpvWindowPipes,
+        .identify = [paths = context.localPaths.get()](const QString &path) { return paths->Identify(path); }});
 }
 
 std::unique_ptr<PlexPlugin> CreatePlex(RecognitionContext &context, RecognitionCompositionDependencies &dependencies,

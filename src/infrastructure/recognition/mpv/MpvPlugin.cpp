@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "MpvSessionReporter.h"
+#include "MpvWindowWatcher.h"
 
 struct MpvPlugin::ActiveSession {
     ActiveSession(MpvSessionReporter::Dependencies dependencies, PlaybackSession session, EpisodeCandidate candidate,
@@ -21,9 +22,22 @@ struct MpvPlugin::ActiveSession {
 
 namespace {
 const auto PluginId = QStringLiteral("mpv");
+const auto RecognizeWindowsKey = QStringLiteral("recognizeWindows");
 }
 
-MpvPlugin::MpvPlugin(MpvPluginDependencies dependencies) : dependencies_(std::move(dependencies)) {}
+MpvPlugin::MpvPlugin(MpvPluginDependencies dependencies) : dependencies_(std::move(dependencies)) {
+    if (dependencies_.windowScript == nullptr || !dependencies_.transportFactory || !dependencies_.schedule
+        || !dependencies_.listWindowPipes || !dependencies_.identify) {
+        return;
+    }
+    windows_ = std::make_unique<MpvWindowWatcher>(MpvWindowWatcherDependencies{
+        .transportFactory = dependencies_.transportFactory,
+        .schedule = dependencies_.schedule,
+        .clock = [this] { return now(); },
+        .listPipes = dependencies_.listWindowPipes,
+        .identify = dependencies_.identify,
+        .info = dependencies_.info});
+}
 
 MpvPlugin::~MpvPlugin() {
     observer_ = nullptr;
@@ -53,11 +67,21 @@ PluginSettingsSchema MpvPlugin::SettingsSchema() const {
                         .description = QCoreApplication::translate(
                             "MpvPlugin", "Program used to play episodes with automatic recognition."),
                         .required = true,
-                        .defaultValue = QStringLiteral("mpv")}}};
+                        .defaultValue = QStringLiteral("mpv")},
+                       {.key = RecognizeWindowsKey,
+                        .type = PluginSettingType::Boolean,
+                        .label = QCoreApplication::translate("MpvPlugin", "Recognize mpv opened outside Haiken"),
+                        .description = QCoreApplication::translate(
+                            "MpvPlugin",
+                            "Adds a small script to the mpv settings folder, and mpv loads it by itself. "
+                            "Windows already open are recognized after you reopen them. "
+                            "Turning this off removes the script."),
+                        .defaultValue = false}}};
 }
 
 void MpvPlugin::ApplySettings(const QVariantMap &values) {
     setExecutable(values.value(QStringLiteral("executablePath")).toString());
+    recognizeWindows_ = values.value(RecognizeWindowsKey).toBool();
     if (enabled_) RefreshStatus();
 }
 
@@ -65,8 +89,9 @@ void MpvPlugin::SetEnabled(const bool enabled) {
     const bool changed = enabled_ != enabled;
     const auto previous = status_;
     enabled_ = enabled;
+    UpdateWindows();
     if (enabled) {
-        status_ = FindExecutable();
+        status_ = CurrentStatus();
     } else {
         finishSession(StopReason::Closed);
     }
@@ -85,31 +110,64 @@ void MpvPlugin::SetStatusChangedCallback(std::function<void()> callback) {
     statusChanged_ = std::move(callback);
 }
 
-PluginStatus MpvPlugin::FindExecutable() const {
-    if (dependencies_.launcher != nullptr && dependencies_.launcher->canStart(executable_)) {
-        return {PluginStatusKind::Ready, QCoreApplication::translate("MpvPlugin", "Ready")};
+void MpvPlugin::UpdateWindows() {
+    if (!windows_) return;
+    QString error;
+    if (enabled_ && recognizeWindows_) {
+        windowsActive_ = true;
+        scriptFailed_ = !dependencies_.windowScript->Install(executable_, error);
+        if (scriptFailed_ && dependencies_.log) {
+            dependencies_.log(QStringLiteral("The mpv window script could not be installed: %1").arg(error));
+        }
+        ObserveWindows();
+        return;
     }
-    return {PluginStatusKind::ActionNeeded, QCoreApplication::translate("MpvPlugin", "mpv was not found.")};
+    windows_->Stop();
+    scriptFailed_ = false;
+    if (!windowsActive_) return;
+    windowsActive_ = false;
+    if (!dependencies_.windowScript->Remove(executable_, error) && dependencies_.log) {
+        dependencies_.log(QStringLiteral("The mpv window script could not be removed: %1").arg(error));
+    }
+}
+
+void MpvPlugin::ObserveWindows() {
+    if (windowsActive_ && observer_ != nullptr) windows_->Start(*observer_);
+}
+
+PluginStatus MpvPlugin::CurrentStatus() const {
+    if (dependencies_.launcher == nullptr || !dependencies_.launcher->canStart(executable_)) {
+        return {PluginStatusKind::ActionNeeded, QCoreApplication::translate("MpvPlugin", "mpv was not found.")};
+    }
+    if (scriptFailed_) {
+        return {PluginStatusKind::ActionNeeded,
+                QCoreApplication::translate("MpvPlugin", "The script could not be added to the mpv settings folder.")};
+    }
+    return {PluginStatusKind::Ready, QCoreApplication::translate("MpvPlugin", "Ready")};
 }
 
 bool MpvPlugin::RefreshStatus() {
-    const auto previous = std::exchange(status_, FindExecutable());
+    const auto previous = std::exchange(status_, CurrentStatus());
     if (status_ != previous && statusChanged_) statusChanged_();
     return status_.kind == PluginStatusKind::Ready;
 }
 
 void MpvPlugin::Observe(IPlaybackObserver &observer) {
     observer_ = &observer;
+    ObserveWindows();
 }
 
 void MpvPlugin::TestConnection(std::function<void(const ConnectionTestResult &)> completion) {
-    const bool available = RefreshStatus();
-    completion({.succeeded = available,
-                .safeMessage = available ? QCoreApplication::translate("MpvPlugin", "mpv is available.")
-                                         : QCoreApplication::translate("MpvPlugin", "mpv executable was not found.")});
+    const bool ready = RefreshStatus();
+    const auto problem = scriptFailed_ ? status_.safeMessage
+                                       : QCoreApplication::translate("MpvPlugin", "mpv executable was not found.");
+    completion({.succeeded = ready,
+                .safeMessage = ready ? QCoreApplication::translate("MpvPlugin", "mpv is available.") : problem});
 }
 
 void MpvPlugin::Stop() {
+    // The script stays: the option is still on, and mpv may open before HaikenAnime does.
+    if (windows_) windows_->Stop();
     finishSession(StopReason::Closed);
 }
 
