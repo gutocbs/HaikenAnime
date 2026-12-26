@@ -1,6 +1,5 @@
 #include "PlexAuthentication.h"
 
-#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QUrlQuery>
@@ -9,10 +8,6 @@
 
 namespace {
 const auto PinsUrl = QStringLiteral("https://plex.tv/api/v2/pins");
-
-QString Translate(const char *text) {
-    return QCoreApplication::translate("PlexAuthentication", text);
-}
 }
 
 PlexAuthentication::PlexAuthentication(PlexAuthenticationDependencies dependencies)
@@ -24,7 +19,7 @@ PluginAccountState PlexAuthentication::State() const {
 }
 
 QString PlexAuthentication::SafeMessage() const {
-    return loggingIn_ ? Translate("Waiting for the login in the browser") : message_;
+    return loggingIn_ ? tr("Waiting for the login in the browser") : message_;
 }
 
 void PlexAuthentication::ConnectAccount() {
@@ -50,7 +45,7 @@ void PlexAuthentication::SetSessionCallbacks(std::function<void()> connected, st
 
 void PlexAuthentication::MarkNeedsLogin() {
     if (state_ == PluginAccountState::Connected) {
-        SetState(PluginAccountState::NeedsLogin, Translate("Plex no longer accepts this login. Sign in again."));
+        SetState(PluginAccountState::NeedsLogin, tr("Plex no longer accepts this login. Sign in again."));
     }
 }
 
@@ -79,13 +74,13 @@ QUrl PlexAuthentication::authUrl(const QString &clientIdentifier, const QString 
 }
 
 void PlexAuthentication::beginBrowserLogin(std::function<void(const PlexLoginResult &)> completion) {
-    if (isLoginInProgress()) finish(PlexLoginStatus::Cancelled, Translate("A newer Plex login replaced this one."));
+    if (isLoginInProgress()) finish(PlexLoginStatus::Cancelled, tr("A newer Plex login replaced this one."));
     completion_ = std::move(completion);
     const auto generation = ++generation_;
     loggingIn_ = true;
     NotifyChanged();
     if (dependencies_.http == nullptr || dependencies_.secrets == nullptr) {
-        finish(PlexLoginStatus::Failed, Translate("Plex integration is not configured."));
+        finish(PlexLoginStatus::Failed, tr("Plex integration is not configured."));
         return;
     }
     PlexApiClient api(*dependencies_.http, dependencies_.identity);
@@ -98,7 +93,7 @@ void PlexAuthentication::beginBrowserLogin(std::function<void(const PlexLoginRes
         const auto id = pin.value(QStringLiteral("id")).toInteger();
         const auto code = pin.value(QStringLiteral("code")).toString();
         if (response.status < 200 || response.status >= 300 || id == 0 || code.isEmpty()) {
-            finish(PlexLoginStatus::Failed, Translate("Plex login could not be started."));
+            finish(PlexLoginStatus::Failed, tr("Plex login could not be started."));
             return;
         }
         pinId_ = id;
@@ -107,7 +102,7 @@ void PlexAuthentication::beginBrowserLogin(std::function<void(const PlexLoginRes
         expiresAt_ = now().addSecs(lifetime > 0 ? lifetime : DefaultPinLifetimeSeconds);
         const auto url = authUrl(dependencies_.identity.clientIdentifier, code, dependencies_.identity.product);
         if (!dependencies_.openUrl || !dependencies_.openUrl(url)) {
-            finish(PlexLoginStatus::Failed, Translate("The browser could not be opened for the Plex login."));
+            finish(PlexLoginStatus::Failed, tr("The browser could not be opened for the Plex login."));
             return;
         }
         if (dependencies_.schedule) {
@@ -127,22 +122,22 @@ void PlexAuthentication::pollLogin() {
     dependencies_.http->send({.url = url, .headers = api.headers({})}, [this, generation](const PlexHttpResponse &response) {
         if (generation != generation_ || !isLoginInProgress()) return;
         if (response.status == 404 || response.status == 410) {
-            finish(PlexLoginStatus::TimedOut, Translate("The Plex login expired. Try again."));
+            finish(PlexLoginStatus::TimedOut, tr("The Plex login expired. Try again."));
             return;
         }
         const auto token = QJsonDocument::fromJson(response.body).object().value(QStringLiteral("authToken")).toString();
         if (response.status >= 200 && response.status < 300 && !token.isEmpty()) {
             QString storeError;
             if (!dependencies_.secrets->writeSecret(PluginId, SecretKey, token, storeError)) {
-                finish(PlexLoginStatus::Failed, Translate("The Plex login could not be stored securely."));
+                finish(PlexLoginStatus::Failed, tr("The Plex login could not be stored securely."));
                 return;
             }
-            finish(PlexLoginStatus::Succeeded, Translate("Connected to Plex."));
+            finish(PlexLoginStatus::Succeeded, tr("Connected to Plex."));
             return;
         }
         // Not claimed yet, or a transient failure: keep polling until the PIN expires.
         if (now() >= expiresAt_) {
-            finish(PlexLoginStatus::TimedOut, Translate("The Plex login expired. Try again."));
+            finish(PlexLoginStatus::TimedOut, tr("The Plex login expired. Try again."));
             return;
         }
         if (dependencies_.schedule) {
@@ -154,14 +149,14 @@ void PlexAuthentication::pollLogin() {
 }
 
 void PlexAuthentication::cancel() {
-    if (isLoginInProgress()) finish(PlexLoginStatus::Cancelled, Translate("Plex login cancelled."));
+    if (isLoginInProgress()) finish(PlexLoginStatus::Cancelled, tr("Plex login cancelled."));
 }
 
 bool PlexAuthentication::disconnect(QString &error) {
     error.clear();
     QString storeError;
     if (dependencies_.secrets == nullptr || !dependencies_.secrets->clearSecret(PluginId, SecretKey, storeError)) {
-        error = Translate("The Plex login could not be removed.");
+        error = tr("The Plex login could not be removed.");
         return false;
     }
     cancel();
@@ -179,7 +174,7 @@ bool PlexAuthentication::readToken(QString &token, QString &error) const {
     QString storeError;
     if (dependencies_.secrets == nullptr || !dependencies_.secrets->readSecret(PluginId, SecretKey, token, storeError)) {
         token.clear();
-        error = Translate("Not connected to Plex.");
+        error = tr("Not connected to Plex.");
         return false;
     }
     return true;

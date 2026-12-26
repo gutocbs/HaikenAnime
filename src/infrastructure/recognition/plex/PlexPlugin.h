@@ -1,6 +1,7 @@
 #ifndef HAIKENANIME_PLEXPLUGIN_H
 #define HAIKENANIME_PLEXPLUGIN_H
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QHash>
 #include <QSet>
@@ -26,6 +27,8 @@ struct PlexPluginDependencies final {
 
 /// Polls /status/sessions of the selected server and reports episodes of the selected users only.
 class PlexPlugin final : public IPlaybackPlugin, public IPluginOptionsSource {
+    Q_DECLARE_TR_FUNCTIONS(PlexPlugin)
+
 public:
     static constexpr int DefaultPollSeconds = 15;
     static constexpr int MaximumPollSeconds = 60;

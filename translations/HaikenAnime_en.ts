@@ -113,32 +113,52 @@
 <context>
     <name>CrunchyrollPlugin</name>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="49"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="46"/>
         <source>Recognize episodes watched on Crunchyroll</source>
         <translation>Recognize episodes watched on Crunchyroll</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="50"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="47"/>
         <source>Observes the connected profile while HaikenAnime is open.</source>
         <translation>Observes the connected profile while HaikenAnime is open.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="54"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="51"/>
         <source>Polling interval (seconds)</source>
         <translation>Polling interval (seconds)</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="139"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="69"/>
+        <source>Connect your account</source>
+        <translation>Connect your account</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="74"/>
+        <source>Connected</source>
+        <translation>Connected</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="75"/>
+        <source>Connected as %1</source>
+        <translation>Connected as %1</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="77"/>
+        <source>Sign in again</source>
+        <translation>Sign in again</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="176"/>
         <source>The connection test was interrupted.</source>
         <translation>The connection test was interrupted.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="97"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="134"/>
         <source>Connect your Crunchyroll account first.</source>
         <translation>Connect your Crunchyroll account first.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="112"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="149"/>
         <source>Connected to Crunchyroll as %1.</source>
         <translation>Connected to Crunchyroll as %1.</translation>
     </message>
@@ -381,12 +401,12 @@
         <translation>Unknown duration; progress unchanged</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="171"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="172"/>
         <source>Excluir</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="182"/>
+        <location filename="../resources/qml/EpisodeRecognitionScreen.qml" line="183"/>
         <source>Carregar mais</source>
         <translation>Load more</translation>
     </message>
@@ -928,32 +948,42 @@
 <context>
     <name>MpvPlugin</name>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="66"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="62"/>
         <source>Open episodes in mpv</source>
         <translation>Open episodes in mpv</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="67"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="63"/>
         <source>When disabled, episodes open in the default application without recognition.</source>
         <translation>When disabled, episodes open in the default application without recognition.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="72"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="68"/>
         <source>mpv executable</source>
         <translation>mpv executable</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="73"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="69"/>
         <source>Program used to play episodes with automatic recognition.</source>
         <translation>Program used to play episodes with automatic recognition.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="86"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="106"/>
+        <source>Ready</source>
+        <translation>Ready</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="108"/>
+        <source>mpv was not found.</source>
+        <translation>mpv was not found.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="124"/>
         <source>mpv is available.</source>
         <translation>mpv is available.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="87"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="125"/>
         <source>mpv executable was not found.</source>
         <translation>mpv executable was not found.</translation>
     </message>
@@ -1084,6 +1114,205 @@
     </message>
 </context>
 <context>
+    <name>PlexAuthentication</name>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="24"/>
+        <source>Waiting for the login in the browser</source>
+        <translation>Waiting for the login in the browser</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="50"/>
+        <source>Plex no longer accepts this login. Sign in again.</source>
+        <translation>Plex no longer accepts this login. Sign in again.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="79"/>
+        <source>A newer Plex login replaced this one.</source>
+        <translation>A newer Plex login replaced this one.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="85"/>
+        <source>Plex integration is not configured.</source>
+        <translation>Plex integration is not configured.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="98"/>
+        <source>Plex login could not be started.</source>
+        <translation>Plex login could not be started.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="107"/>
+        <source>The browser could not be opened for the Plex login.</source>
+        <translation>The browser could not be opened for the Plex login.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="127"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="142"/>
+        <source>The Plex login expired. Try again.</source>
+        <translation>The Plex login expired. Try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="134"/>
+        <source>The Plex login could not be stored securely.</source>
+        <translation>The Plex login could not be stored securely.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="137"/>
+        <source>Connected to Plex.</source>
+        <translation>Connected to Plex.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="154"/>
+        <source>Plex login cancelled.</source>
+        <translation>Plex login cancelled.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="161"/>
+        <source>The Plex login could not be removed.</source>
+        <translation>The Plex login could not be removed.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexAuthentication.cpp" line="179"/>
+        <source>Not connected to Plex.</source>
+        <translation>Not connected to Plex.</translation>
+    </message>
+</context>
+<context>
+    <name>PlexPlugin</name>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="92"/>
+        <source>Recognize episodes watched on Plex</source>
+        <translation>Recognize episodes watched on Plex</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="93"/>
+        <source>Observes the chosen server while HaikenAnime is open.</source>
+        <translation>Observes the chosen server while HaikenAnime is open.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="97"/>
+        <source>Server</source>
+        <translation>Server</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="98"/>
+        <source>Plex Media Server whose sessions are observed.</source>
+        <translation>Plex Media Server whose sessions are observed.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="101"/>
+        <source>Observed users</source>
+        <translation>Observed users</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="102"/>
+        <source>Plex accounts whose playback updates this profile.</source>
+        <translation>Plex accounts whose playback updates this profile.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="106"/>
+        <source>Polling interval (seconds)</source>
+        <translation>Polling interval (seconds)</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="144"/>
+        <source>Connect your account</source>
+        <translation>Connect your account</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="146"/>
+        <source>Sign in again</source>
+        <translation>Sign in again</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="147"/>
+        <source>Choose a server</source>
+        <translation>Choose a server</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="148"/>
+        <source>Choose the users</source>
+        <translation>Choose the users</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="150"/>
+        <source>Connecting</source>
+        <translation>Connecting</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="151"/>
+        <source>Connected · %1</source>
+        <translation>Connected · %1</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="225"/>
+        <source>This setting has no options to load.</source>
+        <translation>This setting has no options to load.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="230"/>
+        <source>Choose a server first.</source>
+        <translation>Choose a server first.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="246"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="357"/>
+        <source>The selected Plex server is no longer available.</source>
+        <translation>The selected Plex server is no longer available.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="257"/>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="331"/>
+        <source>Connect your Plex account first.</source>
+        <translation>Connect your Plex account first.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="263"/>
+        <source>The Plex account changed. Try again.</source>
+        <translation>The Plex account changed. Try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="271"/>
+        <source>The Plex login is no longer valid.</source>
+        <translation>The Plex login is no longer valid.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="272"/>
+        <source>plex.tv could not be reached.</source>
+        <translation>plex.tv could not be reached.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="283"/>
+        <source>Plex users could not be listed.</source>
+        <translation>Plex users could not be listed.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="304"/>
+        <source>No Plex Media Server is available to this account.</source>
+        <translation>No Plex Media Server is available to this account.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="306"/>
+        <source>Connected to Plex.</source>
+        <translation>Connected to Plex.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="346"/>
+        <source>Plex servers could not be listed.</source>
+        <translation>Plex servers could not be listed.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="427"/>
+        <source>The Plex server rejected the login. Reconnect Plex.</source>
+        <translation>The Plex server rejected the login. Reconnect Plex.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/plex/PlexPlugin.cpp" line="436"/>
+        <source>The Plex server is unavailable.</source>
+        <translation>The Plex server is unavailable.</translation>
+    </message>
+</context>
+<context>
     <name>PluginAccountSection</name>
     <message>
         <location filename="../resources/qml/PluginAccountSection.qml" line="31"/>
@@ -1116,35 +1345,117 @@
         <translation>Account not connected</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginAccountSection.qml" line="59"/>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="60"/>
         <source>Conectar</source>
         <translation>Connect</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginAccountSection.qml" line="65"/>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="66"/>
         <source>Cancelar</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginAccountSection.qml" line="72"/>
+        <location filename="../resources/qml/PluginAccountSection.qml" line="73"/>
         <source>Desconectar</source>
         <translation>Disconnect</translation>
     </message>
 </context>
 <context>
+    <name>PluginFormActions</name>
+    <message>
+        <location filename="../resources/qml/PluginFormActions.qml" line="45"/>
+        <source>Descartar</source>
+        <translation>Discard</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginFormActions.qml" line="52"/>
+        <source>Salvar</source>
+        <translation>Save</translation>
+    </message>
+</context>
+<context>
+    <name>PluginListRow</name>
+    <message>
+        <location filename="../resources/qml/PluginListRow.qml" line="26"/>
+        <source>%1, %2. Abrir opções</source>
+        <translation>%1, %2. Open options</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginListRow.qml" line="60"/>
+        <source>Alterações não salvas</source>
+        <translation>Unsaved changes</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginListRow.qml" line="87"/>
+        <source>Ligar %1</source>
+        <translation>Turn %1 on</translation>
+    </message>
+</context>
+<context>
+    <name>PluginPage</name>
+    <message>
+        <location filename="../resources/qml/PluginPage.qml" line="23"/>
+        <source>‹  Plugins</source>
+        <translation>‹  Plugins</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginPage.qml" line="56"/>
+        <source>Ligar %1</source>
+        <translation>Turn %1 on</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginPage.qml" line="117"/>
+        <source>As opções estão bloqueadas para não apagar o que está salvo. Reabra o Haiken Anime para tentar de novo.</source>
+        <translation>The options are locked so that what is saved is not erased. Reopen Haiken Anime to try again.</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginPage.qml" line="141"/>
+        <source>Testando…</source>
+        <translation>Testing…</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginPage.qml" line="141"/>
+        <source>Testar conexão</source>
+        <translation>Test connection</translation>
+    </message>
+</context>
+<context>
+    <name>PluginRemoteOptions</name>
+    <message>
+        <location filename="../resources/qml/PluginRemoteOptions.qml" line="22"/>
+        <source>Indisponível no momento (%1)</source>
+        <translation>Currently unavailable (%1)</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginRemoteOptions.qml" line="28"/>
+        <source>Carregando…</source>
+        <translation>Loading…</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginRemoteOptions.qml" line="29"/>
+        <source>Nenhuma opção encontrada.</source>
+        <translation>No options found.</translation>
+    </message>
+    <message>
+        <location filename="../resources/qml/PluginRemoteOptions.qml" line="40"/>
+        <source>Tentar de novo</source>
+        <translation>Try again</translation>
+    </message>
+</context>
+<context>
     <name>PluginSettingField</name>
     <message>
-        <location filename="../resources/qml/PluginSettingField.qml" line="84"/>
+        <location filename="../resources/qml/PluginSettingField.qml" line="99"/>
         <source>Valor salvo (oculto)</source>
         <translation>Saved value (hidden)</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginSettingField.qml" line="84"/>
+        <location filename="../resources/qml/PluginSettingField.qml" line="99"/>
         <source>Não configurado</source>
         <translation>Not configured</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginSettingField.qml" line="90"/>
+        <location filename="../resources/qml/PluginSettingField.qml" line="105"/>
         <source>Remover</source>
         <translation>Remove</translation>
     </message>
@@ -1152,130 +1463,88 @@
 <context>
     <name>PluginSettingsController</name>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="159"/>
-        <source>Secret removed.</source>
-        <translation>Secret removed.</translation>
-    </message>
-    <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="170"/>
-        <source>Settings saved.</source>
-        <translation>Settings saved.</translation>
-    </message>
-    <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="191"/>
-        <source>Finish the Plex login in your browser.</source>
-        <translation>Finish the Plex login in your browser.</translation>
-    </message>
-    <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="209"/>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="153"/>
         <source>Account disconnected.</source>
         <translation>Account disconnected.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="219"/>
-        <source>Disconnected from Plex.</source>
-        <translation>Disconnected from Plex.</translation>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="230"/>
+        <source>Connect the account to see the options.</source>
+        <translation>Connect the account to see the options.</translation>
+    </message>
+    <message>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="235"/>
+        <source>Choose first: %1</source>
+        <translation>Choose first: %1</translation>
     </message>
     <message>
         <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="254"/>
-        <source>Plex servers could not be listed.</source>
-        <translation>Plex servers could not be listed.</translation>
+        <source>The settings could not be read.</source>
+        <translation>The settings could not be read.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="263"/>
-        <source>The Plex server was not found.</source>
-        <translation>The Plex server was not found.</translation>
+        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="256"/>
+        <source>Off</source>
+        <translation>Off</translation>
+    </message>
+</context>
+<context>
+    <name>PluginSettingsForm</name>
+    <message>
+        <location filename="../src/presentation/settings/PluginSettingsForm.cpp" line="81"/>
+        <source>Secret removed.</source>
+        <translation>Secret removed.</translation>
     </message>
     <message>
-        <location filename="../src/presentation/settings/PluginSettingsController.cpp" line="288"/>
-        <source>Plex users could not be listed.</source>
-        <translation>Plex users could not be listed.</translation>
+        <location filename="../src/presentation/settings/PluginSettingsForm.cpp" line="92"/>
+        <source>Settings saved.</source>
+        <translation>Settings saved.</translation>
     </message>
 </context>
 <context>
     <name>PluginSettingsScreen</name>
     <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="75"/>
-        <source>Conta conectada</source>
-        <translation>Account connected</translation>
+        <location filename="../resources/qml/PluginSettingsScreen.qml" line="82"/>
+        <source>Regras de reconhecimento</source>
+        <translation>Recognition rules</translation>
     </message>
     <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="76"/>
-        <source>Aguardando login no navegador…</source>
-        <translation>Waiting for login in the browser…</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="77"/>
-        <source>Conta não conectada</source>
-        <translation>Account not connected</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="87"/>
-        <source>Conectar no navegador</source>
-        <translation>Connect in the browser</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="92"/>
-        <source>Desconectar</source>
-        <translation>Disconnect</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="98"/>
-        <source>Listar servidores</source>
-        <translation>List servers</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="116"/>
-        <source>Escolher usuários observados</source>
-        <translation>Choose watched users</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="163"/>
-        <source>Testar conexão</source>
-        <translation>Test connection</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="170"/>
-        <source>Descartar</source>
-        <translation>Discard</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/PluginSettingsScreen.qml" line="176"/>
-        <source>Salvar</source>
-        <translation>Save</translation>
+        <location filename="../resources/qml/PluginSettingsScreen.qml" line="90"/>
+        <source>As regras salvas não puderam ser lidas; as regras padrão estão em uso.</source>
+        <translation>The saved rules could not be read; the default rules are in use.</translation>
     </message>
 </context>
 <context>
     <name>RecognitionComposition</name>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="24"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="23"/>
         <source>Automatic recognition</source>
         <translation>Automatic recognition</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="27"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="26"/>
         <source>Minimum playback (seconds)</source>
         <translation>Minimum playback (seconds)</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="28"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="27"/>
         <source>Continuous playback needed before an unseen episode is marked watched.</source>
         <translation>Continuous playback needed before an unseen episode is marked watched.</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="36"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="35"/>
         <location filename="../tests/unit/TranslationLoaderTests.cpp" line="90"/>
         <source>Movies and single-episode titles (%)</source>
         <translation>Movies and single-episode titles (%)</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="37"/>
-        <location filename="../src/app/RecognitionComposition.cpp" line="47"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="36"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="46"/>
         <source>How far into the video you must be. 0 uses only the minimum playback; 100 means the end. Without a known duration, progress does not change.</source>
         <translation>How far into the video you must be. 0 uses only the minimum playback; 100 means the end. Without a known duration, progress does not change.</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="46"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="45"/>
         <location filename="../tests/unit/TranslationLoaderTests.cpp" line="92"/>
         <source>Series episodes (%)</source>
         <translation>Series episodes (%)</translation>
@@ -1813,6 +2082,11 @@
         <translation>HAIKEN ANIME</translation>
     </message>
     <message>
+        <location filename="../resources/qml/SettingsScreen.qml" line="31"/>
+        <source>Configure os reprodutores e serviços que reconhecem os episódios assistidos.</source>
+        <translation>Set up the players and services that recognize watched episodes.</translation>
+    </message>
+    <message>
         <location filename="../resources/qml/SettingsScreen.qml" line="94"/>
         <source>Preferências</source>
         <translation>Preferences</translation>
@@ -1962,11 +2236,6 @@
         <location filename="../resources/qml/SettingsScreen.qml" line="30"/>
         <source>RECONHECIMENTO</source>
         <translation>RECOGNITION</translation>
-    </message>
-    <message>
-        <location filename="../resources/qml/SettingsScreen.qml" line="31"/>
-        <source>Configure o mpv e o Plex para reconhecer automaticamente os episódios assistidos.</source>
-        <translation>Set up mpv and Plex to recognize watched episodes automatically.</translation>
     </message>
     <message>
         <location filename="../resources/qml/SettingsScreen.qml" line="234"/>

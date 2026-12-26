@@ -18,6 +18,8 @@ private slots:
     void invalidKeyFallsBackToPortuguese();
     void missingCatalogReportsErrorAndKeepsDefaultLanguage();
     void recognitionSettingsAreTranslatedToPortuguese();
+    void pluginTextsAreTranslatedToPortuguese_data();
+    void pluginTextsAreTranslatedToPortuguese();
 };
 
 void TranslationLoaderTests::installsPortugueseCatalog() {
@@ -91,6 +93,29 @@ void TranslationLoaderTests::recognitionSettingsAreTranslatedToPortuguese() {
              QStringLiteral("Filmes e obras de 1 episódio (%)"));
     QCOMPARE(QCoreApplication::translate("RecognitionComposition", "Series episodes (%)"),
              QStringLiteral("Episódios de séries (%)"));
+}
+
+void TranslationLoaderTests::pluginTextsAreTranslatedToPortuguese_data() {
+    QTest::addColumn<QByteArray>("context");
+    QTest::addColumn<QByteArray>("source");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("plex") << QByteArray("PlexPlugin") << QByteArray("Choose a server") << QStringLiteral("Escolha um servidor");
+    QTest::newRow("plex login") << QByteArray("PlexAuthentication") << QByteArray("Connected to Plex.")
+                                << QStringLiteral("Conectado ao Plex.");
+    QTest::newRow("crunchyroll") << QByteArray("CrunchyrollPlugin") << QByteArray("Connect your account")
+                                 << QStringLiteral("Conecte sua conta");
+    QTest::newRow("mpv") << QByteArray("MpvPlugin") << QByteArray("Ready") << QStringLiteral("Pronto");
+    QTest::newRow("list") << QByteArray("PluginSettingsController") << QByteArray("Off") << QStringLiteral("Desligado");
+}
+
+void TranslationLoaderTests::pluginTextsAreTranslatedToPortuguese() {
+    QFETCH(QByteArray, context);
+    QFETCH(QByteArray, source);
+    QString error;
+    QVERIFY2(TranslationLoader::Install(*QCoreApplication::instance(), QStringLiteral("pt-BR"), error),
+             qPrintable(error));
+
+    QTEST(QCoreApplication::translate(context.constData(), source.constData()), "expected");
 }
 
 QTEST_GUILESS_MAIN(TranslationLoaderTests)

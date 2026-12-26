@@ -1,6 +1,7 @@
 #ifndef HAIKENANIME_PLEXAUTHENTICATION_H
 #define HAIKENANIME_PLEXAUTHENTICATION_H
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QString>
 #include <QUrl>
@@ -31,6 +32,8 @@ struct PlexAuthenticationDependencies final {
 /// Browser PIN login (legacy token flow): create a PIN, open app.plex.tv/auth, poll until the
 /// PIN carries authToken, then store the token in the secret store. The token never leaves here.
 class PlexAuthentication final : public IPluginAccount {
+    Q_DECLARE_TR_FUNCTIONS(PlexAuthentication)
+
 public:
     static constexpr int PollIntervalMs = 1000;
     static constexpr int DefaultPinLifetimeSeconds = 1800;
