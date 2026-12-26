@@ -948,42 +948,57 @@
 <context>
     <name>MpvPlugin</name>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="62"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="60"/>
         <source>Open episodes in mpv</source>
         <translation>Abrir episódios no mpv</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="63"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="61"/>
         <source>When disabled, episodes open in the default application without recognition.</source>
         <translation>Quando desativado, os episódios abrem no aplicativo padrão, sem reconhecimento.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="68"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="66"/>
         <source>mpv executable</source>
         <translation>Executável do mpv</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="69"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="67"/>
         <source>Program used to play episodes with automatic recognition.</source>
         <translation>Programa usado para reproduzir episódios com reconhecimento automático.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="106"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="73"/>
+        <source>Recognize mpv opened outside Haiken</source>
+        <translation>Reconhecer o mpv aberto fora do Haiken</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="74"/>
+        <source>Adds a small script to the mpv settings folder, and mpv loads it by itself. Windows already open are recognized after you reopen them. Turning this off removes the script.</source>
+        <translation>Adiciona um pequeno script à pasta de configuração do mpv, que o carrega sozinho. Janelas que já estavam abertas são reconhecidas depois de reabertas. Ao desligar, o script é removido.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="144"/>
+        <source>The script could not be added to the mpv settings folder.</source>
+        <translation>Não foi possível adicionar o script à pasta de configuração do mpv.</translation>
+    </message>
+    <message>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="146"/>
         <source>Ready</source>
         <translation>Pronto</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="108"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="140"/>
         <source>mpv was not found.</source>
         <translation>O mpv não foi encontrado.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="124"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="165"/>
         <source>mpv is available.</source>
         <translation>O mpv está disponível.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="125"/>
+        <location filename="../src/infrastructure/recognition/mpv/MpvPlugin.cpp" line="163"/>
         <source>mpv executable was not found.</source>
         <translation>O executável do mpv não foi encontrado.</translation>
     </message>
@@ -1523,34 +1538,34 @@
 <context>
     <name>RecognitionComposition</name>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="23"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="27"/>
         <source>Automatic recognition</source>
         <translation>Reconhecimento automático</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="26"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="30"/>
         <source>Minimum playback (seconds)</source>
         <translation>Reprodução mínima (segundos)</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="27"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="31"/>
         <source>Continuous playback needed before an unseen episode is marked watched.</source>
         <translation>Reprodução contínua necessária para marcar um episódio ainda não visto como assistido.</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="35"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="39"/>
         <location filename="../tests/unit/TranslationLoaderTests.cpp" line="92"/>
         <source>Movies and single-episode titles (%)</source>
         <translation>Filmes e obras de 1 episódio (%)</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="36"/>
-        <location filename="../src/app/RecognitionComposition.cpp" line="46"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="40"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="50"/>
         <source>How far into the video you must be. 0 uses only the minimum playback; 100 means the end. Without a known duration, progress does not change.</source>
         <translation>Até que ponto do vídeo você precisa chegar. 0 usa só a reprodução mínima; 100 significa o fim. Sem a duração conhecida, o progresso não muda.</translation>
     </message>
     <message>
-        <location filename="../src/app/RecognitionComposition.cpp" line="45"/>
+        <location filename="../src/app/RecognitionComposition.cpp" line="49"/>
         <location filename="../tests/unit/TranslationLoaderTests.cpp" line="94"/>
         <source>Series episodes (%)</source>
         <translation>Episódios de séries (%)</translation>
