@@ -118,6 +118,12 @@ private slots:
     void logTellsWhetherThePluginObserves();
     void logShowsWhatEachPollSaw();
     void logNeverContainsSecrets();
+    void statusFollowsTheAccount_data();
+    void statusFollowsTheAccount();
+    void accountChangesReachTheStatusCallback();
+    void switchingReachesTheStatusCallbackOnce();
+    void applySettingsChangesTheInterval();
+    void pluginExposesItsAccount();
 };
 
 void CrunchyrollPluginTests::declaresItsSettings() {
@@ -589,6 +595,71 @@ void CrunchyrollPluginTests::logNeverContainsSecrets() {
     const auto log = fixture.log.join('\n');
     QVERIFY(log.contains("network"));
     for (const auto &secret : {"private", "Ana"}) QVERIFY(!log.contains(secret));
+}
+
+void CrunchyrollPluginTests::statusFollowsTheAccount_data() {
+    QTest::addColumn<PluginAccountState>("account");
+    QTest::addColumn<PluginStatusKind>("kind");
+    QTest::addColumn<QString>("message");
+    QTest::newRow("none") << PluginAccountState::Disconnected << PluginStatusKind::ActionNeeded
+                          << "Connect your account";
+    QTest::newRow("login") << PluginAccountState::Connecting << PluginStatusKind::Connecting
+                           << "Choose the profile in the Crunchyroll window, then close it.";
+    QTest::newRow("connected") << PluginAccountState::Connected << PluginStatusKind::Ready << "Connected as Ana";
+    QTest::newRow("refused") << PluginAccountState::NeedsLogin << PluginStatusKind::ActionNeeded << "Sign in again";
+    QTest::newRow("failure") << PluginAccountState::Unavailable << PluginStatusKind::Unavailable << "Reason";
+}
+
+void CrunchyrollPluginTests::statusFollowsTheAccount() {
+    QFETCH(PluginAccountState, account);
+    QFETCH(PluginStatusKind, kind);
+    QFETCH(QString, message);
+    Fixture fixture(account != PluginAccountState::Disconnected && account != PluginAccountState::Connecting);
+    if (account == PluginAccountState::Connecting) fixture.account.ConnectAccount();
+    if (account == PluginAccountState::NeedsLogin) fixture.account.MarkNeedsLogin();
+    if (account == PluginAccountState::Unavailable) fixture.account.MarkUnavailable(QStringLiteral("Reason"));
+    QCOMPARE(fixture.account.State(), account);
+
+    QCOMPARE(fixture.plugin.Status(), (PluginStatus{kind, message}));
+}
+
+void CrunchyrollPluginTests::accountChangesReachTheStatusCallback() {
+    Fixture fixture;
+    int changes = 0;
+    fixture.plugin.SetStatusChangedCallback([&changes] { ++changes; });
+
+    fixture.account.MarkNeedsLogin();
+
+    QCOMPARE(changes, 1);
+}
+
+void CrunchyrollPluginTests::switchingReachesTheStatusCallbackOnce() {
+    Fixture fixture(false);
+    int changes = 0;
+    fixture.plugin.SetStatusChangedCallback([&changes] { ++changes; });
+
+    fixture.plugin.SetEnabled(true);
+    fixture.plugin.SetEnabled(true);
+    QCOMPARE(changes, 1);
+    QVERIFY(fixture.plugin.IsEnabled());
+    fixture.plugin.SetEnabled(false);
+    QCOMPARE(changes, 2);
+}
+
+void CrunchyrollPluginTests::applySettingsChangesTheInterval() {
+    Fixture fixture;
+    fixture.plugin.ApplySettings({{QStringLiteral("pollSeconds"), 45}});
+    fixture.plugin.SetEnabled(true);
+    fixture.Resumed();
+    fixture.Answer(700);
+
+    QCOMPARE(fixture.Delay(), 45000);
+}
+
+void CrunchyrollPluginTests::pluginExposesItsAccount() {
+    Fixture fixture;
+
+    QCOMPARE(fixture.plugin.Account(), static_cast<IPluginAccount *>(&fixture.account));
 }
 
 QTEST_MAIN(CrunchyrollPluginTests)

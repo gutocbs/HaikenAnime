@@ -9,6 +9,7 @@
 #include <functional>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
+#include "../../../application/recognition/PluginStatus.h"
 #include "CrunchyrollAccount.h"
 #include "CrunchyrollPlaybackTracker.h"
 #include "ICrunchyrollBridge.h"
@@ -46,17 +47,24 @@ public:
     [[nodiscard]] QString DisplayName() const override;
     [[nodiscard]] PluginCapabilities Capabilities() const override;
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
+    void ApplySettings(const QVariantMap &values);
+    /// Enabling again also retries after a failure that stopped the polling.
+    void SetEnabled(bool enabled);
+    [[nodiscard]] bool IsEnabled() const;
+    /// Follows the account, which also carries the failures of the polling.
+    [[nodiscard]] PluginStatus Status() const;
+    void SetStatusChangedCallback(std::function<void()> callback);
+    [[nodiscard]] IPluginAccount *Account();
     void Observe(IPlaybackObserver &observer) override;
     void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
     void Stop() override;
 
-    /// Applies the saved setting. Enabling again also retries after a failure that stopped the polling.
-    void SetEnabled(bool enabled);
     void SetPollInterval(int seconds);
 
 private:
     enum class Activity { Idle, Waiting, Requesting };
 
+    void NotifyStatusChanged() const;
     void Start();
     void Halt(StopReason reason);
     void Resume();
@@ -84,6 +92,7 @@ private:
     CrunchyrollPluginDependencies dependencies_;
     CrunchyrollPlaybackTracker tracker_;
     IPlaybackObserver *observer_ = nullptr;
+    std::function<void()> statusChanged_;
     bool enabled_ = false;
     int pollSeconds_ = DefaultPollSeconds;
     Activity activity_ = Activity::Idle;

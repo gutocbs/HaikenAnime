@@ -27,6 +27,7 @@ QString NameOf(const CrunchyrollError error) {
 CrunchyrollPlugin::CrunchyrollPlugin(CrunchyrollPluginDependencies dependencies)
     : dependencies_(std::move(dependencies)), tracker_(dependencies_.log) {
     dependencies_.account->SetSessionCallbacks([this] { OnAccountConnected(); }, [this] { OnAccountDisconnected(); });
+    dependencies_.account->SetChangedCallback([this] { NotifyStatusChanged(); });
 }
 
 QString CrunchyrollPlugin::Id() const {
@@ -44,7 +45,7 @@ PluginCapabilities CrunchyrollPlugin::Capabilities() const {
 PluginSettingsSchema CrunchyrollPlugin::SettingsSchema() const {
     return {.pluginId = Id(),
             .displayName = DisplayName(),
-            .fields = {{.key = QStringLiteral("enabled"),
+            .fields = {{.key = PluginEnabledKey,
                         .type = PluginSettingType::Boolean,
                         .label = tr("Recognize episodes watched on Crunchyroll"),
                         .description = tr("Observes the connected profile while HaikenAnime is open."),
@@ -55,6 +56,45 @@ PluginSettingsSchema CrunchyrollPlugin::SettingsSchema() const {
                         .defaultValue = DefaultPollSeconds,
                         .minimum = MinimumPollSeconds,
                         .maximum = MaximumPollSeconds}}};
+}
+
+void CrunchyrollPlugin::ApplySettings(const QVariantMap &values) {
+    SetPollInterval(values.value(QStringLiteral("pollSeconds"), DefaultPollSeconds).toInt());
+}
+
+bool CrunchyrollPlugin::IsEnabled() const {
+    return enabled_;
+}
+
+PluginStatus CrunchyrollPlugin::Status() const {
+    const auto &account = *dependencies_.account;
+    switch (account.State()) {
+    case PluginAccountState::Disconnected:
+        return {PluginStatusKind::ActionNeeded, tr("Connect your account")};
+    case PluginAccountState::Connecting:
+        return {PluginStatusKind::Connecting, account.SafeMessage()};
+    case PluginAccountState::Connected:
+        return {PluginStatusKind::Ready, account.DisplayName().isEmpty()
+                                             ? tr("Connected")
+                                             : tr("Connected as %1").arg(account.DisplayName())};
+    case PluginAccountState::NeedsLogin:
+        return {PluginStatusKind::ActionNeeded, tr("Sign in again")};
+    case PluginAccountState::Unavailable:
+        break;
+    }
+    return {PluginStatusKind::Unavailable, account.SafeMessage()};
+}
+
+void CrunchyrollPlugin::SetStatusChangedCallback(std::function<void()> callback) {
+    statusChanged_ = std::move(callback);
+}
+
+IPluginAccount *CrunchyrollPlugin::Account() {
+    return dependencies_.account;
+}
+
+void CrunchyrollPlugin::NotifyStatusChanged() const {
+    if (statusChanged_) statusChanged_();
 }
 
 void CrunchyrollPlugin::Observe(IPlaybackObserver &observer) {
@@ -72,8 +112,9 @@ void CrunchyrollPlugin::Stop() {
 }
 
 void CrunchyrollPlugin::SetEnabled(const bool enabled) {
-    enabled_ = enabled;
+    const bool changed = std::exchange(enabled_, enabled) != enabled;
     LogState();
+    if (changed) NotifyStatusChanged();
     if (!enabled_) {
         if (activity_ == Activity::Idle && !resumed_) return;
         Halt(StopReason::Closed);
