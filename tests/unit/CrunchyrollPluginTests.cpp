@@ -114,6 +114,7 @@ private slots:
     void connectionTestExplainsFailures();
     void connectionTestAlwaysCompletes();
     void disablingCompletesTheConnectionTest();
+    void anotherConnectionTestInterruptsTheFirst();
     void connectionTestRestartsStoppedPolling();
     void logTellsWhetherThePluginObserves();
     void logShowsWhatEachPollSaw();
@@ -536,6 +537,26 @@ void CrunchyrollPluginTests::disablingCompletesTheConnectionTest() {
     fixture.plugin.SetEnabled(false);
 
     QCOMPARE(completed, 1);
+}
+
+void CrunchyrollPluginTests::anotherConnectionTestInterruptsTheFirst() {
+    Fixture fixture;
+    fixture.Observe();
+    QList<ConnectionTestResult> first;
+    QList<ConnectionTestResult> second;
+    fixture.plugin.TestConnection([&](const ConnectionTestResult &result) { first.append(result); });
+    fixture.plugin.TestConnection([&](const ConnectionTestResult &result) { second.append(result); });
+
+    QCOMPARE(first.size(), 1);
+    QVERIFY(!first.first().succeeded);
+    QCOMPARE(first.first().safeMessage, QStringLiteral("The connection test was interrupted."));
+    QVERIFY(second.isEmpty());
+
+    fixture.Answer(730);
+    fixture.Answer(730);
+    QCOMPARE(first.size(), 1);
+    QCOMPARE(second.size(), 1);
+    QVERIFY(second.first().succeeded);
 }
 
 void CrunchyrollPluginTests::connectionTestRestartsStoppedPolling() {

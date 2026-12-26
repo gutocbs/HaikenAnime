@@ -79,6 +79,7 @@ private:
     void FinishTest(quint64 test, const ConnectionTestResult &result);
     /// Goes with every shutdown of the bridge, which drops the pending answers.
     void InterruptTest();
+    [[nodiscard]] static ConnectionTestResult InterruptedTest();
     void ResetFailures();
     void EndSession(StopReason reason);
     void Log(const QString &message) const;

@@ -135,7 +135,8 @@ void CrunchyrollPlugin::TestConnection(std::function<void(const ConnectionTestRe
         return;
     }
     const auto test = ++test_;
-    testCompletion_ = std::move(completion);
+    // Only one test runs at a time, but every caller gets an answer.
+    if (const auto previous = std::exchange(testCompletion_, std::move(completion))) previous(InterruptedTest());
     // The answer is only checked: applying it would move the reference between two polls.
     const auto checkHistory = [this, test] {
         dependencies_.bridge->history([this, test](const CrunchyrollError error, const CrunchyrollHistory &history) {
@@ -173,7 +174,11 @@ void CrunchyrollPlugin::FinishTest(const quint64 test, const ConnectionTestResul
 }
 
 void CrunchyrollPlugin::InterruptTest() {
-    FinishTest(test_, {.succeeded = false, .safeMessage = tr("The connection test was interrupted.")});
+    FinishTest(test_, InterruptedTest());
+}
+
+ConnectionTestResult CrunchyrollPlugin::InterruptedTest() {
+    return {.succeeded = false, .safeMessage = tr("The connection test was interrupted.")};
 }
 
 void CrunchyrollPlugin::Start() {
