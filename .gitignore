@@ -40,3 +40,4 @@ cmake*/
 /dist
 /build*
 /.worktrees
+/tools/crunchyroll-bridge/target

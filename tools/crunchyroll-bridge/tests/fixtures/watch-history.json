@@ -1,0 +1,49 @@
+[
+  {
+    "id": "EPISODE1", "parent_id": "SERIES1", "parent_type": "series",
+    "date_played": "2026-12-25T23:10:00Z", "playhead": 730, "fully_watched": false,
+    "panel": {
+      "id": "EPISODE1", "title": "その日", "type": "episode",
+      "episode_metadata": {
+        "series_id": "SERIES1", "series_title": "例のアニメ", "season_id": "SEASON1", "season_title": "Season 1",
+        "season_number": 1, "episode": "2", "episode_number": 2, "sequence_number": 2, "duration_ms": 1420000
+      }
+    }
+  },
+  {
+    "id": "SPECIAL1", "parent_id": "SERIES1", "parent_type": "series",
+    "date_played": "2026-12-24T20:00:00Z", "playhead": 60, "fully_watched": false,
+    "panel": {
+      "id": "SPECIAL1", "title": "Recap", "type": "episode",
+      "episode_metadata": {
+        "series_id": "SERIES1", "series_title": "Example Show", "season_id": "SEASON1", "season_title": "Season 1",
+        "season_number": 1, "episode": "13.5", "episode_number": null, "sequence_number": 13.5, "duration_ms": 1420000
+      }
+    }
+  },
+  {
+    "id": "MOVIE1", "parent_id": "LISTING1", "parent_type": "movie_listing",
+    "date_played": "2026-12-23T20:00:00Z", "playhead": 300, "fully_watched": false,
+    "panel": {
+      "id": "MOVIE1", "title": "Example Movie (Sub)", "type": "movie",
+      "movie_metadata": {
+        "movie_listing_id": "LISTING1", "movie_listing_title": "Example Movie", "duration_ms": 6000000
+      }
+    }
+  },
+  {
+    "id": "REMOVED1", "parent_id": "SERIES2", "parent_type": "series",
+    "date_played": "2026-12-22T20:00:00Z", "playhead": 10, "fully_watched": false, "panel": null
+  },
+  {
+    "id": "EPISODE9", "parent_id": "SERIES1", "parent_type": "series",
+    "date_played": "2026-12-21T20:00:00Z", "playhead": 1420, "fully_watched": true,
+    "panel": {
+      "id": "EPISODE9", "title": "Finale", "type": "episode",
+      "episode_metadata": {
+        "series_id": "SERIES1", "series_title": "Example Show", "season_id": "SEASON1", "season_title": "Season 1",
+        "season_number": 1, "episode": "9", "episode_number": 9, "sequence_number": 9, "duration_ms": 1420000
+      }
+    }
+  }
+]

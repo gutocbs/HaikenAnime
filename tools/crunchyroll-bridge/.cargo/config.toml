@@ -1,0 +1,3 @@
+# Builds aws-lc without requiring NASM on Windows.
+[env]
+AWS_LC_SYS_PREBUILT_NASM = "1"
