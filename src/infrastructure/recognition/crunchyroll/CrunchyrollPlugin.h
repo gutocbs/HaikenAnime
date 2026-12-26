@@ -9,7 +9,6 @@
 #include <functional>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
-#include "../../../application/recognition/PluginStatus.h"
 #include "CrunchyrollAccount.h"
 #include "CrunchyrollPlaybackTracker.h"
 #include "ICrunchyrollBridge.h"
@@ -47,14 +46,14 @@ public:
     [[nodiscard]] QString DisplayName() const override;
     [[nodiscard]] PluginCapabilities Capabilities() const override;
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
-    void ApplySettings(const QVariantMap &values);
+    void ApplySettings(const QVariantMap &values) override;
     /// Enabling again also retries after a failure that stopped the polling.
-    void SetEnabled(bool enabled);
-    [[nodiscard]] bool IsEnabled() const;
+    void SetEnabled(bool enabled) override;
+    [[nodiscard]] bool IsEnabled() const override;
     /// Follows the account, which also carries the failures of the polling.
-    [[nodiscard]] PluginStatus Status() const;
-    void SetStatusChangedCallback(std::function<void()> callback);
-    [[nodiscard]] IPluginAccount *Account();
+    [[nodiscard]] PluginStatus Status() const override;
+    void SetStatusChangedCallback(std::function<void()> callback) override;
+    [[nodiscard]] IPluginAccount *Account() override;
     void Observe(IPlaybackObserver &observer) override;
     void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
     void Stop() override;

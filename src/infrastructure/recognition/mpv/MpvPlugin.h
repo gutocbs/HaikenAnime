@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
-#include "../../../application/recognition/PluginStatus.h"
 #include "MpvIpcClient.h"
 
 /// Starts external programs without waiting for them.
@@ -61,11 +60,11 @@ public:
     [[nodiscard]] QString DisplayName() const override;
     [[nodiscard]] PluginCapabilities Capabilities() const override;
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
-    void ApplySettings(const QVariantMap &values);
-    void SetEnabled(bool enabled);
-    [[nodiscard]] bool IsEnabled() const;
-    [[nodiscard]] PluginStatus Status() const;
-    void SetStatusChangedCallback(std::function<void()> callback);
+    void ApplySettings(const QVariantMap &values) override;
+    void SetEnabled(bool enabled) override;
+    [[nodiscard]] bool IsEnabled() const override;
+    [[nodiscard]] PluginStatus Status() const override;
+    void SetStatusChangedCallback(std::function<void()> callback) override;
     void Observe(IPlaybackObserver &observer) override;
     void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override;
     void Stop() override;

@@ -3,6 +3,7 @@
 
 #include "../../src/presentation/settings/PluginSettingsController.h"
 #include "PlexTestSupport.h"
+#include "PluginTestSupport.h"
 
 namespace {
 const auto Token = QStringLiteral("plex-account-token-SECRET");
@@ -23,64 +24,29 @@ public:
     QHash<QString, QVariantMap> stored;
 };
 
-class PlayerPlugin final : public IPlaybackPlugin {
+class PlayerPlugin final : public FakePlugin {
 public:
-    [[nodiscard]] QString Id() const override { return QStringLiteral("mpv"); }
-    [[nodiscard]] QString DisplayName() const override { return QStringLiteral("mpv"); }
-    [[nodiscard]] PluginCapabilities Capabilities() const override {
-        return PluginCapability::ConnectionTest;
+    PlayerPlugin() : FakePlugin(QStringLiteral("mpv")) {
+        capabilities = PluginCapability::ConnectionTest;
+        testResult = {.succeeded = false, .safeMessage = QStringLiteral("mpv executable was not found.")};
+        schema.fields = {{.key = QStringLiteral("enabled"), .type = PluginSettingType::Boolean,
+                          .label = QStringLiteral("Enabled"), .defaultValue = false},
+                         {.key = QStringLiteral("executablePath"), .type = PluginSettingType::Text,
+                          .label = QStringLiteral("Executable"), .required = true, .defaultValue = QStringLiteral("mpv")},
+                         {.key = QStringLiteral("quality"), .type = PluginSettingType::Selection,
+                          .label = QStringLiteral("Quality"), .defaultValue = QStringLiteral("auto"),
+                          .options = {{QStringLiteral("auto"), QStringLiteral("Auto")}}},
+                         {.key = QStringLiteral("seconds"), .type = PluginSettingType::Number,
+                          .label = QStringLiteral("Seconds"), .defaultValue = 180, .minimum = 30, .maximum = 3600}};
     }
-    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override {
-        return {.pluginId = Id(),
-                .displayName = DisplayName(),
-                .fields = {{.key = QStringLiteral("enabled"), .type = PluginSettingType::Boolean,
-                            .label = QStringLiteral("Enabled"), .defaultValue = false},
-                           {.key = QStringLiteral("executablePath"), .type = PluginSettingType::Text,
-                            .label = QStringLiteral("Executable"), .required = true, .defaultValue = QStringLiteral("mpv")},
-                           {.key = QStringLiteral("quality"), .type = PluginSettingType::Selection,
-                            .label = QStringLiteral("Quality"), .defaultValue = QStringLiteral("auto"),
-                            .options = {{QStringLiteral("auto"), QStringLiteral("Auto")}}},
-                           {.key = QStringLiteral("seconds"), .type = PluginSettingType::Number,
-                            .label = QStringLiteral("Seconds"), .defaultValue = 180, .minimum = 30, .maximum = 3600}}};
-    }
-    void Observe(IPlaybackObserver &) override {}
-    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override {
-        completion({.succeeded = false, .safeMessage = QStringLiteral("mpv executable was not found.")});
-    }
-    void Stop() override {}
 };
 
-class AccountPlugin final : public IPlaybackPlugin {
+class AccountPlugin final : public FakePlugin {
 public:
-    [[nodiscard]] QString Id() const override { return QStringLiteral("stream"); }
-    [[nodiscard]] QString DisplayName() const override { return QStringLiteral("Stream"); }
-    [[nodiscard]] PluginCapabilities Capabilities() const override { return PluginCapability::AccountConnection; }
-    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override {
-        return {.pluginId = Id(), .displayName = DisplayName(), .fields = {}};
+    AccountPlugin() : FakePlugin(QStringLiteral("stream")) {
+        schema.displayName = QStringLiteral("Stream");
+        capabilities = PluginCapability::AccountConnection;
     }
-    void Observe(IPlaybackObserver &) override {}
-    void TestConnection(std::function<void(const ConnectionTestResult &)>) override {}
-    void Stop() override {}
-};
-
-class FakeAccount final : public IPluginAccount {
-public:
-    [[nodiscard]] PluginAccountState State() const override { return currentState; }
-    [[nodiscard]] QString DisplayName() const override { return QStringLiteral("Ana"); }
-    [[nodiscard]] QString SafeMessage() const override { return QStringLiteral("Reason"); }
-    void ConnectAccount() override { calls.append(QStringLiteral("connect")); }
-    void CancelConnect() override { calls.append(QStringLiteral("cancel")); }
-    bool DisconnectAccount(QString &error) override {
-        calls.append(QStringLiteral("disconnect"));
-        error = disconnectError;
-        return error.isEmpty();
-    }
-    void SetChangedCallback(std::function<void()> callback) override { changed = std::move(callback); }
-
-    PluginAccountState currentState = PluginAccountState::Connected;
-    QString disconnectError;
-    QStringList calls;
-    std::function<void()> changed;
 };
 
 class NullObserver final : public IPlaybackObserver {

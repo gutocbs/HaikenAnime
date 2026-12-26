@@ -78,6 +78,10 @@ public:
 private:
     FakePlexHttp &http_;
 };
+
+PlexPlugin &Plex(const RecognitionContext &context) {
+    return *dynamic_cast<PlexPlugin *>(context.registry.plugin(QStringLiteral("plex")));
+}
 }
 
 class RecognitionCompositionTests final : public QObject {
@@ -107,6 +111,14 @@ private slots:
     void savingPlexSettingsSelectsTheNewServer();
     void plexWithoutLoginMakesNoRequest();
     void plexPollIntervalComesFromTheSettings();
+    void plexWithoutASavedSwitchStaysEnabled();
+    void disabledPluginStaysDisabledAfterRestart_data();
+    void disabledPluginStaysDisabledAfterRestart();
+    void unreadableSettingsKeepThePluginOff_data();
+    void unreadableSettingsKeepThePluginOff();
+    void savingOnePluginDoesNotReapplyTheOthers();
+    void draftsAreNotApplied();
+    void pluginStatusReachesTheLog();
 
 private:
     RecognitionCompositionDependencies dependencies(QSqlDatabase connection);
@@ -352,7 +364,7 @@ void RecognitionCompositionTests::crunchyrollFailureKeepsMpvAndPlexRunning() {
 
     QCOMPARE(context->crunchyrollAccount->State(), PluginAccountState::Unavailable);
     QVERIFY(context->recognition->isRunning());
-    QVERIFY(context->plex->isPolling());
+    QVERIFY(Plex(*context).isPolling());
     QVERIFY(context->registry.plugin(QStringLiteral("mpv")) != nullptr);
 }
 
@@ -420,8 +432,8 @@ void RecognitionCompositionTests::savedPlexSettingsAreObservedOnStartup() {
     ConnectPlex();
     const auto context = createRecognitionContext(dependencies(database->connection()));
 
-    QVERIFY(context->plex->server().has_value());
-    QCOMPARE(context->plex->server()->clientIdentifier, QStringLiteral("server-abc"));
+    QVERIFY(Plex(*context).server().has_value());
+    QCOMPARE(Plex(*context).server()->clientIdentifier, QStringLiteral("server-abc"));
     QCOMPARE(plexHttp.requests.first().url.host(), QStringLiteral("clients.plex.tv"));
     QVERIFY(plexHttp.requests.last().url.path().endsWith(QStringLiteral("/status/sessions")));
 }
@@ -436,14 +448,14 @@ void RecognitionCompositionTests::savingPlexSettingsSelectsTheNewServer() {
 
     applyRecognitionSettings(*context);
 
-    QCOMPARE(context->plex->server()->clientIdentifier, QStringLiteral("server-friend"));
+    QCOMPARE(Plex(*context).server()->clientIdentifier, QStringLiteral("server-friend"));
 }
 
 void RecognitionCompositionTests::plexWithoutLoginMakesNoRequest() {
     const auto context = createRecognitionContext(dependencies(database->connection()));
 
     QVERIFY(plexHttp.requests.isEmpty());
-    QVERIFY(context->plex->isPolling());
+    QVERIFY(Plex(*context).isPolling());
 }
 
 void RecognitionCompositionTests::plexPollIntervalComesFromTheSettings() {
@@ -451,6 +463,102 @@ void RecognitionCompositionTests::plexPollIntervalComesFromTheSettings() {
     const auto context = createRecognitionContext(dependencies(database->connection()));
 
     QVERIFY(delays.contains(20000));
+}
+
+void RecognitionCompositionTests::plexWithoutASavedSwitchStaysEnabled() {
+    ConnectPlex();
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+
+    QVERIFY(Plex(*context).IsEnabled());
+}
+
+void RecognitionCompositionTests::disabledPluginStaysDisabledAfterRestart_data() {
+    QTest::addColumn<QString>("id");
+    for (const auto *id : {"mpv", "plex", "crunchyroll"}) QTest::newRow(id) << QString::fromLatin1(id);
+}
+
+void RecognitionCompositionTests::disabledPluginStaysDisabledAfterRestart() {
+    QFETCH(QString, id);
+    EnableCrunchyroll();
+    ConnectPlex();
+    QString error;
+    {
+        const auto context = createRecognitionContext(dependencies(database->connection()));
+        QVERIFY(context->settings->SetEnabled(id, true, error));
+        ApplyPluginSettings(*context, id);
+        QVERIFY(context->registry.plugin(id)->IsEnabled());
+        QVERIFY(context->settings->SetEnabled(id, false, error));
+        ApplyPluginSettings(*context, id);
+        QVERIFY(!context->registry.plugin(id)->IsEnabled());
+    }
+    plexHttp.requests.clear();
+
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+
+    QVERIFY(!context->registry.plugin(id)->IsEnabled());
+    if (id == QStringLiteral("plex")) QVERIFY(plexHttp.requests.isEmpty());
+    if (id == QStringLiteral("crunchyroll")) QVERIFY(!bridge->requests.contains(QStringLiteral("resume")));
+}
+
+void RecognitionCompositionTests::unreadableSettingsKeepThePluginOff_data() {
+    disabledPluginStaysDisabledAfterRestart_data();
+}
+
+void RecognitionCompositionTests::unreadableSettingsKeepThePluginOff() {
+    QFETCH(QString, id);
+    EnableCrunchyroll();
+    ConnectPlex();
+    QSqlQuery query(database->connection());
+    QVERIFY(query.exec(QStringLiteral("INSERT INTO plugin_setting (plugin_id, setting_key, setting_value) "
+                                      "VALUES ('%1', 'broken', 'not json')").arg(id)));
+
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+
+    QVERIFY(!context->settings->IsReadable(id));
+    QVERIFY(!context->registry.plugin(id)->IsEnabled());
+    QVERIFY(!context->warnings.isEmpty());
+    if (id == QStringLiteral("plex")) QVERIFY(plexHttp.requests.isEmpty());
+    if (id == QStringLiteral("crunchyroll")) QVERIFY(!bridge->requests.contains(QStringLiteral("resume")));
+}
+
+void RecognitionCompositionTests::savingOnePluginDoesNotReapplyTheOthers() {
+    EnableCrunchyroll();
+    ConnectPlex();
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+    const auto plexRequests = plexHttp.requests.size();
+    const auto bridgeRequests = bridge->requests;
+    QString error;
+    QVERIFY(context->settings->SetEnabled(QStringLiteral("mpv"), true, error));
+
+    ApplyPluginSettings(*context, QStringLiteral("mpv"));
+    ApplyRecognitionRules(*context);
+
+    QVERIFY(context->isMpvEnabled());
+    QCOMPARE(plexHttp.requests.size(), plexRequests);
+    QCOMPARE(bridge->requests, bridgeRequests);
+}
+
+void RecognitionCompositionTests::draftsAreNotApplied() {
+    ConnectPlex();
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+    QString error;
+    QVERIFY(context->settings->setValue(QStringLiteral("plex"), QStringLiteral("serverId"),
+                                        QStringLiteral("server-friend"), error));
+
+    ApplyPluginSettings(*context, QStringLiteral("plex"));
+
+    QCOMPARE(Plex(*context).server()->clientIdentifier, QStringLiteral("server-abc"));
+}
+
+void RecognitionCompositionTests::pluginStatusReachesTheLog() {
+    QStringList info;
+    auto withInfo = dependencies(database->connection());
+    withInfo.info = [&info](const QString &line) { info.append(line); };
+
+    const auto context = createRecognitionContext(std::move(withInfo));
+
+    QVERIFY2(info.contains(QStringLiteral("Plugin status: id=plex enabled=yes state=action-needed")),
+             qPrintable(info.join(QLatin1Char('\n'))));
 }
 
 QTEST_MAIN(RecognitionCompositionTests)

@@ -1,24 +1,20 @@
 #include <QtTest>
 
 #include "../../src/application/recognition/EpisodeRecognitionService.h"
+#include "PluginTestSupport.h"
 #include "RecognitionTestSupport.h"
 
 namespace {
 const QDateTime Start(QDate(2026, 10, 17), QTime(20, 0), QTimeZone::UTC);
 
-class ScriptedPlugin final : public IPlaybackPlugin {
+class ScriptedPlugin final : public FakePlugin {
 public:
-    explicit ScriptedPlugin(QString pluginId) : pluginId_(std::move(pluginId)) {}
-    [[nodiscard]] QString Id() const override { return pluginId_; }
-    [[nodiscard]] QString DisplayName() const override { return pluginId_; }
-    [[nodiscard]] PluginCapabilities Capabilities() const override { return {}; }
-    [[nodiscard]] PluginSettingsSchema SettingsSchema() const override { return {.pluginId = pluginId_}; }
+    using FakePlugin::FakePlugin;
     void Observe(IPlaybackObserver &value) override { observer = &value; }
-    void TestConnection(std::function<void(const ConnectionTestResult &)> completion) override { completion({}); }
     void Stop() override { ++stops; }
 
     void play(const QString &key, const EpisodeCandidate &candidate, const int seconds, const QString &user = QStringLiteral("1")) {
-        const auto id = PlaybackSessionId::create(pluginId_, key).value();
+        const auto id = PlaybackSessionId::create(Id(), key).value();
         observer->onSessionStarted({.id = id, .userId = user, .deviceId = QStringLiteral("tv"), .startedAt = Start},
                                    candidate);
         for (int second = 10; second <= seconds; second += 10) {
@@ -26,14 +22,11 @@ public:
         }
     }
     void close(const QString &key) {
-        observer->onSessionStopped(PlaybackSessionId::create(pluginId_, key).value(), StopReason::Closed);
+        observer->onSessionStopped(PlaybackSessionId::create(Id(), key).value(), StopReason::Closed);
     }
 
     IPlaybackObserver *observer = nullptr;
     int stops = 0;
-
-private:
-    QString pluginId_;
 };
 
 class FakeLibrary final : public IMediaReader {
@@ -192,7 +185,7 @@ private slots:
 private:
     std::unique_ptr<EpisodeRecognitionService> makeService(RecognitionPolicy policy = RecognitionPolicy());
 
-    PluginRegistry registry;
+    std::unique_ptr<PluginRegistry> registry;
     ScriptedPlugin *plex = nullptr;
     ScriptedPlugin *mpv = nullptr;
     FakeLibrary library;
@@ -205,13 +198,13 @@ private:
 };
 
 void EpisodeRecognitionServiceTests::init() {
-    registry = PluginRegistry();
+    registry = std::make_unique<PluginRegistry>();
     auto plexPlugin = std::make_unique<ScriptedPlugin>(QStringLiteral("plex"));
     auto mpvPlugin = std::make_unique<ScriptedPlugin>(QStringLiteral("mpv"));
     plex = plexPlugin.get();
     mpv = mpvPlugin.get();
-    registry.registerPlugin(std::move(mpvPlugin));
-    registry.registerPlugin(std::move(plexPlugin));
+    registry->registerPlugin(std::move(mpvPlugin));
+    registry->registerPlugin(std::move(plexPlugin));
     library = FakeLibrary();
     library.items = {libraryEntry(5)};
     historyRepository = MemoryHistory();
@@ -222,7 +215,7 @@ void EpisodeRecognitionServiceTests::init() {
 }
 
 std::unique_ptr<EpisodeRecognitionService> EpisodeRecognitionServiceTests::makeService(const RecognitionPolicy policy) {
-    return std::make_unique<EpisodeRecognitionService>(registry, resolver, *decisions, *history, policy);
+    return std::make_unique<EpisodeRecognitionService>(*registry, resolver, *decisions, *history, policy);
 }
 
 void EpisodeRecognitionServiceTests::startObservesEveryRegisteredPlugin() {
@@ -296,7 +289,7 @@ void EpisodeRecognitionServiceTests::closingBeforeThresholdLeavesNoRecord() {
 void EpisodeRecognitionServiceTests::outboxFailureKeepsRecordCorrectable() {
     progress.fail = true;
     QStringList diagnostics;
-    EpisodeRecognitionService service(registry, resolver, *decisions, *history, RecognitionPolicy(),
+    EpisodeRecognitionService service(*registry, resolver, *decisions, *history, RecognitionPolicy(),
                                       [&diagnostics](const QString &message) { diagnostics.append(message); });
     service.start();
 
@@ -459,7 +452,7 @@ void EpisodeRecognitionServiceTests::catalogResolverRetriesAfterAReadFailure() {
 
 void EpisodeRecognitionServiceTests::seasonZeroEpisodeNeverAdvancesTheSeries() {
     CatalogEpisodeCandidateResolver catalogResolver(library);
-    EpisodeRecognitionService service(registry, catalogResolver, *decisions, *history, RecognitionPolicy());
+    EpisodeRecognitionService service(*registry, catalogResolver, *decisions, *history, RecognitionPolicy());
     service.start();
     const auto special = EpisodeCandidate::create(QStringLiteral("One Piece"), std::nullopt, 0, 9, 0.9).value();
 
@@ -598,7 +591,7 @@ void EpisodeRecognitionServiceTests::numberedEpisodeOfASingleEpisodeMediaIsFlagg
 void EpisodeRecognitionServiceTests::movieClosedWithoutDurationIsRecordedWithoutProgress() {
     library.items = {anime(5, QStringLiteral("Film"), 1)};
     CatalogEpisodeCandidateResolver catalogResolver(library);
-    EpisodeRecognitionService service(registry, catalogResolver, *decisions, *history, RecognitionPolicy());
+    EpisodeRecognitionService service(*registry, catalogResolver, *decisions, *history, RecognitionPolicy());
     service.start();
 
     plex->play(QStringLiteral("srv:12"), unnumbered({.title = QStringLiteral("Film"), .isMovie = true}), 200);
@@ -612,7 +605,7 @@ void EpisodeRecognitionServiceTests::movieClosedWithoutDurationIsRecordedWithout
 void EpisodeRecognitionServiceTests::durationReportedDuringPlaybackCompletesTheMovie() {
     library.items = {anime(5, QStringLiteral("Film"), 1)};
     CatalogEpisodeCandidateResolver catalogResolver(library);
-    EpisodeRecognitionService service(registry, catalogResolver, *decisions, *history, RecognitionPolicy());
+    EpisodeRecognitionService service(*registry, catalogResolver, *decisions, *history, RecognitionPolicy());
     service.start();
     plex->play(QStringLiteral("srv:12"), unnumbered({.title = QStringLiteral("Film"), .isMovie = true}), 200);
     const auto id = PlaybackSessionId::create(QStringLiteral("plex"), QStringLiteral("srv:12")).value();

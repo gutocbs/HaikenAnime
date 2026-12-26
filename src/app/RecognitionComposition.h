@@ -26,6 +26,9 @@
 #include "../infrastructure/recognition/mpv/MpvPlugin.h"
 #include "../infrastructure/recognition/plex/PlexPlugin.h"
 
+/// Schema of the rules shared by every plugin; the other schemas belong to plugins.
+inline const QString RecognitionSettingsId = QStringLiteral("recognition");
+
 struct RecognitionCompositionDependencies final {
     QSqlDatabase connection;
     IMediaReader *mediaReader = nullptr;
@@ -72,15 +75,13 @@ struct RecognitionContext final {
     PluginRegistry registry;
     MpvPlugin *mpv = nullptr;
     PlexPlugin *plex = nullptr;
-    CrunchyrollPlugin *crunchyroll = nullptr;
-    bool mpvEnabled = false;
     /// Non-fatal problems (unreadable settings, unavailable secret store); never contain secrets.
     QStringList warnings;
     /// Receives each warning when it happens, including the ones raised after startup.
     std::function<void(const QString &)> warningSink;
     std::unique_ptr<EpisodeRecognitionService> recognition;
 
-    [[nodiscard]] bool isMpvEnabled() const { return mpvEnabled && mpv != nullptr; }
+    [[nodiscard]] bool isMpvEnabled() const { return mpv != nullptr && mpv->IsEnabled(); }
     /// Records the warning and reports it right away.
     void Warn(const QString &message) {
         warnings.append(message);
@@ -90,8 +91,11 @@ struct RecognitionContext final {
 
 /// Builds and starts recognition. Never fails: problems become warnings so the app still opens.
 [[nodiscard]] std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionCompositionDependencies dependencies);
-/// Pushes saved plugin settings (threshold, mpv executable, Plex server/users/interval,
-/// Crunchyroll switch/interval) into the runtime.
+/// Pushes the saved settings of one plugin into it. A plugin whose settings cannot be read stays off.
+void ApplyPluginSettings(RecognitionContext &context, const QString &pluginId);
+/// Pushes the saved rules (minimum playback, completion percentages) into the recognition.
+void ApplyRecognitionRules(RecognitionContext &context);
+/// Applies the rules and the settings of every plugin.
 void applyRecognitionSettings(RecognitionContext &context);
 
 #endif // HAIKENANIME_RECOGNITIONCOMPOSITION_H

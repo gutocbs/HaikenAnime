@@ -10,8 +10,6 @@
 #include <optional>
 
 #include "../../../application/recognition/IPlaybackPlugin.h"
-#include "../../../application/recognition/IPluginOptionsSource.h"
-#include "../../../application/recognition/PluginStatus.h"
 #include "PlexApiClient.h"
 #include "PlexAuthentication.h"
 
@@ -45,14 +43,14 @@ public:
     [[nodiscard]] PluginCapabilities Capabilities() const override;
     [[nodiscard]] PluginSettingsSchema SettingsSchema() const override;
     /// Only stores the values; SetEnabled, which always follows, makes the requests.
-    void ApplySettings(const QVariantMap &values);
+    void ApplySettings(const QVariantMap &values) override;
     /// Enabling again also looks for the server and polls at once, even while waiting to retry.
-    void SetEnabled(bool enabled);
-    [[nodiscard]] bool IsEnabled() const { return enabled_; }
-    [[nodiscard]] PluginStatus Status() const;
-    void SetStatusChangedCallback(std::function<void()> callback);
-    [[nodiscard]] IPluginAccount *Account() { return dependencies_.authentication; }
-    [[nodiscard]] IPluginOptionsSource *OptionsSource() { return this; }
+    void SetEnabled(bool enabled) override;
+    [[nodiscard]] bool IsEnabled() const override { return enabled_; }
+    [[nodiscard]] PluginStatus Status() const override;
+    void SetStatusChangedCallback(std::function<void()> callback) override;
+    [[nodiscard]] IPluginAccount *Account() override { return dependencies_.authentication; }
+    [[nodiscard]] IPluginOptionsSource *OptionsSource() override { return this; }
     /// "serverId": servers of the account. "selectedUsers": users of the server in `values`.
     void LoadOptions(const QString &key, const QVariantMap &values,
                      std::function<void(const PluginOptionsResult &)> completion) override;
