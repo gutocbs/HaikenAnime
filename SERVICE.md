@@ -531,10 +531,10 @@ Para adicionar uma migração:
   (ex.: `PlexTestSupport.h`, transporte mpv falso, `CrunchyrollTestSupport.h`). `FakeBridgeProcess` é um executável
   que imita a bridge do Crunchyroll; a bridge real tem testes próprios (`cargo test` em `tools/crunchyroll-bridge`).
 - Testes de QML carregam os arquivos de `resources/qml` direto da pasta: `QmlScreensLoadTests` monta Home,
-  catálogo e Configurações com os controllers reais sobre *fakes* e falha em qualquer aviso de QML;
-  `QmlRecognitionStructureTests` e `QmlStructureTests` carregam as telas de reconhecimento e a grade de
-  extensões, e guardam as regras gerais (sem controles nativos, parâmetros de sinal declarados, sem
-  segredos/rede/timers no QML). Não se testa o **texto** do QML.
+  catálogo, Configurações, "Assistindo agora" e histórico sobre *fakes* e falha em qualquer aviso de QML;
+  `QmlRecognitionStructureTests` monta as telas de plugins e, com `QmlStructureTests`, guarda as regras gerais
+  (sem controles nativos, parâmetros de sinal declarados, sem segredos/rede/timers no QML). Não se testa o
+  **texto** do QML.
 - Nome do teste descreve comportamento e resultado esperado (`deletionRequiresConfirmation`); um
   comportamento por teste; cobrir erros e cancelamentos, não só o caminho feliz.
 - Toda mudança concluída tem teste correspondente; rode a suíte afetada e depois o `ctest` completo.

@@ -6,7 +6,6 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
-#include <QStringListModel>
 #include <QtTest>
 
 #include <memory>
@@ -130,51 +129,6 @@ signals:
     void changed();
 };
 
-class FakeRecognitionController final : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(QObject *records READ records CONSTANT)
-    Q_PROPERTY(bool hasMore READ hasMore CONSTANT)
-    Q_PROPERTY(QString errorMessage READ errorMessage CONSTANT)
-
-public:
-    QObject *records() { return &model_; }
-    bool hasMore() const { return false; }
-    QString errorMessage() const { return {}; }
-
-    Q_INVOKABLE void Reload() {}
-    Q_INVOKABLE void LoadMore() {}
-    Q_INVOKABLE bool Remove(qint64) { return true; }
-
-private:
-    QStringListModel model_;
-};
-
-class FakeNowWatchingController final : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(bool active READ active CONSTANT)
-    Q_PROPERTY(QVariantList sessions READ sessions CONSTANT)
-    Q_PROPERTY(QString selectedSessionKey READ selectedSessionKey CONSTANT)
-    Q_PROPERTY(QVariantMap current READ current CONSTANT)
-
-public:
-    bool active() const { return true; }
-    QVariantList sessions() const {
-        auto first = current();
-        first.insert("key", "plex:a");
-        first.insert("selected", true);
-        return {first, QVariantMap{{"key", "mpv:b"}, {"associated", false}, {"sourceTitle", "ep02.mkv"},
-                                   {"episode", 2}, {"source", "mpv"}, {"user", "local"}, {"selected", false}}};
-    }
-    QString selectedSessionKey() const { return QStringLiteral("plex:a"); }
-    QVariantMap current() const {
-        return {{"associated", true}, {"animeTitle", "One Piece"}, {"progress", "5/12"}, {"listStatus", "current"},
-                {"season", 1}, {"episode", 6}, {"episodeTitle", "Romance Dawn"}, {"summary", "Luffy sets sail."},
-                {"duration", "24 min"}, {"airDate", "20/10/1999"}, {"source", "Plex"}, {"user", "owner"},
-                {"device", "TV"}, {"sourceTitle", "One Piece"}};
-    }
-    Q_INVOKABLE void SelectSession(const QString &) {}
-};
-
 QString source(const QString &name) {
     QFile file(QStringLiteral(HAIKENANIME_TEST_SOURCE_DIR "/resources/qml/") + name);
     return file.open(QIODevice::ReadOnly | QIODevice::Text) ? QString::fromUtf8(file.readAll()) : QString();
@@ -209,11 +163,9 @@ private slots:
     void unreadableSettingsAreBlocked();
     void accountSectionLoadsInEveryState_data();
     void accountSectionLoadsInEveryState();
-    void recognitionScreenLoadsWithController();
     void qmlHasNoTimersNetworkOrPlayerParsing();
     void qmlNeverDisplaysSecretsOrUsesNativeButtons();
     void secretInputIsPasswordAndStartsEmpty();
-    void nowWatchingScreenLoadsWithController();
     void recognitionTextsDoNotNamePlugins();
 };
 
@@ -444,17 +396,6 @@ void QmlRecognitionStructureTests::accountSectionLoadsInEveryState() {
     QCOMPARE(controller.calls, actions);
 }
 
-void QmlRecognitionStructureTests::recognitionScreenLoadsWithController() {
-    QQmlEngine engine;
-    FakeRecognitionController controller;
-    engine.rootContext()->setContextProperty(QStringLiteral("recognitionController"), &controller);
-    QQmlComponent component(&engine, url(QStringLiteral("EpisodeRecognitionScreen.qml")));
-
-    std::unique_ptr<QObject> object(component.create());
-
-    QVERIFY2(object, qPrintable(component.errorString()));
-}
-
 void QmlRecognitionStructureTests::qmlHasNoTimersNetworkOrPlayerParsing() {
     const QStringList forbidden{QStringLiteral("Timer"), QStringLiteral("XMLHttpRequest"), QStringLiteral("graphql"), QStringLiteral("anilist.co"),
                                 QStringLiteral("time-pos"), QStringLiteral("status/sessions"), QStringLiteral("plex.tv"),
@@ -480,25 +421,28 @@ void QmlRecognitionStructureTests::qmlNeverDisplaysSecretsOrUsesNativeButtons() 
 }
 
 void QmlRecognitionStructureTests::secretInputIsPasswordAndStartsEmpty() {
-    const auto text = source(QStringLiteral("PluginSettingField.qml"));
-    const auto start = text.indexOf(QStringLiteral("id: secretInput"));
-    QVERIFY(start >= 0);
-    const auto block = text.mid(start, text.indexOf(QLatin1Char('}'), start) - start);
+    PluginFixture fixture;
+    QString error;
+    QVERIFY(fixture.secrets.writeSecret(Plain, QStringLiteral("apiKey"), QStringLiteral("stored-secret"), error));
+    fixture.Show();
+    fixture.controller->OpenPlugin(Plain);
+    QTRY_COMPARE(fixture.Visible(QStringLiteral("pluginName")).size(), 1);
+    QQuickItem *input = nullptr;
+    QList<QQuickItem *> pending{fixture.window.contentItem()};
+    while (!pending.isEmpty() && !input) {
+        auto *item = pending.takeFirst();
+        if (!item->isVisible()) continue;
+        if (item->property("placeholderText").toString().startsWith(QStringLiteral("Valor salvo"))) input = item;
+        pending.append(item->childItems());
+    }
+    QVERIFY(input);
 
-    QVERIFY(block.contains(QStringLiteral("echoMode: TextInput.Password")));
-    QVERIFY(block.contains(QStringLiteral("text: \"\"")));
-    QVERIFY(!block.contains(QStringLiteral("text: field.value")));
-}
+    QCOMPARE(input->property("text").toString(), QString());
+    input->forceActiveFocus();
+    QTest::keyClick(&fixture.window, Qt::Key_X);
 
-void QmlRecognitionStructureTests::nowWatchingScreenLoadsWithController() {
-    QQmlEngine engine;
-    FakeNowWatchingController controller;
-    engine.rootContext()->setContextProperty(QStringLiteral("nowWatchingController"), &controller);
-    QQmlComponent component(&engine, url(QStringLiteral("NowWatchingScreen.qml")));
-
-    std::unique_ptr<QObject> object(component.create());
-
-    QVERIFY2(object, qPrintable(component.errorString()));
+    QCOMPARE(input->property("text").toString(), QStringLiteral("x"));
+    QVERIFY(input->property("displayText").toString() != QStringLiteral("x"));
 }
 
 void QmlRecognitionStructureTests::recognitionTextsDoNotNamePlugins() {
