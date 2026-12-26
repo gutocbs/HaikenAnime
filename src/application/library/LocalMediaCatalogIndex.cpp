@@ -79,6 +79,11 @@ QString LocalMediaCatalogIndex::NormalizeFolder(const QString &path) {
     return normalized;
 }
 
+bool LocalMediaCatalogIndex::isDirectlyInMediaFolder(const QString &absoluteFilePath) const {
+    const auto file = NormalizeFolder(absoluteFilePath);
+    return folders_.contains(file.left(file.lastIndexOf(QLatin1Char('/'))));
+}
+
 QList<int> LocalMediaCatalogIndex::findByFolder(const QString &absoluteFilePath) const {
     if (folders_.isEmpty()) return {};
     const auto file = NormalizeFolder(absoluteFilePath);

@@ -26,6 +26,8 @@ public:
     // Ids of the media whose LocalPath is the deepest folder containing the file (empty when none).
     // Folder boundaries are respected, so "Foo" never contains "Foo 2/episode.mkv".
     QList<int> findByFolder(const QString &absoluteFilePath) const;
+    /// Whether the file is in the folder of a media itself, not in one of its subfolders.
+    [[nodiscard]] bool isDirectlyInMediaFolder(const QString &absoluteFilePath) const;
 
     // Ids of the media entries (one per catalog entry, catalog order) matching the normalized title.
     QList<int> find(const QString &normalizedTitle) const;

@@ -82,11 +82,13 @@ std::optional<int> FindFallbackEpisode(const QString &cleanName) {
     return std::nullopt;
 }
 
-// Openings, endings and promotional videos also lack an episode number, but they are not the movie.
-// The two short names must be upper case, because "ed" and "op" also end ordinary titles.
+// Openings, endings, extras, promotional videos and pieces of a split video (CD1) also lack an episode number, but they are not the movie.
+// The short names must be upper case, because "ed" and "op" also end ordinary titles.
 bool IsExtraVideo(const QString &fileName) {
     static const QRegularExpression expression(QStringLiteral(
-        R"((?<![A-Za-z])(?:OP|ED|(?i:NCOP|NCED|Opening|Ending|PV|Preview|Trailer|Menu))(?![A-Za-z]))"));
+        R"((?<![A-Za-z])(?:OP|ED|CM|(?i:NCOP|NCED|Opening|Ending|PV|Preview|Trailer|Teaser|Promo|Menu|Sample|Extras)"
+        R"(|Featurette|Interviews?|Commentary|Making[\s._-]*of|Behind[\s._-]*the[\s._-]*scenes|Deleted[\s._-]*scenes?)"
+        R"(|(?:CD|Disc|Disk)[\s._-]*\d+))(?![A-Za-z]))"));
     return expression.match(fileName).hasMatch();
 }
 

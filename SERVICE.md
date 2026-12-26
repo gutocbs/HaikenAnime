@@ -309,7 +309,10 @@ temporários abandonados, e informa contagens e falhas parciais; nunca toca nos 
    Pedidos durante uma execução viram uma única execução seguinte.
    **Arquivo sem número** (`missingEpisode`): só pode ser a obra inteira, então é associado como episódio 1 a um anime
    de 1 episódio (pela pasta ou pelo título) e nunca a uma série. Dois animes de 1 episódio com o mesmo título deixam o
-   arquivo ambíguo. Aberturas, encerramentos, trailers, prévias, menus e intervalos de episódios não entram nessa regra.
+   arquivo ambíguo. Aberturas, encerramentos, trailers, extras, amostras, vídeos divididos (CD1) e intervalos de
+   episódios não entram nessa regra. Em subpastas da pasta da mídia, o título também precisa ser o da obra. "Part 2" só
+   é associado à obra com esse número no título, nunca à de título simples. Um ano no fim do título é ignorado quando o
+   título completo não existe na biblioteca.
 3. **Assistir** (`ILocalEpisodeReader`, implementado por `SqliteLocalEpisodeReader`, + `ILocalFileOpener`): a Home mostra o próximo episódio disponível e
    abre o arquivo. `MpvAwareLocalFileOpener` abre pelo mpv (com IPC) quando o plugin mpv está habilitado,
    senão usa o handler padrão do sistema.
@@ -330,7 +333,7 @@ mídia) → `PlaybackObservationService` + `RecognitionPolicy` (reprodução con
    `specialLabel`, com o título principal: passa a ser o episódio 1 dessa obra;
 2. para especiais, a série de mesmo título: fica associado, mas sem número. Ao ser assistido, o registro recebe
    `special-watched` e o progresso da série não muda;
-3. senão, fica sem associação, e o log diz o motivo. Um filme nunca é associado a uma série.
+3. senão, fica sem associação. O log diz a mídia escolhida ou o motivo. Um filme nunca é associado a uma série.
 
 **Quando conta como assistido** (`RecognitionPolicy::checkCompletion`): o tempo mínimo de reprodução **e** a porcentagem
 da duração. São duas porcentagens, de 0 a 100, nas configurações do reconhecimento: `singleEpisodeCompletionPercent`

@@ -175,7 +175,11 @@ void AnitomyLocalFileRecognizerTests::numberedRangesAndExtrasAreNotMovies_data()
                              "[Group] Frieren ED2 [1080p].mkv", "[Group] Frieren Opening [1080p].mkv",
                              "[Group] Frieren Ending [1080p].mkv", "[Group] Frieren PV [1080p].mkv",
                              "[Group] Frieren Preview [1080p].mkv", "Frieren_Trailer.mkv",
-                             "[Group] Frieren [Menu][1080p].mkv"}) {
+                             "[Group] Frieren [Menu][1080p].mkv", "Akira [Sample].mkv", "sample.mkv",
+                             "[Grp] Akira [Extras].mkv", "Akira - Making of.mkv", "Akira.Making.Of.mkv",
+                             "Behind the Scenes.mkv", "Akira Interviews.mkv", "Akira Teaser.mkv", "Akira Promo.mkv",
+                             "Akira CM.mkv", "Akira Featurette.mkv", "Akira Deleted Scenes.mkv",
+                             "Akira Audio Commentary.mkv", "Akira CD1.mkv", "Akira CD2.mkv", "Akira Disc 2.mkv"}) {
         QTest::newRow(name) << QString::fromLatin1(name);
     }
 }
@@ -187,7 +191,8 @@ void AnitomyLocalFileRecognizerTests::numberedRangesAndExtrasAreNotMovies() {
 }
 
 void AnitomyLocalFileRecognizerTests::extraWordsInsideOtherWordsAreStillMovies() {
-    for (const auto &name : {QStringLiteral("[Group] Redline [1080p].mkv"), QStringLiteral("[Group] Opus [1080p].mkv")}) {
+    for (const auto &name : {QStringLiteral("[Group] Redline [1080p].mkv"), QStringLiteral("[Group] Opus [1080p].mkv"),
+                             QStringLiteral("[Group] Promare [1080p].mkv")}) {
         QVERIFY2(AnitomyLocalFileRecognizer().recognize(name).missingEpisode, qPrintable(name));
     }
 }

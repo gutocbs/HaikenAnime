@@ -1,5 +1,7 @@
 #include "LocalMediaResolver.h"
 
+#include <QRegularExpression>
+
 namespace {
 QString OrdinalFor(const int number) {
     const auto lastTwoDigits = number % 100;
@@ -36,6 +38,31 @@ bool TitleEndsWithSeasonMarker(const QString &normalizedTitle, const int season)
     return false;
 }
 
+// Single-episode media a file without an episode number can be. A numbered part ("Part 2") is only its own entry,
+// never the media with the plain title, which would complete another movie or complete one after half of it.
+QList<int> FindFilms(const LocalFileRecognition &recognition, const LocalMediaCatalogIndex &index) {
+    const auto title = LocalMediaCatalogIndex::NormalizeTitle(recognition.extractedTitle);
+    QStringList candidates;
+    if (!recognition.season.has_value()) {
+        candidates.append(title);
+        // "Akira 1988": the release year, unless the whole text is a known title.
+        static const QRegularExpression year(QStringLiteral(R"( (?:19|20)\d{2}$)"));
+        auto withoutYear = title;
+        if (withoutYear.remove(year) != title) candidates.append(withoutYear);
+    } else if (TitleEndsWithSeasonMarker(title, *recognition.season)) {
+        candidates.append(title);
+    } else {
+        for (const auto &suffix : SeasonSuffixes(*recognition.season)) {
+            candidates.append(title + QLatin1Char(' ') + suffix);
+        }
+    }
+    for (const auto &candidate : candidates) {
+        const auto films = index.findSingleEpisodeAnime(candidate);
+        if (!films.isEmpty()) return films;
+    }
+    return {};
+}
+
 LocalMediaMatch Associated(const int mediaId, const int episode) {
     return {.state = LocalRecognitionState::Associated, .mediaId = mediaId, .episode = episode};
 }
@@ -54,7 +81,10 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
     const auto folderMatches = absoluteFilePath.isEmpty() ? QList<int>() : index.findByFolder(absoluteFilePath);
     if (!folderMatches.isEmpty()) {
         const auto isOnlyEpisode = recognition.missingEpisode && folderMatches.size() == 1
-            && index.isSingleEpisode(folderMatches.first());
+            && index.isSingleEpisode(folderMatches.first())
+            // Parts and files of subfolders (extras) are the movie only when their title says so.
+            && ((!recognition.season.has_value() && index.isDirectlyInMediaFolder(absoluteFilePath))
+                || FindFilms(recognition, index).contains(folderMatches.first()));
         if (!hasValidEpisode && !isOnlyEpisode) {
             result.state = LocalRecognitionState::Ambiguous;
             result.diagnostic = QStringLiteral("The recognized local file does not contain one valid episode number.");
@@ -68,8 +98,7 @@ LocalMediaMatch LocalMediaResolver::resolve(const LocalFileRecognition &recognit
     }
     if (recognition.missingEpisode) {
         // A file without a number can only be the whole work: a movie, OVA or special with its own entry.
-        const auto films = index.findSingleEpisodeAnime(
-            LocalMediaCatalogIndex::NormalizeTitle(recognition.extractedTitle));
+        const auto films = FindFilms(recognition, index);
         if (films.size() == 1) return Associated(films.first(), 1);
         if (films.size() > 1) {
             result.state = LocalRecognitionState::Ambiguous;

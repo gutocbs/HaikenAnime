@@ -85,6 +85,11 @@ private slots:
     void fileWithoutNumberIsNeverAssociatedWithASeries();
     void fileWithoutNumberMatchingTwoMoviesIsAmbiguous();
     void numberedMatchKeepsTheRecognizedEpisode();
+    void numberedPartOfAMovieNeverMatchesThePlainTitle_data();
+    void numberedPartOfAMovieNeverMatchesThePlainTitle();
+    void numberedPartOfAMovieMatchesItsOwnEntry();
+    void subfolderOfAMovieOnlyAcceptsTheMovieTitle();
+    void yearAfterAMovieTitleIsIgnoredOnlyWhenTheFullTitleIsUnknown();
 };
 
 void LocalMediaResolverTests::matchesPrimaryTitle() {
@@ -729,6 +734,61 @@ void LocalMediaResolverTests::numberedMatchKeepsTheRecognizedEpisode() {
                                                     {CatalogMedia(1, QStringLiteral("Show"))});
 
     QCOMPARE(match.episode, std::optional<int>(7));
+}
+
+void LocalMediaResolverTests::numberedPartOfAMovieNeverMatchesThePlainTitle_data() {
+    QTest::addColumn<int>("part");
+    QTest::newRow("part 1") << 1;
+    QTest::newRow("part 2") << 2;
+}
+
+void LocalMediaResolverTests::numberedPartOfAMovieNeverMatchesThePlainTitle() {
+    QFETCH(int, part);
+    auto recognition = WithoutNumber(QStringLiteral("Cencoroll"));
+    recognition.season = part;
+    auto film = CatalogMedia(1, QStringLiteral("Cencoroll"), 1);
+    film.LocalPath = QStringLiteral("Q:/Films/Cencoroll");
+    const LocalMediaCatalogIndex index({film});
+
+    QCOMPARE(LocalMediaResolver().resolve(recognition, index).mediaId, 0);
+    const auto inFolder = LocalMediaResolver().resolve(recognition, index,
+                                                       QStringLiteral("Q:/Films/Cencoroll/Cencoroll Part.mkv"));
+    QCOMPARE(inFolder.state, LocalRecognitionState::Ambiguous);
+    QCOMPARE(inFolder.mediaId, 0);
+}
+
+void LocalMediaResolverTests::numberedPartOfAMovieMatchesItsOwnEntry() {
+    auto recognition = WithoutNumber(QStringLiteral("Girls und Panzer das Finale"));
+    recognition.season = 2;
+
+    const auto match = LocalMediaResolver().resolve(
+        recognition, {CatalogMedia(1, QStringLiteral("Girls und Panzer das Finale"), 1),
+                      CatalogMedia(2, QStringLiteral("Girls und Panzer das Finale Part 2"), 1)});
+
+    QCOMPARE(match.mediaId, 2);
+    QCOMPARE(match.episode, std::optional<int>(1));
+}
+
+void LocalMediaResolverTests::subfolderOfAMovieOnlyAcceptsTheMovieTitle() {
+    auto film = CatalogMedia(1, QStringLiteral("Paprika"), 1);
+    film.LocalPath = QStringLiteral("Q:/Films/Paprika");
+    const LocalMediaCatalogIndex index({film});
+
+    const auto extra = LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Interview")), index,
+                                                    QStringLiteral("Q:/Films/Paprika/Extras/Interview.mkv"));
+    const auto movie = LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Paprika")), index,
+                                                    QStringLiteral("Q:/Films/Paprika/BD/Paprika.mkv"));
+
+    QCOMPARE(extra.state, LocalRecognitionState::Ambiguous);
+    QCOMPARE(movie.mediaId, 1);
+}
+
+void LocalMediaResolverTests::yearAfterAMovieTitleIsIgnoredOnlyWhenTheFullTitleIsUnknown() {
+    const QList<Media> catalog{CatalogMedia(1, QStringLiteral("Akira"), 1), CatalogMedia(2, QStringLiteral("Runner"), 1),
+                               CatalogMedia(3, QStringLiteral("Runner 2049"), 1)};
+
+    QCOMPARE(LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Akira 1988")), catalog).mediaId, 1);
+    QCOMPARE(LocalMediaResolver().resolve(WithoutNumber(QStringLiteral("Runner 2049")), catalog).mediaId, 3);
 }
 
 QTEST_MAIN(LocalMediaResolverTests)
