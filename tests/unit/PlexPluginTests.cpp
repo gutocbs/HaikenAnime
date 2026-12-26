@@ -96,6 +96,7 @@ private slots:
     void singleTransientFailureKeepsSessionsObserved();
     void unauthorizedServerRediscoversAfterBackoff();
     void serverSelectionRetriesWhileUnavailable();
+    void repeatedServerFailureIsLoggedOnce();
     void pollIntervalIsCappedAtSixtySeconds();
     void noServerOrNoSelectedUsersMakesNoRequest();
     void observeSchedulesPollingAtConfiguredInterval();
@@ -392,6 +393,31 @@ void PlexPluginTests::serverSelectionRetriesWhileUnavailable() {
     QCOMPARE(observer.started.size(), 1);
     QCOMPARE(plugin.server()->clientIdentifier, QStringLiteral("server-abc"));
     QVERIFY(logs.join(QStringLiteral(" | ")).contains(QStringLiteral("server")));
+}
+
+void PlexPluginTests::repeatedServerFailureIsLoggedOnce() {
+    secrets.secrets[{QStringLiteral("plex"), QStringLiteral("token")}] = QStringLiteral("account-token");
+    http.route(ResourcesKey, {.status = 0});
+    http.route(ResourcesKey, {.status = 0});
+    http.route(ResourcesKey, {.status = 200, .body = "[]"});
+    http.route(ResourcesKey, {.status = 200, .body = PlexFixture(QStringLiteral("plex-resources.json"))});
+    http.route(ResourcesKey, {.status = 200, .body = "[]"});
+    QStringList failures;
+    auto deps = dependencies();
+    deps.log = [&failures](const QString &line) {
+        if (line.contains(QStringLiteral("selection failed"))) failures.append(line.section(QLatin1Char('='), -1));
+    };
+    PlexPlugin plugin(deps);
+    const auto select = [&plugin] { plugin.selectServer(QStringLiteral("server-abc"), [](bool, const QString &) {}); };
+
+    select();
+    select();
+    QCOMPARE(failures, QStringList{QStringLiteral("plex-tv-unavailable")});
+    select();
+    QCOMPARE(failures.size(), 2);
+    select();
+    select();
+    QCOMPARE(failures, QStringList({"plex-tv-unavailable", "not-found", "not-found"}));
 }
 
 void PlexPluginTests::pollIntervalIsCappedAtSixtySeconds() {

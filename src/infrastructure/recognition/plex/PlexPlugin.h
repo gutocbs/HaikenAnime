@@ -102,6 +102,8 @@ private:
     void scheduleNextPoll(quint64 generation, int delayMs = -1);
     void applySessions(const QList<PlexSession> &sessions);
     void stopAll(StopReason reason);
+    /// Logs a failure once until the reason or the server changes, or a selection succeeds.
+    void LogSelectionFailure(const QString &serverId, const QString &reason);
     void log(const QString &message) const;
     [[nodiscard]] QDateTime now() const;
 
@@ -125,6 +127,7 @@ private:
     bool polling_ = false;
     QString lastError_;
     QString lastPollSummary_;
+    QString lastSelectionFailure_;
     /// Server chosen by the user; kept while it cannot be reached so it is selected again later.
     QString wantedServerId_;
     int consecutiveFailures_ = 0;

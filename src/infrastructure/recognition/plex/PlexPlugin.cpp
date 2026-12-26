@@ -341,7 +341,7 @@ void PlexPlugin::selectServer(const QString &serverId, std::function<void(bool, 
     QString error;
     if (dependencies_.authentication == nullptr || dependencies_.api == nullptr
         || !dependencies_.authentication->readToken(token, error)) {
-        log(QStringLiteral("Plex server selection failed: server=%1 reason=not-connected").arg(serverId));
+        LogSelectionFailure(serverId, QStringLiteral("not-connected"));
         completion(false, tr("Connect your Plex account first."));
         return;
     }
@@ -354,20 +354,20 @@ void PlexPlugin::selectServer(const QString &serverId, std::function<void(bool, 
         }
         MarkAccount(result);
         if (result != PlexApiError::None) {
-            log(QStringLiteral("Plex server selection failed: server=%1 reason=%2")
-                    .arg(serverId, result == PlexApiError::Unauthorized ? QStringLiteral("unauthorized")
-                                                                         : QStringLiteral("plex-tv-unavailable")));
+            LogSelectionFailure(serverId, result == PlexApiError::Unauthorized ? QStringLiteral("unauthorized")
+                                                                               : QStringLiteral("plex-tv-unavailable"));
             completion(false, tr("Plex servers could not be listed."));
             return;
         }
         for (const auto &server : servers) {
             if (server.clientIdentifier == serverId) {
                 setServer(server);
+                lastSelectionFailure_.clear();
                 completion(true, {});
                 return;
             }
         }
-        log(QStringLiteral("Plex server selection failed: server=%1 reason=not-found").arg(serverId));
+        LogSelectionFailure(serverId, QStringLiteral("not-found"));
         completion(false, tr("The selected Plex server is no longer available."));
     });
 }
@@ -557,6 +557,13 @@ void PlexPlugin::stopAll(const StopReason reason) {
 
 QDateTime PlexPlugin::now() const {
     return dependencies_.clock ? dependencies_.clock() : QDateTime::currentDateTimeUtc();
+}
+
+void PlexPlugin::LogSelectionFailure(const QString &serverId, const QString &reason) {
+    const auto failure = QStringLiteral("server=%1 reason=%2").arg(serverId, reason);
+    // Every poll tries again while the server is not found.
+    if (std::exchange(lastSelectionFailure_, failure) == failure) return;
+    log(QStringLiteral("Plex server selection failed: %1").arg(failure));
 }
 
 void PlexPlugin::log(const QString &message) const {
