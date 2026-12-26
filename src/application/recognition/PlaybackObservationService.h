@@ -13,10 +13,12 @@
 #include "../../domain/recognition/RecognitionPolicy.h"
 
 struct ObservationCallbacks final {
-    /// Called exactly once per observation when continuous playback reaches the policy threshold.
+    /// Called exactly once per observation when the playback meets the policy.
     std::function<void(const PlaybackSession &, const EpisodeCandidate &)> completed;
     /// Called when an observation ends before the threshold; progress must not change.
     std::function<void(const PlaybackSession &, const EpisodeCandidate &, StopReason)> incomplete;
+    /// Called instead of `incomplete` when only the duration was missing to decide.
+    std::function<void(const PlaybackSession &, const EpisodeCandidate &)> durationUnknown;
 };
 
 /// Accumulates continuous playback per session from plugin snapshots. Time comes from snapshot
@@ -29,10 +31,13 @@ public:
                                std::function<QDateTime()> clock = {});
 
     void setPolicy(const RecognitionPolicy &policy);
+    [[nodiscard]] const RecognitionPolicy &policy() const { return policy_; }
 
     /// Starts observing; the same episode again keeps progress, a different one replaces it.
     void start(const PlaybackSession &session, const EpisodeCandidate &candidate);
     void update(const PlaybackSessionId &sessionId, const PlaybackSnapshot &snapshot);
+    /// Replaces the details of an active session (mpv learns the duration after the start).
+    void updateDetails(const PlaybackSessionId &sessionId, const EpisodeDetails &details);
     void stop(const PlaybackSessionId &sessionId, StopReason reason);
 
     [[nodiscard]] bool isObserving(const PlaybackSessionId &sessionId) const;
@@ -45,10 +50,12 @@ private:
         PlaybackState state = PlaybackState::Playing;
         QDateTime lastObservedAt;
         std::chrono::seconds accumulated{0};
+        std::chrono::seconds position{0};
         bool completed = false;
     };
 
     [[nodiscard]] QDateTime now() const;
+    [[nodiscard]] CompletionCheck check(const Observation &observation) const;
     void finish(const QString &key, StopReason reason);
 
     RecognitionPolicy policy_;

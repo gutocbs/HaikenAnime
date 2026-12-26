@@ -37,6 +37,10 @@ public:
     std::optional<RecognitionRecord> record(const PlaybackSession &session, const EpisodeCandidate &candidate,
                                             const ProgressDecision &decision, QString &error);
 
+    /// Records that an item was played but could not be judged because its duration never arrived. It stays
+    /// Incomplete, so a later completion of the same session still counts; existing records do not change.
+    bool recordDurationUnknown(const PlaybackSession &session, const EpisodeCandidate &candidate, QString &error);
+
     /// Records a manual progress edit by ManualPluginId, awaiting its AniList sync: a raise as MarkedWatched,
     /// a decrease as ProgressReduced. Edits that keep the progress record nothing (std::nullopt, empty error).
     std::optional<RecognitionRecord> recordManualProgress(const Media &previous, const Media &updated,

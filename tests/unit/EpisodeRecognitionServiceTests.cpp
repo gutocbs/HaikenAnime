@@ -183,6 +183,8 @@ private slots:
     void seasonZeroEpisodeWithItsOwnEntryMatchesIt();
     void knownMediaReportsWhetherItHasASingleEpisode();
     void numberedEpisodeOfASingleEpisodeMediaIsFlagged();
+    void movieClosedWithoutDurationIsRecordedWithoutProgress();
+    void durationReportedDuringPlaybackCompletesTheMovie();
 
 private:
     std::unique_ptr<EpisodeRecognitionService> makeService(RecognitionPolicy policy = RecognitionPolicy());
@@ -588,6 +590,35 @@ void EpisodeRecognitionServiceTests::numberedEpisodeOfASingleEpisodeMediaIsFlagg
 
     QCOMPARE(resolved.mediaId(), std::optional<int>(5));
     QVERIFY(resolved.isSingleEpisode());
+}
+
+void EpisodeRecognitionServiceTests::movieClosedWithoutDurationIsRecordedWithoutProgress() {
+    library.items = {anime(5, QStringLiteral("Film"), 1)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+    EpisodeRecognitionService service(registry, catalogResolver, *decisions, *history, RecognitionPolicy());
+    service.start();
+
+    plex->play(QStringLiteral("srv:12"), unnumbered({.title = QStringLiteral("Film"), .isMovie = true}), 200);
+    plex->close(QStringLiteral("srv:12"));
+
+    QVERIFY(progress.applied.isEmpty());
+    QCOMPARE(historyRepository.records.size(), 1);
+    QCOMPARE(historyRepository.records.first().diagnostic(), QStringLiteral("duration-unknown"));
+}
+
+void EpisodeRecognitionServiceTests::durationReportedDuringPlaybackCompletesTheMovie() {
+    library.items = {anime(5, QStringLiteral("Film"), 1)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+    EpisodeRecognitionService service(registry, catalogResolver, *decisions, *history, RecognitionPolicy());
+    service.start();
+    plex->play(QStringLiteral("srv:12"), unnumbered({.title = QStringLiteral("Film"), .isMovie = true}), 200);
+    const auto id = PlaybackSessionId::create(QStringLiteral("plex"), QStringLiteral("srv:12")).value();
+
+    plex->observer->onSessionDetailsChanged(id, {.durationSeconds = 250});
+    plex->observer->onSessionUpdated(id, {.position = std::chrono::seconds(210), .observedAt = Start.addSecs(210)});
+
+    QCOMPARE(progress.applied, QList<int>({1}));
+    QCOMPARE(historyRepository.records.first().status(), RecognitionStatus::MarkedWatched);
 }
 
 QTEST_MAIN(EpisodeRecognitionServiceTests)

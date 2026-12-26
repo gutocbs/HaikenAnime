@@ -14,6 +14,8 @@
 
 namespace {
 const auto RecognitionSettingsId = QStringLiteral("recognition");
+const auto SingleEpisodePercentKey = QStringLiteral("singleEpisodeCompletionPercent");
+const auto EpisodePercentKey = QStringLiteral("episodeCompletionPercent");
 const auto ClientIdentifierKey = QStringLiteral("clientIdentifier");
 constexpr int PlexHttpTimeoutMs = 15000;
 
@@ -30,7 +32,23 @@ PluginSettingsSchema RecognitionSchema() {
                         .description = Translate("Continuous playback needed before an unseen episode is marked watched."),
                         .defaultValue = RecognitionPolicy::DefaultMinimumPlaybackSeconds,
                         .minimum = 30,
-                        .maximum = 3600}}};
+                        .maximum = 3600},
+                       {.key = SingleEpisodePercentKey,
+                        .type = PluginSettingType::Number,
+                        .label = Translate("Movies and single-episode titles (%)"),
+                        .description = Translate("How far into the video you must be. 0 uses only the minimum playback; "
+                                                 "100 means the end. Without a known duration, progress does not change."),
+                        .defaultValue = CompletionPercents().singleEpisode,
+                        .minimum = 0,
+                        .maximum = 100},
+                       {.key = EpisodePercentKey,
+                        .type = PluginSettingType::Number,
+                        .label = Translate("Series episodes (%)"),
+                        .description = Translate("How far into the video you must be. 0 uses only the minimum playback; "
+                                                 "100 means the end. Without a known duration, progress does not change."),
+                        .defaultValue = CompletionPercents().episode,
+                        .minimum = 0,
+                        .maximum = 100}}};
 }
 
 /// Persistent per installation; kept in the secret store so it never appears in the settings UI.
@@ -156,7 +174,11 @@ void applyRecognitionSettings(RecognitionContext &context) {
     if (!context.settings || !context.recognition) return;
     const auto recognition = context.settings->values(RecognitionSettingsId);
     const auto seconds = recognition.value(QStringLiteral("minimumPlaybackSeconds")).toInt();
-    context.recognition->setPolicy(RecognitionPolicy::create(seconds).value_or(RecognitionPolicy()));
+    const CompletionPercents percents{.singleEpisode = recognition.value(SingleEpisodePercentKey).toInt(),
+                                      .episode = recognition.value(EpisodePercentKey).toInt()};
+    context.recognition->setPolicy(
+        RecognitionPolicy::create(seconds, RecognitionPolicy::DefaultMinimumConfidence, percents)
+            .value_or(RecognitionPolicy()));
 
     const auto mpv = context.settings->values(QStringLiteral("mpv"));
     context.mpvEnabled = mpv.value(QStringLiteral("enabled")).toBool();

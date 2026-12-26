@@ -165,6 +165,8 @@ private slots:
     void manualProgressDecreaseIsRecordedAsReduced();
     void manualRemovalIsRecordedAndAwaitsItsSync();
     void specialIsRecordedWithoutProgressOrSync();
+    void unknownDurationIsRecordedOnceAndLaterCompletionStillCounts();
+    void unknownDurationNeverChangesAFinalRecord();
 
 private:
     FakeHistoryRepository repository;
@@ -559,6 +561,34 @@ void RecognitionHistoryServiceTests::specialIsRecordedWithoutProgressOrSync() {
     QVERIFY(progress.applied.isEmpty());
     QVERIFY(service->remove(record->id(), error));
     QVERIFY(!repository.removedQueuedProgress.has_value());
+}
+
+void RecognitionHistoryServiceTests::unknownDurationIsRecordedOnceAndLaterCompletionStillCounts() {
+    QString error;
+    QVERIFY2(service->recordDurationUnknown(session(), candidate(6), error), qPrintable(error));
+    QVERIFY2(service->recordDurationUnknown(session(), candidate(6), error), qPrintable(error));
+
+    QCOMPARE(repository.records.size(), 1);
+    QCOMPARE(repository.records.first().status(), RecognitionStatus::Incomplete);
+    QCOMPARE(repository.records.first().diagnostic(), QStringLiteral("duration-unknown"));
+    QVERIFY(progress.applied.isEmpty());
+
+    QVERIFY(service->record(session(), candidate(6), markWatched(5, 6), error).has_value());
+
+    QCOMPARE(repository.records.size(), 1);
+    QCOMPARE(repository.records.first().status(), RecognitionStatus::MarkedWatched);
+    QVERIFY(repository.records.first().diagnostic().isEmpty());
+    QCOMPARE(progress.applied.size(), 1);
+}
+
+void RecognitionHistoryServiceTests::unknownDurationNeverChangesAFinalRecord() {
+    QString error;
+    QVERIFY(service->record(session(), candidate(6), markWatched(5, 6), error).has_value());
+
+    QVERIFY(service->recordDurationUnknown(session(), candidate(6), error));
+
+    QCOMPARE(repository.records.size(), 1);
+    QCOMPARE(repository.records.first().status(), RecognitionStatus::MarkedWatched);
 }
 
 QTEST_MAIN(RecognitionHistoryServiceTests)

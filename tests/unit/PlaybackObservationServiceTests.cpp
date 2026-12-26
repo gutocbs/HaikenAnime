@@ -23,9 +23,30 @@ PlaybackSnapshot playingAt(const int seconds, const PlaybackState state = Playba
             .observedAt = Start.addSecs(seconds)};
 }
 
+EpisodeCandidate movie() {
+    return EpisodeCandidate::create({.title = QStringLiteral("Film"), .mediaId = 30, .episode = 1,
+                                     .isSingleEpisode = true, .confidence = 1.0}).value();
+}
+
+PlaybackSession movieSession(const std::optional<int> durationSeconds) {
+    auto value = session();
+    value.details.durationSeconds = durationSeconds;
+    return value;
+}
+
+/// Plays continuously with the video starting at `offset` seconds.
+void playFrom(PlaybackObservationService &service, const int offset, const int lastSecond, const int firstSecond = 0) {
+    for (int second = firstSecond;; second = std::min(second + 30, lastSecond)) {
+        service.update(session().id, {.position = std::chrono::seconds(offset + second),
+                                      .observedAt = Start.addSecs(second)});
+        if (second == lastSecond) return;
+    }
+}
+
 struct Recorder {
     QList<int> completedEpisodes;
     QList<QPair<int, StopReason>> incomplete;
+    int durationUnknown = 0;
 
     ObservationCallbacks callbacks() {
         return {.completed = [this](const PlaybackSession &, const EpisodeCandidate &value) {
@@ -33,7 +54,8 @@ struct Recorder {
                 },
                 .incomplete = [this](const PlaybackSession &, const EpisodeCandidate &value, const StopReason reason) {
                     incomplete.append({value.episode().value_or(0), reason});
-                }};
+                },
+                .durationUnknown = [this](const PlaybackSession &, const EpisodeCandidate &) { ++durationUnknown; }};
     }
 };
 }
@@ -54,6 +76,12 @@ private slots:
     void newEpisodeOnSameSessionReplacesPreviousObservation();
     void ignoresUpdatesForUnknownSessions();
     void stopAfterCompletionReportsNothing();
+    void resumedMovieCompletesAtTheConfiguredPosition();
+    void seekingToTheEndIsNotEnough();
+    void lateDurationAppliesToThePlaybackAlreadyCounted();
+    void naturalEndCompletesWithoutDuration();
+    void naturalEndBeforeTheMinimumTimeIsIncomplete();
+    void closingWithoutDurationReportsOnlyThat();
 
 private:
     static void playUntil(PlaybackObservationService &service, const PlaybackSessionId &id, const int lastSecond,
@@ -218,6 +246,81 @@ void PlaybackObservationServiceTests::stopAfterCompletionReportsNothing() {
     QCOMPARE(recorder.completedEpisodes.size(), 1);
     QVERIFY(recorder.incomplete.isEmpty());
     QVERIFY(!service.isObserving(session().id));
+}
+
+void PlaybackObservationServiceTests::resumedMovieCompletesAtTheConfiguredPosition() {
+    Recorder recorder;
+    PlaybackObservationService service(RecognitionPolicy(), recorder.callbacks());
+    service.start(movieSession(6000), movie());
+
+    playFrom(service, 3000, 1799);
+    QVERIFY(recorder.completedEpisodes.isEmpty());
+    playFrom(service, 3000, 1800, 1800);
+
+    QCOMPARE(recorder.completedEpisodes, QList<int>({1}));
+}
+
+void PlaybackObservationServiceTests::seekingToTheEndIsNotEnough() {
+    Recorder recorder;
+    PlaybackObservationService service(RecognitionPolicy(), recorder.callbacks());
+    service.start(movieSession(6000), movie());
+
+    playFrom(service, 5700, 170);
+    service.stop(session().id, StopReason::Closed);
+
+    QVERIFY(recorder.completedEpisodes.isEmpty());
+    QCOMPARE(recorder.incomplete.size(), 1);
+}
+
+void PlaybackObservationServiceTests::lateDurationAppliesToThePlaybackAlreadyCounted() {
+    Recorder recorder;
+    PlaybackObservationService service(RecognitionPolicy(), recorder.callbacks());
+    service.start(movieSession(std::nullopt), movie());
+    playFrom(service, 4700, 180);
+    QVERIFY(recorder.completedEpisodes.isEmpty());
+
+    service.updateDetails(session().id, {.durationSeconds = 6000});
+    playFrom(service, 4700, 190, 190);
+
+    QCOMPARE(recorder.completedEpisodes, QList<int>({1}));
+}
+
+void PlaybackObservationServiceTests::naturalEndCompletesWithoutDuration() {
+    Recorder recorder;
+    PlaybackObservationService service(RecognitionPolicy(), recorder.callbacks());
+    service.start(movieSession(std::nullopt), movie());
+    playFrom(service, 0, 180);
+
+    service.stop(session().id, StopReason::Ended);
+
+    QCOMPARE(recorder.completedEpisodes, QList<int>({1}));
+    QCOMPARE(recorder.durationUnknown, 0);
+    QVERIFY(recorder.incomplete.isEmpty());
+}
+
+void PlaybackObservationServiceTests::naturalEndBeforeTheMinimumTimeIsIncomplete() {
+    Recorder recorder;
+    PlaybackObservationService service(RecognitionPolicy(), recorder.callbacks());
+    service.start(movieSession(std::nullopt), movie());
+    playFrom(service, 0, 60);
+
+    service.stop(session().id, StopReason::Ended);
+
+    QVERIFY(recorder.completedEpisodes.isEmpty());
+    QCOMPARE(recorder.incomplete.size(), 1);
+}
+
+void PlaybackObservationServiceTests::closingWithoutDurationReportsOnlyThat() {
+    Recorder recorder;
+    PlaybackObservationService service(RecognitionPolicy(), recorder.callbacks());
+    service.start(movieSession(std::nullopt), movie());
+    playFrom(service, 0, 180);
+
+    service.stop(session().id, StopReason::Closed);
+
+    QVERIFY(recorder.completedEpisodes.isEmpty());
+    QCOMPARE(recorder.durationUnknown, 1);
+    QVERIFY(recorder.incomplete.isEmpty());
 }
 
 QTEST_MAIN(PlaybackObservationServiceTests)

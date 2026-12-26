@@ -60,6 +60,7 @@ public:
     /// Stops every plugin (IPC, polling, timers) and ignores late events. Safe to call twice.
     void stop();
     void setPolicy(const RecognitionPolicy &policy);
+    [[nodiscard]] const RecognitionPolicy &policy() const { return observation_->policy(); }
     [[nodiscard]] bool isRunning() const { return running_; }
     [[nodiscard]] const ActiveSessionRegistry &activeSessions() const { return activeSessions_; }
     [[nodiscard]] ActiveSessionRegistry &activeSessions() { return activeSessions_; }

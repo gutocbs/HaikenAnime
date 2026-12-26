@@ -66,6 +66,10 @@ private slots:
     void specialsOfTheSameSeriesHaveDifferentKeys();
     void correctionRequiresAnEpisodeNumber();
     void specialWatchedIsAnOutcomeWithAStableName();
+    void completionPercentsMustBeWithinRange();
+    void completionDependsOnPercentAndPosition_data();
+    void completionDependsOnPercentAndPosition();
+    void onlyAnUnidentifiedMovieUsesTheSingleEpisodePercent();
 };
 
 void RecognitionDomainTests::policyDefaultsToThreeMinutes() {
@@ -401,6 +405,68 @@ void RecognitionDomainTests::specialWatchedIsAnOutcomeWithAStableName() {
     QCOMPARE(ToString(RecognitionStatus::SpecialWatched), QStringLiteral("special-watched"));
     QCOMPARE(RecognitionStatusFromString(QStringLiteral("special-watched")),
              std::optional<RecognitionStatus>(RecognitionStatus::SpecialWatched));
+}
+
+void RecognitionDomainTests::completionPercentsMustBeWithinRange() {
+    QVERIFY(RecognitionPolicy::create(180, 0.8, {.singleEpisode = 0, .episode = 100}).has_value());
+    QVERIFY(!RecognitionPolicy::create(180, 0.8, {.singleEpisode = 101}).has_value());
+    QVERIFY(!RecognitionPolicy::create(180, 0.8, {.episode = -1}).has_value());
+}
+
+void RecognitionDomainTests::completionDependsOnPercentAndPosition_data() {
+    QTest::addColumn<bool>("movie");
+    QTest::addColumn<int>("percent");
+    QTest::addColumn<int>("minimum");
+    QTest::addColumn<int>("playback");
+    QTest::addColumn<int>("position");
+    QTest::addColumn<int>("duration");
+    QTest::addColumn<CompletionCheck>("expected");
+
+    QTest::newRow("80% just before") << true << 80 << 180 << 180 << 4799 << 6000 << CompletionCheck::NotReached;
+    QTest::newRow("80% reached") << true << 80 << 180 << 180 << 4800 << 6000 << CompletionCheck::Reached;
+    QTest::newRow("minimum time missing") << true << 80 << 180 << 179 << 6000 << 6000 << CompletionCheck::NotReached;
+    QTest::newRow("100% just before") << true << 100 << 180 << 180 << 5909 << 6000 << CompletionCheck::NotReached;
+    QTest::newRow("100% with slack") << true << 100 << 180 << 180 << 5910 << 6000 << CompletionCheck::Reached;
+    QTest::newRow("short before slack") << true << 100 << 60 << 60 << 152 << 170 << CompletionCheck::NotReached;
+    QTest::newRow("short with slack") << true << 100 << 60 << 60 << 153 << 170 << CompletionCheck::Reached;
+    QTest::newRow("episode 0%") << false << 0 << 180 << 180 << 180 << 1420 << CompletionCheck::Reached;
+    QTest::newRow("episode 0% no duration") << false << 0 << 180 << 180 << 180 << 0 << CompletionCheck::Reached;
+    QTest::newRow("episode 70% before") << false << 70 << 180 << 993 << 993 << 1420 << CompletionCheck::NotReached;
+    QTest::newRow("episode 70% reached") << false << 70 << 180 << 994 << 994 << 1420 << CompletionCheck::Reached;
+    QTest::newRow("zero duration") << true << 80 << 180 << 180 << 4800 << 0 << CompletionCheck::DurationUnknown;
+    QTest::newRow("negative duration") << true << 80 << 180 << 180 << 4800 << -1 << CompletionCheck::DurationUnknown;
+}
+
+void RecognitionDomainTests::completionDependsOnPercentAndPosition() {
+    QFETCH(bool, movie);
+    QFETCH(int, percent);
+    QFETCH(int, minimum);
+    QFETCH(int, playback);
+    QFETCH(int, position);
+    QFETCH(int, duration);
+    QFETCH(CompletionCheck, expected);
+    // The other percentage is the opposite extreme, so reading the wrong one fails.
+    const int other = percent == 0 ? 100 : 0;
+    const auto policy = RecognitionPolicy::create(minimum, 0.8, {.singleEpisode = movie ? percent : other,
+                                                                 .episode = movie ? other : percent}).value();
+    const auto item = EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .mediaId = 21, .episode = 1,
+                                                .isSingleEpisode = movie, .confidence = 1.0}).value();
+
+    QCOMPARE(policy.checkCompletion(item, std::chrono::seconds(playback), std::chrono::seconds(position), duration),
+             expected);
+}
+
+void RecognitionDomainTests::onlyAnUnidentifiedMovieUsesTheSingleEpisodePercent() {
+    const RecognitionPolicy policy;
+    const auto check = [&policy](const bool isMovie, const std::optional<int> mediaId) {
+        const auto item = EpisodeCandidate::create({.title = QStringLiteral("Film"), .mediaId = mediaId,
+                                                    .isMovie = isMovie, .confidence = 1.0}).value();
+        return policy.checkCompletion(item, std::chrono::seconds(180), std::chrono::seconds(180), std::nullopt);
+    };
+
+    QCOMPARE(check(true, std::nullopt), CompletionCheck::DurationUnknown);
+    QCOMPARE(check(false, std::nullopt), CompletionCheck::Reached);
+    QCOMPARE(check(false, 21), CompletionCheck::Reached);
 }
 
 QTEST_MAIN(RecognitionDomainTests)

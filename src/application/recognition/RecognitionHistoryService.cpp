@@ -4,6 +4,7 @@
 
 namespace {
 const auto ProgressWriteFailed = QStringLiteral("progress-write-failed");
+const auto DurationUnknown = QStringLiteral("duration-unknown");
 // Records of one media still awaiting AniList are few (one per unsynced episode); the cap only bounds a query.
 constexpr int AwaitingSyncLimit = 500;
 }
@@ -61,6 +62,18 @@ std::optional<RecognitionRecord> RecognitionHistoryService::record(const Playbac
     }
     if (!repository_.update(record, error)) return std::nullopt;
     return record;
+}
+
+bool RecognitionHistoryService::recordDurationUnknown(const PlaybackSession &session,
+                                                      const EpisodeCandidate &candidate, QString &error) {
+    error.clear();
+    auto record = RecognitionRecord::create(session, candidate, now());
+    QList<RecognitionRecord> existing;
+    if (!repository_.find({.deduplicationKey = record.deduplicationKey(), .limit = 1}, existing, error)) return false;
+    if (!existing.isEmpty()) return true;
+    record.transitionTo(RecognitionStatus::Incomplete, now());
+    record.setDiagnostic(DurationUnknown);
+    return repository_.insert(record, error);
 }
 
 std::optional<RecognitionRecord> RecognitionHistoryService::recordManualProgress(const Media &previous,

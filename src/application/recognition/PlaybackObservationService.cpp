@@ -41,11 +41,17 @@ void PlaybackObservationService::update(const PlaybackSessionId &sessionId, cons
     }
     if (observedAt > found->lastObservedAt) found->lastObservedAt = observedAt;
     found->state = snapshot.state;
+    found->position = snapshot.position;
 
-    if (!found->completed && policy_.hasReachedThreshold(found->accumulated)) {
+    if (!found->completed && check(*found) == CompletionCheck::Reached) {
         found->completed = true;
         if (callbacks_.completed) callbacks_.completed(found->session, found->candidate);
     }
+}
+
+void PlaybackObservationService::updateDetails(const PlaybackSessionId &sessionId, const EpisodeDetails &details) {
+    const auto found = observations_.find(sessionId.key());
+    if (found != observations_.end()) found->session.details = details;
 }
 
 void PlaybackObservationService::stop(const PlaybackSessionId &sessionId, const StopReason reason) {
@@ -65,12 +71,23 @@ QDateTime PlaybackObservationService::now() const {
     return clock_ ? clock_() : QDateTime::currentDateTimeUtc();
 }
 
+CompletionCheck PlaybackObservationService::check(const Observation &observation) const {
+    return policy_.checkCompletion(observation.candidate, observation.accumulated, observation.position,
+                                   observation.session.details.durationSeconds);
+}
+
 void PlaybackObservationService::finish(const QString &key, const StopReason reason) {
     const auto found = observations_.find(key);
     if (found == observations_.end()) return;
     const auto observation = *found;
     observations_.erase(found);
-    if (!observation.completed && callbacks_.incomplete) {
+    if (observation.completed) return;
+    // The player reached the natural end of the video, whatever its duration is.
+    if (reason == StopReason::Ended && policy_.hasReachedThreshold(observation.accumulated)) {
+        if (callbacks_.completed) callbacks_.completed(observation.session, observation.candidate);
+    } else if (check(observation) == CompletionCheck::DurationUnknown) {
+        if (callbacks_.durationUnknown) callbacks_.durationUnknown(observation.session, observation.candidate);
+    } else if (callbacks_.incomplete) {
         callbacks_.incomplete(observation.session, observation.candidate, reason);
     }
 }

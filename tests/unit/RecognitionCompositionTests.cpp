@@ -89,6 +89,8 @@ private slots:
     void savedSessionResumesOnStartup();
     void crunchyrollFailureKeepsMpvAndPlexRunning();
     void destructionWithPendingLoginIsClean();
+    void completionPercentsAreConfigurableFromZeroToOneHundred();
+    void savedCompletionPercentsChangeThePolicyInUse();
 
 private:
     RecognitionCompositionDependencies dependencies(QSqlDatabase connection);
@@ -341,6 +343,44 @@ void RecognitionCompositionTests::destructionWithPendingLoginIsClean() {
     context.reset();
 
     QVERIFY(context == nullptr);
+}
+
+void RecognitionCompositionTests::completionPercentsAreConfigurableFromZeroToOneHundred() {
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+    const auto schemas = context->settings->schemas();
+    const auto recognition = std::find_if(schemas.cbegin(), schemas.cend(), [](const PluginSettingsSchema &schema) {
+        return schema.pluginId == QStringLiteral("recognition");
+    });
+    QVERIFY(recognition != schemas.cend());
+    const auto fields = recognition->fields;
+    const auto fieldOf = [&fields](const QString &key) {
+        return *std::find_if(fields.cbegin(), fields.cend(), [&key](const auto &field) { return field.key == key; });
+    };
+    const QHash<QString, int> defaults{{QStringLiteral("singleEpisodeCompletionPercent"), 80},
+                                       {QStringLiteral("episodeCompletionPercent"), 0}};
+
+    QCOMPARE(fields.size(), 3);
+    for (auto entry = defaults.cbegin(); entry != defaults.cend(); ++entry) {
+        const auto field = fieldOf(entry.key());
+        QCOMPARE(field.defaultValue.toInt(), entry.value());
+        QCOMPARE(field.minimum, std::optional<double>(0));
+        QCOMPARE(field.maximum, std::optional<double>(100));
+    }
+}
+
+void RecognitionCompositionTests::savedCompletionPercentsChangeThePolicyInUse() {
+    const auto context = createRecognitionContext(dependencies(database->connection()));
+    QString error;
+    QVERIFY(context->settings->setValue(QStringLiteral("recognition"), QStringLiteral("singleEpisodeCompletionPercent"),
+                                        100, error));
+    QVERIFY(context->settings->setValue(QStringLiteral("recognition"), QStringLiteral("episodeCompletionPercent"), 70,
+                                        error));
+    QVERIFY2(context->settings->save(QStringLiteral("recognition"), error), qPrintable(error));
+
+    applyRecognitionSettings(*context);
+
+    QCOMPARE(context->recognition->policy().completionPercents().singleEpisode, 100);
+    QCOMPARE(context->recognition->policy().completionPercents().episode, 70);
 }
 
 QTEST_MAIN(RecognitionCompositionTests)

@@ -95,9 +95,16 @@ EpisodeRecognitionService::EpisodeRecognitionService(PluginRegistry &registry, I
       diagnostics_(std::move(diagnostics)) {
     observation_ = std::make_unique<PlaybackObservationService>(
         policy, ObservationCallbacks{
-                    // A session closed before the threshold is not recorded: nothing was watched.
+                    // A session closed before it counts as watched is not recorded.
                     .completed = [this](const PlaybackSession &session, const EpisodeCandidate &candidate) {
                         complete(session, candidate);
+                    },
+                    .durationUnknown = [this](const PlaybackSession &session, const EpisodeCandidate &candidate) {
+                        QString error;
+                        if (!history_.recordDurationUnknown(session, candidate, error)) {
+                            report(QStringLiteral("Recognition history could not be saved for %1: %2")
+                                       .arg(session.id.key(), error));
+                        }
                     }});
     decisions_.setPolicy(policy);
 }
@@ -158,5 +165,7 @@ void EpisodeRecognitionService::report(const QString &message) const {
 
 void EpisodeRecognitionService::onSessionDetailsChanged(const PlaybackSessionId &sessionId,
                                                         const EpisodeDetails &details) {
-    if (running_) activeSessions_.updateDetails(sessionId, details);
+    if (!running_) return;
+    observation_->updateDetails(sessionId, details);
+    activeSessions_.updateDetails(sessionId, details);
 }
