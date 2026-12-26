@@ -1,5 +1,7 @@
 # Crunchyroll Playback Plugin Implementation Plan
 
+> **Superseded:** do not execute. See `docs/superpowers/specs/2026-12-25-crunchyroll-rs-plugin-design.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add an incorporated Crunchyroll playback plugin that observes one selected profile while HaikenAnime runs and feeds episodes, movies, and specials into the generic recognition pipeline.

@@ -1,7 +1,7 @@
 # Crunchyroll Playback Plugin Design
 
 **Date:** 2026-12-21
-**Status:** Approved in conversation; awaiting written-spec review
+**Status:** Superseded by `2026-12-25-crunchyroll-rs-plugin-design.md`
 
 ## 1. Purpose
 
