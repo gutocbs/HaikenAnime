@@ -48,7 +48,7 @@ PluginSettingsSchema CrunchyrollPlugin::settingsSchema() const {
                         .type = PluginSettingType::Boolean,
                         .label = tr("Recognize episodes watched on Crunchyroll"),
                         .description = tr("Observes the connected profile while HaikenAnime is open."),
-                        .defaultValue = false},
+                        .defaultValue = true},
                        {.key = QStringLiteral("pollSeconds"),
                         .type = PluginSettingType::Number,
                         .label = tr("Polling interval (seconds)"),

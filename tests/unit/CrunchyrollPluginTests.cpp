@@ -127,7 +127,7 @@ void CrunchyrollPluginTests::declaresItsSettings() {
     QCOMPARE(fixture.plugin.capabilities(), PluginCapability::AccountConnection | PluginCapability::ConnectionTest);
     QCOMPARE(schema.pluginId, fixture.plugin.id());
     QCOMPARE(schema.fields.size(), 2);
-    QCOMPARE(schema.field("enabled")->defaultValue, QVariant(false));
+    QCOMPARE(schema.field("enabled")->defaultValue, QVariant(true));
     QCOMPARE(schema.field("pollSeconds")->defaultValue, QVariant(30));
     QCOMPARE(schema.field("pollSeconds")->minimum, 15.0);
     QCOMPARE(schema.field("pollSeconds")->maximum, 60.0);

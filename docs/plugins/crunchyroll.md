@@ -46,7 +46,7 @@
 
 | Campo | Tipo | Padrão | Uso |
 | --- | --- | --- | --- |
-| `enabled` | Boolean | `false` | liga a observação |
+| `enabled` | Boolean | `true` | liga a observação; sem conta conectada, nada é consultado |
 | `pollSeconds` | Number (15–60) | 30 | intervalo de consulta |
 
 "Testar conexão" lê o histórico uma vez e mostra o perfil, sem alterar a referência nem as sessões.

@@ -83,8 +83,8 @@ private slots:
     void openerLaunchesConfiguredMpvWithIpcWhenEnabled();
     void openerFallsBackWhenMpvCannotStart();
     void stopAndDestructionShutDownCleanly();
-    void crunchyrollIsRegisteredAndDisabledByDefault();
-    void missingBridgeAddsNoWarningWhileDisabled();
+    void crunchyrollIsRegisteredAndEnabledByDefault();
+    void missingBridgeAddsNoWarningWithoutALogin();
     void savedSettingsReachCrunchyroll();
     void savedSessionResumesOnStartup();
     void crunchyrollFailureKeepsMpvAndPlexRunning();
@@ -282,15 +282,15 @@ void RecognitionCompositionTests::EnableCrunchyroll(const int pollSeconds) {
                            .arg(pollSeconds)));
 }
 
-void RecognitionCompositionTests::crunchyrollIsRegisteredAndDisabledByDefault() {
+void RecognitionCompositionTests::crunchyrollIsRegisteredAndEnabledByDefault() {
     const auto context = createRecognitionContext(dependencies(database->connection()));
 
     QVERIFY(context->registry.plugin(QStringLiteral("crunchyroll")) != nullptr);
-    QCOMPARE(context->settings->values(QStringLiteral("crunchyroll")).value(QStringLiteral("enabled")), QVariant(false));
+    QCOMPARE(context->settings->values(QStringLiteral("crunchyroll")).value(QStringLiteral("enabled")), QVariant(true));
     QVERIFY(bridge->requests.isEmpty());
 }
 
-void RecognitionCompositionTests::missingBridgeAddsNoWarningWhileDisabled() {
+void RecognitionCompositionTests::missingBridgeAddsNoWarningWithoutALogin() {
     auto withDefaultBridge = dependencies(database->connection());
     withDefaultBridge.crunchyrollBridge.reset();
     const auto context = createRecognitionContext(std::move(withDefaultBridge));
