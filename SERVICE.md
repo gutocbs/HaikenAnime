@@ -46,7 +46,7 @@ ctest --test-dir build -C Debug --output-on-failure
 # Um teste específico
 ctest --test-dir build -C Debug -R HomeScreenControllerTests --output-on-failure
 
-# Pacote de release (MSVC + Ninja) → dist/
+# Pacote de release com a bridge do Crunchyroll (MSVC + Ninja + Rust com cargo-about) → dist/
 powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 

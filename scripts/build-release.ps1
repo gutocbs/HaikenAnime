@@ -1,7 +1,11 @@
 <#
 .SYNOPSIS
     Clean Release build of HaikenAnime, packaged into a folder containing only the
-    executable and its runtime dependencies.
+    executable, the Crunchyroll bridge and their runtime dependencies.
+
+.DESCRIPTION
+    Requires Rust (https://rustup.rs) and cargo-about (cargo install cargo-about --locked --features cli)
+    for the bridge.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
@@ -20,6 +24,13 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 function Invoke-Checked([string]$File, [string[]]$Arguments) {
     & $File @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$File failed with exit code $LASTEXITCODE" }
+}
+
+# Checked before the old package is deleted: an incomplete package must not look ready.
+foreach ($tool in 'cargo', 'cargo-about') {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+        throw "$tool was not found, and the Crunchyroll bridge needs it. Install Rust (https://rustup.rs) and then run: cargo install cargo-about --locked --features cli"
+    }
 }
 
 # Load the MSVC x64 toolchain unless the shell already has it (e.g. Developer PowerShell). A cl.exe on
@@ -44,12 +55,7 @@ if (Test-Path $OutputDir) { Remove-Item -Recurse -Force $OutputDir }
 New-Item -ItemType Directory -Path $OutputDir | Out-Null
 Copy-Item (Join-Path $BuildDir 'HaikenAnime.exe') $OutputDir
 
-# Optional: without it the application works, and the Crunchyroll plugin reports the missing component.
-if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Get-Command cargo-about -ErrorAction SilentlyContinue)) {
-    & (Join-Path $PSScriptRoot 'build-crunchyroll-bridge.ps1') -OutputDir $OutputDir
-} else {
-    Write-Warning 'Rust or cargo-about was not found: the package will not include the Crunchyroll bridge.'
-}
+& (Join-Path $PSScriptRoot 'build-crunchyroll-bridge.ps1') -OutputDir $OutputDir
 
 # The runtime goes next to both executables. Windows loads DLLs from the executable's folder before
 # PATH, so the build-directory executable no longer picks up another Qt (e.g. MinGW) from PATH.

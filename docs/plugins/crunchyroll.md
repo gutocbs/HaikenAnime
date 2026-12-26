@@ -131,5 +131,5 @@ cargo install cargo-about --locked --features cli
 powershell -ExecutionPolicy Bypass -File scripts/build-crunchyroll-bridge.ps1 -OutputDir cmake-build-debug
 ```
 
-`scripts/build-release.ps1` faz isso sozinho quando encontra o `cargo` e o `cargo-about`. O script gera também
-`crunchyroll-bridge-licenses.html`, com as licenças das bibliotecas incluídas.
+`scripts/build-release.ps1` faz isso sozinho e, sem o `cargo` ou o `cargo-about`, para antes de compilar. O script da
+bridge gera também `crunchyroll-bridge-licenses.html`, com as licenças das bibliotecas incluídas.

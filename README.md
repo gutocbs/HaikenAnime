@@ -74,13 +74,13 @@ The executable is generated in the selected build directory. The exact output pa
 
 ### Release package
 
-To produce a clean Release build packaged with only the executable and its runtime dependencies (Qt, QML, Qt translations, MSVC runtime and DXC), run:
+To produce a clean Release build packaged with only the executable, the Crunchyroll bridge and their runtime dependencies (Qt, QML, Qt translations, MSVC runtime and DXC), run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 
-The script uses the MSVC 2022 kit (`C:/Qt/6.8.3/msvc2022_64`) and Ninja, recreates `cmake-build-release` from scratch, and writes the package to `dist/`. Override the defaults with `-QtDir`, `-Ninja`, `-BuildDir` or `-OutputDir`. When [Rust](https://rustup.rs) and `cargo-about` are installed, the package also includes the optional Crunchyroll bridge; see [`docs/plugins/crunchyroll.md`](docs/plugins/crunchyroll.md).
+The script uses the MSVC 2022 kit (`C:/Qt/6.8.3/msvc2022_64`) and Ninja, recreates `cmake-build-release` from scratch, and writes the package to `dist/`. Override the defaults with `-QtDir`, `-Ninja`, `-BuildDir` or `-OutputDir`. The Crunchyroll bridge requires [Rust](https://rustup.rs) and `cargo-about`; without them the script stops before building. See [`docs/plugins/crunchyroll.md`](docs/plugins/crunchyroll.md).
 
 ## Tests
 
