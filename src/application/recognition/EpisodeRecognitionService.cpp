@@ -4,31 +4,86 @@
 
 #include <utility>
 
-CatalogEpisodeCandidateResolver::CatalogEpisodeCandidateResolver(IMediaReader &reader) : reader_(reader) {}
+CatalogEpisodeCandidateResolver::CatalogEpisodeCandidateResolver(IMediaReader &reader,
+                                                                 std::function<void(const QString &)> log)
+    : reader_(reader), log_(std::move(log)) {}
 
 EpisodeCandidate CatalogEpisodeCandidateResolver::resolve(const EpisodeCandidate &candidate) {
-    if (candidate.mediaId().has_value() || candidate.title().isEmpty()) return candidate;
     if (!catalogLoaded_) {
+        QList<Media> catalog;
         QString error;
         // A failed read is not cached: the next session tries again.
-        if (!reader_.readAll(catalog_, error)) return candidate;
+        if (!reader_.readAll(catalog, error)) return candidate;
+        index_ = LocalMediaCatalogIndex(catalog);
         catalogLoaded_ = true;
     }
+    if (candidate.mediaId()) return associate(candidate, *candidate.mediaId(), candidate.season(), candidate.episode());
+    if (candidate.season() == 0) {
+        // Season 0 numbers the specials of a series, not its episodes.
+        auto special = candidate.data();
+        special.season.reset();
+        special.episode.reset();
+        if (special.specialLabel.isEmpty() && candidate.episode()) {
+            special.specialLabel = QString::number(*candidate.episode());
+        }
+        return resolveUnnumbered(EpisodeCandidate::create(std::move(special)).value_or(candidate));
+    }
+    return candidate.episode() ? resolveNumbered(candidate) : resolveUnnumbered(candidate);
+}
+
+EpisodeCandidate CatalogEpisodeCandidateResolver::resolveNumbered(const EpisodeCandidate &candidate) const {
     // Same title matcher the local library uses, so Plex titles and file names agree.
-    const LocalFileRecognition recognition{.state = LocalRecognitionState::Recognized,
-                                           .extractedTitle = candidate.title(),
-                                           .season = candidate.season(),
-                                           .episode = candidate.episode()};
+    const auto match = LocalMediaResolver().resolve({.state = LocalRecognitionState::Recognized,
+                                                     .extractedTitle = candidate.title(),
+                                                     .season = candidate.season(),
+                                                     .episode = candidate.episode()}, index_);
     // Only an association carries a media id.
-    const auto match = LocalMediaResolver().resolve(recognition, catalog_);
-    if (match.mediaId <= 0) return candidate;
+    if (match.mediaId <= 0) return leaveUnassociated(candidate, match.diagnostic);
+    return associate(candidate, match.mediaId, candidate.season(), candidate.episode());
+}
+
+EpisodeCandidate CatalogEpisodeCandidateResolver::resolveUnnumbered(const EpisodeCandidate &candidate) const {
+    auto titles = candidate.specificTitles();
+    // The label tells it is one of several specials, so the series title cannot mean "the only episode".
+    if (candidate.specialLabel().isEmpty()) titles.append(candidate.title());
+    for (const auto &title : titles) {
+        const auto matches = index_.findSingleEpisodeAnime(LocalMediaCatalogIndex::NormalizeTitle(title));
+        if (matches.size() > 1) {
+            return leaveUnassociated(candidate, QStringLiteral("Multiple single-episode media match the title."));
+        }
+        if (matches.size() == 1) return associate(candidate, matches.first(), std::nullopt, 1);
+    }
+    if (candidate.isMovie()) {
+        return leaveUnassociated(candidate, QStringLiteral("No single-episode media matches the movie title."));
+    }
+    // The matcher only accepts numbered items; the number is not used to choose the series.
+    const auto series = LocalMediaResolver().resolve({.state = LocalRecognitionState::Recognized,
+                                                      .extractedTitle = candidate.title(),
+                                                      .season = candidate.season(),
+                                                      .episode = 1}, index_);
+    if (series.mediaId <= 0) return leaveUnassociated(candidate, series.diagnostic);
+    return associate(candidate, series.mediaId, candidate.season(), std::nullopt);
+}
+
+EpisodeCandidate CatalogEpisodeCandidateResolver::associate(const EpisodeCandidate &candidate, const int mediaId,
+                                                            const std::optional<int> season,
+                                                            const std::optional<int> episode) const {
     auto associated = candidate.data();
-    associated.mediaId = match.mediaId;
+    associated.mediaId = mediaId;
+    associated.season = season;
+    associated.episode = episode;
+    associated.isSingleEpisode = index_.isSingleEpisode(mediaId);
     return EpisodeCandidate::create(std::move(associated)).value_or(candidate);
 }
 
+EpisodeCandidate CatalogEpisodeCandidateResolver::leaveUnassociated(const EpisodeCandidate &candidate,
+                                                                    const QString &reason) const {
+    if (log_) log_(QStringLiteral("'%1' was not associated with the library: %2").arg(candidate.title(), reason));
+    return candidate;
+}
+
 void CatalogEpisodeCandidateResolver::invalidate() {
-    catalog_.clear();
+    index_ = {};
     catalogLoaded_ = false;
 }
 

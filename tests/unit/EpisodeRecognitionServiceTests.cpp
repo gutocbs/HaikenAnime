@@ -130,6 +130,20 @@ Media libraryEntry(const int consumed) {
     media.ListStatus = UserListStatus::Current;
     return media;
 }
+
+Media anime(const int id, const QString &name, const int episodes) {
+    Media media;
+    media.Id = id;
+    media.Name = name;
+    media.Type = MediaType::Anime;
+    media.TotalChapters = episodes;
+    return media;
+}
+
+EpisodeCandidate unnumbered(EpisodeCandidateData data) {
+    data.confidence = 0.9;
+    return EpisodeCandidate::create(std::move(data)).value();
+}
 }
 
 class EpisodeRecognitionServiceTests final : public QObject {
@@ -158,6 +172,17 @@ private slots:
     void catalogResolverRereadsAfterInvalidate();
     void catalogResolverRetriesAfterAReadFailure();
     void seasonZeroEpisodeNeverAdvancesTheSeries();
+    void movieMatchesTheSingleEpisodeMediaWithItsTitle();
+    void movieIsNeverAssociatedWithASeries();
+    void specificTitlesWinInOrderOverTheSeriesTitle();
+    void specialWithoutOwnEntryIsAssociatedWithTheSeriesWithoutNumber();
+    void labelledSpecialNeverBecomesTheOnlyEpisodeByTheSeriesTitle();
+    void twoSingleEpisodeMediaWithTheSameTitleStayUnassociated();
+    void singleEpisodeMangaIsNotAMovie();
+    void seasonZeroBecomesASpecialOfTheSeries();
+    void seasonZeroEpisodeWithItsOwnEntryMatchesIt();
+    void knownMediaReportsWhetherItHasASingleEpisode();
+    void numberedEpisodeOfASingleEpisodeMediaIsFlagged();
 
 private:
     std::unique_ptr<EpisodeRecognitionService> makeService(RecognitionPolicy policy = RecognitionPolicy());
@@ -436,6 +461,133 @@ void EpisodeRecognitionServiceTests::seasonZeroEpisodeNeverAdvancesTheSeries() {
     plex->play(QStringLiteral("srv:12"), special, 200);
 
     QVERIFY(progress.applied.isEmpty());
+}
+
+void EpisodeRecognitionServiceTests::movieMatchesTheSingleEpisodeMediaWithItsTitle() {
+    library.items = {anime(1, QStringLiteral("Your Name"), 12), anime(2, QStringLiteral("Your Name"), 1)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto resolved = catalogResolver.resolve(unnumbered({.title = QStringLiteral("Your Name"), .season = 3,
+                                                              .isMovie = true}));
+
+    QCOMPARE(resolved.mediaId(), std::optional<int>(2));
+    QCOMPARE(resolved.episode(), std::optional<int>(1));
+    QVERIFY(!resolved.season().has_value());
+    QVERIFY(resolved.isSingleEpisode());
+}
+
+void EpisodeRecognitionServiceTests::movieIsNeverAssociatedWithASeries() {
+    library.items = {anime(1, QStringLiteral("Your Name"), 12), anime(2, QStringLiteral("Other"), 0)};
+    QStringList log;
+    CatalogEpisodeCandidateResolver catalogResolver(library, [&log](const QString &line) { log.append(line); });
+
+    QVERIFY(!catalogResolver.resolve(unnumbered({.title = QStringLiteral("Your Name"), .isMovie = true})).mediaId());
+    QVERIFY(!catalogResolver.resolve(unnumbered({.title = QStringLiteral("Other"), .isMovie = true})).mediaId());
+
+    QCOMPARE(log.size(), 2);
+}
+
+void EpisodeRecognitionServiceTests::specificTitlesWinInOrderOverTheSeriesTitle() {
+    library.items = {anime(1, QStringLiteral("Show"), 1), anime(2, QStringLiteral("Episode Title"), 1),
+                     anime(3, QStringLiteral("Season Title"), 1)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto bySeason = catalogResolver.resolve(unnumbered(
+        {.title = QStringLiteral("Show"),
+         .specificTitles = {QStringLiteral("Season Title"), QStringLiteral("Episode Title")}}));
+    const auto byEpisode = catalogResolver.resolve(unnumbered(
+        {.title = QStringLiteral("Show"), .specificTitles = {QStringLiteral("Unknown"), QStringLiteral("Episode Title")}}));
+
+    QCOMPARE(bySeason.mediaId(), std::optional<int>(3));
+    QCOMPARE(byEpisode.mediaId(), std::optional<int>(2));
+}
+
+void EpisodeRecognitionServiceTests::specialWithoutOwnEntryIsAssociatedWithTheSeriesWithoutNumber() {
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto resolved = catalogResolver.resolve(unnumbered({.title = QStringLiteral("One Piece"), .season = 1,
+                                                              .specialLabel = QStringLiteral("13.5"),
+                                                              .specificTitles = {QStringLiteral("Recap")}}));
+
+    QCOMPARE(resolved.mediaId(), std::optional<int>(21));
+    QVERIFY(!resolved.episode().has_value());
+    QCOMPARE(resolved.specialLabel(), QStringLiteral("13.5"));
+    QVERIFY(!resolved.isSingleEpisode());
+}
+
+void EpisodeRecognitionServiceTests::labelledSpecialNeverBecomesTheOnlyEpisodeByTheSeriesTitle() {
+    library.items = {anime(5, QStringLiteral("Show"), 1)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto resolved = catalogResolver.resolve(unnumbered({.title = QStringLiteral("Show"),
+                                                              .specialLabel = QStringLiteral("13.5")}));
+
+    QVERIFY(!resolved.episode().has_value());
+}
+
+void EpisodeRecognitionServiceTests::twoSingleEpisodeMediaWithTheSameTitleStayUnassociated() {
+    library.items = {anime(5, QStringLiteral("Recap"), 1), anime(6, QStringLiteral("Recap"), 1),
+                     anime(7, QStringLiteral("Show"), 12)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto resolved = catalogResolver.resolve(unnumbered({.title = QStringLiteral("Show"),
+                                                              .specificTitles = {QStringLiteral("Recap")}}));
+
+    QVERIFY(!resolved.mediaId().has_value());
+}
+
+void EpisodeRecognitionServiceTests::singleEpisodeMangaIsNotAMovie() {
+    auto manga = anime(5, QStringLiteral("Your Name"), 1);
+    manga.Type = MediaType::Manga;
+    library.items = {manga};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    QVERIFY(!catalogResolver.resolve(unnumbered({.title = QStringLiteral("Your Name"), .isMovie = true})).mediaId());
+}
+
+void EpisodeRecognitionServiceTests::seasonZeroBecomesASpecialOfTheSeries() {
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto resolved = catalogResolver.resolve(
+        EpisodeCandidate::create(QStringLiteral("One Piece"), std::nullopt, 0, 5, 0.9).value());
+
+    QCOMPARE(resolved.mediaId(), std::optional<int>(21));
+    QVERIFY(!resolved.episode().has_value());
+    QCOMPARE(resolved.specialLabel(), QStringLiteral("5"));
+}
+
+void EpisodeRecognitionServiceTests::seasonZeroEpisodeWithItsOwnEntryMatchesIt() {
+    library.items.append(anime(30, QStringLiteral("Film Red"), 1));
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto resolved = catalogResolver.resolve(
+        EpisodeCandidate::create({.title = QStringLiteral("One Piece"), .season = 0, .episode = 5,
+                                  .specificTitles = {QStringLiteral("Film Red")}, .confidence = 0.9}).value());
+
+    QCOMPARE(resolved.mediaId(), std::optional<int>(30));
+    QCOMPARE(resolved.episode(), std::optional<int>(1));
+}
+
+void EpisodeRecognitionServiceTests::knownMediaReportsWhetherItHasASingleEpisode() {
+    library.items = {anime(5, QStringLiteral("Film"), 1), anime(6, QStringLiteral("Show"), 12)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+    const auto known = [](const int mediaId) {
+        return EpisodeCandidate::create({}, mediaId, std::nullopt, 1, 1.0).value();
+    };
+
+    QVERIFY(catalogResolver.resolve(known(5)).isSingleEpisode());
+    QVERIFY(!catalogResolver.resolve(known(6)).isSingleEpisode());
+}
+
+void EpisodeRecognitionServiceTests::numberedEpisodeOfASingleEpisodeMediaIsFlagged() {
+    library.items = {anime(5, QStringLiteral("OVA"), 1)};
+    CatalogEpisodeCandidateResolver catalogResolver(library);
+
+    const auto resolved = catalogResolver.resolve(
+        EpisodeCandidate::create(QStringLiteral("OVA"), std::nullopt, 1, 1, 0.9).value());
+
+    QCOMPARE(resolved.mediaId(), std::optional<int>(5));
+    QVERIFY(resolved.isSingleEpisode());
 }
 
 QTEST_MAIN(EpisodeRecognitionServiceTests)

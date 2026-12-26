@@ -2,7 +2,6 @@
 
 #include <QDir>
 #include <QRegularExpression>
-#include <QSet>
 
 QString LocalMediaCatalogIndex::NormalizeTitle(const QString &value) {
     static const QRegularExpression separatorExpression(
@@ -35,6 +34,7 @@ LocalMediaCatalogIndex::LocalMediaCatalogIndex(const QList<Media> &catalog) {
         // A media with several names mapping to one title is still a single candidate.
         for (const auto &title : mediaTitles) titles_[title].append(media.Id);
         types_.insert(media.Id, media.Type);
+        if (media.TotalChapters == 1) singleEpisodeIds_.insert(media.Id);
         const auto folder = NormalizeFolder(media.LocalPath);
         if (!folder.isEmpty()) {
             auto &ids = folders_[folder];
@@ -54,6 +54,16 @@ QList<int> LocalMediaCatalogIndex::findAnime(const QString &normalizedTitle) con
         return type == MediaType::Manga || type == MediaType::Novel;
     });
     return ids;
+}
+
+QList<int> LocalMediaCatalogIndex::findSingleEpisodeAnime(const QString &normalizedTitle) const {
+    auto ids = findAnime(normalizedTitle);
+    ids.removeIf([this](const int id) { return !isSingleEpisode(id); });
+    return ids;
+}
+
+bool LocalMediaCatalogIndex::isSingleEpisode(const int mediaId) const {
+    return singleEpisodeIds_.contains(mediaId);
 }
 
 QString LocalMediaCatalogIndex::NormalizeFolder(const QString &path) {

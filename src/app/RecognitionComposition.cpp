@@ -100,7 +100,7 @@ std::unique_ptr<RecognitionContext> createRecognitionContext(RecognitionComposit
     // The decision reads the one media fresh from SQLite; only title matching uses a cached catalog.
     ctx.progressReader = std::make_unique<SqliteMediaProgressReader>(dependencies.connection);
     ctx.decisions = std::make_unique<ProgressDecisionService>(*ctx.progressReader, RecognitionPolicy());
-    ctx.resolver = std::make_unique<CatalogEpisodeCandidateResolver>(*dependencies.mediaReader);
+    ctx.resolver = std::make_unique<CatalogEpisodeCandidateResolver>(*dependencies.mediaReader, dependencies.info);
 
     ctx.processLauncher = dependencies.processLauncher ? std::move(dependencies.processLauncher)
                                                        : std::make_unique<QtProcessLauncher>();

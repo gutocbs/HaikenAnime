@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 
+#include "../library/LocalMediaCatalogIndex.h"
 #include "../media/IMediaReader.h"
 #include "ActiveSessionRegistry.h"
 #include "IPlaybackPlugin.h"
@@ -25,16 +26,24 @@ public:
 /// Resolves candidate titles against the local catalog with the library title matcher.
 class CatalogEpisodeCandidateResolver final : public IEpisodeCandidateResolver {
 public:
-    explicit CatalogEpisodeCandidateResolver(IMediaReader &reader);
+    /// `log` receives why an item was not associated.
+    explicit CatalogEpisodeCandidateResolver(IMediaReader &reader, std::function<void(const QString &)> log = {});
 
     [[nodiscard]] EpisodeCandidate resolve(const EpisodeCandidate &candidate) override;
     /// Drops the cached catalog; the next resolve reads the library again (call after the library changes).
     void invalidate();
 
 private:
+    [[nodiscard]] EpisodeCandidate resolveNumbered(const EpisodeCandidate &candidate) const;
+    [[nodiscard]] EpisodeCandidate resolveUnnumbered(const EpisodeCandidate &candidate) const;
+    [[nodiscard]] EpisodeCandidate associate(const EpisodeCandidate &candidate, int mediaId,
+                                             std::optional<int> season, std::optional<int> episode) const;
+    [[nodiscard]] EpisodeCandidate leaveUnassociated(const EpisodeCandidate &candidate, const QString &reason) const;
+
     IMediaReader &reader_;
+    std::function<void(const QString &)> log_;
     // Reading the whole library costs ~0.35 s; titles only need it again when the library changes.
-    QList<Media> catalog_;
+    LocalMediaCatalogIndex index_;
     bool catalogLoaded_ = false;
 };
 

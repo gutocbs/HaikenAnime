@@ -5,6 +5,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QSet>
 #include <QString>
 
 // Maps a normalized title to the ids of the catalog media that carry it (Name, EnglishName,
@@ -31,7 +32,13 @@ public:
     // Ids among find() results that can be an anime: manga and novels share titles with their adaptations.
     QList<int> findAnime(const QString &normalizedTitle) const;
 
+    // Same, only among anime with exactly one episode (movies, OVAs and specials with their own entry).
+    QList<int> findSingleEpisodeAnime(const QString &normalizedTitle) const;
+    // False when the total is unknown.
+    bool isSingleEpisode(int mediaId) const;
+
 private:
+    QSet<int> singleEpisodeIds_;
     QHash<int, MediaType> types_;
     QHash<QString, QList<int>> titles_;
     QHash<QString, QList<int>> folders_;
