@@ -70,6 +70,8 @@ private slots:
     void qmlCoverLoadFailureWarnsAndIsForwardedOnce();
     void sessionsCarryCardData();
     void fallsBackToIdsWithoutDisplayNames();
+    void showsTheNameOfThePlugin();
+    void unknownPluginAppearsAsRecorded();
     void exposesPausedStateFromThePlayer();
     void stateAndDetailChangesDoNotRereadTheLibrary();
     void unknownMediaIsNotRereadOnEveryRefresh();
@@ -107,6 +109,7 @@ void NowWatchingControllerTests::associatedSessionShowsAnimeFromDatabase() {
     controller.SetCoverSource([](const int mediaId) {
         return mediaId == 21 ? QStringLiteral("file:///cache/21.jpg") : QString();
     });
+    controller.SetPluginNames([](const QString &) { return QStringLiteral("Plex"); });
 
     controller.Refresh();
 
@@ -302,6 +305,7 @@ void NowWatchingControllerTests::sessionsCarryCardData() {
     registry.start(session(QStringLiteral("a"), Start), candidate(21));
     NowWatchingController controller(registry, library);
     controller.SetCoverSource([](int) { return QStringLiteral("file:///cache/21.jpg"); });
+    controller.SetPluginNames([](const QString &) { return QStringLiteral("Plex"); });
 
     controller.Refresh();
 
@@ -470,6 +474,29 @@ void NowWatchingControllerTests::cardsTellMoviesSpecialsAndSingleEpisodesApart()
     QVERIFY(card(QStringLiteral("c")).value(QStringLiteral("movie")).toBool());
     QVERIFY(!card(QStringLiteral("d")).value(QStringLiteral("singleEpisode")).toBool());
     QVERIFY(!card(QStringLiteral("d")).value(QStringLiteral("movie")).toBool());
+}
+
+void NowWatchingControllerTests::showsTheNameOfThePlugin() {
+    registry.start(session(QStringLiteral("a"), Start, QStringLiteral("crunchyroll")), candidate(21));
+    NowWatchingController controller(registry, library);
+    controller.SetPluginNames([](const QString &id) {
+        return id == QStringLiteral("crunchyroll") ? QStringLiteral("Crunchyroll") : id;
+    });
+
+    controller.Refresh();
+
+    QCOMPARE(controller.current().value(QStringLiteral("source")).toString(), QStringLiteral("Crunchyroll"));
+    const auto label = controller.sessions().first().toMap().value(QStringLiteral("label")).toString();
+    QVERIFY2(label.endsWith(QStringLiteral("Crunchyroll")), qPrintable(label));
+}
+
+void NowWatchingControllerTests::unknownPluginAppearsAsRecorded() {
+    registry.start(session(QStringLiteral("a"), Start, QStringLiteral("retired")), candidate(21));
+    NowWatchingController controller(registry, library);
+
+    controller.Refresh();
+
+    QCOMPARE(controller.current().value(QStringLiteral("source")).toString(), QStringLiteral("retired"));
 }
 
 QTEST_MAIN(NowWatchingControllerTests)

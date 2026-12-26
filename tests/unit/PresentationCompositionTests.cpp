@@ -180,6 +180,7 @@ void PresentationCompositionTests::nowWatchingShowsTheCoverOfAMediaHiddenByTheHo
     context.recognition->recognition->activeSessions().start(
         {.id = *sessionId, .startedAt = QDateTime::currentDateTimeUtc()}, *candidate);
     presentation->nowWatching->Refresh();
+    QCOMPARE(presentation->nowWatching->current().value(QStringLiteral("source")).toString(), QStringLiteral("Crunchyroll"));
 
     emit context.coverCoordinator->CoverAvailable(8, QStringLiteral("C:/covers/grand-blue.jpg"));
 

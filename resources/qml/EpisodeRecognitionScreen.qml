@@ -46,8 +46,8 @@ ColumnLayout {
     }
 
     // Manual edits (Home and seasonal catalog) are recorded with the "manual" source.
-    function pluginLabel(pluginId) {
-        return pluginId === "manual" ? qsTr("Manual") : pluginId
+    function pluginLabel(row) {
+        return row.pluginId === "manual" ? qsTr("Manual") : row.pluginName
     }
 
     function syncErrorLabel(key) {
@@ -125,6 +125,7 @@ ColumnLayout {
             required property string diagnostic
             required property string statusKey
             required property string pluginId
+            required property string pluginName
             required property string syncState
             required property string syncError
             required property string updatedAt
@@ -155,7 +156,7 @@ ColumnLayout {
                     }
                     Label {
                         text: recognitionScreen.statusLabel(row.statusKey, row.diagnostic) + " · "
-                              + recognitionScreen.pluginLabel(row.pluginId) + " · " + row.updatedAt
+                              + recognitionScreen.pluginLabel(row) + " · " + row.updatedAt
                         color: theme.muted
                         font.pixelSize: 11
                     }

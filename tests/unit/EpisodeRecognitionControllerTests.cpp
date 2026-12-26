@@ -94,6 +94,7 @@ private slots:
     void removeDeletesRowFromTheList();
     void removeUnknownRecordShowsError();
     void rowsTellSpecialsAndSingleEpisodesApart();
+    void rowsShowTheNameOfThePlugin();
 
 private:
     void addUncertain(const QString &key, int episode);
@@ -218,6 +219,21 @@ void EpisodeRecognitionControllerTests::rowsTellSpecialsAndSingleEpisodesApart()
     QCOMPARE(value(0, RecognitionListModel::SingleEpisodeRole).toBool(), false);
     QCOMPARE(value(1, RecognitionListModel::EpisodeRole).toInt(), 1);
     QCOMPARE(value(1, RecognitionListModel::SingleEpisodeRole).toBool(), true);
+}
+
+void EpisodeRecognitionControllerTests::rowsShowTheNameOfThePlugin() {
+    addUncertain(QStringLiteral("a"), 2);
+    EpisodeRecognitionController controller(*history, library);
+    controller.Reload();
+    auto &model = controller.model();
+    // Without a known name the row shows the id as recorded.
+    QCOMPARE(model.data(model.index(0), RecognitionListModel::PluginNameRole).toString(), QStringLiteral("plex"));
+
+    controller.SetPluginNames([](const QString &id) { return QStringLiteral("Name of ") + id; });
+
+    QCOMPARE(model.data(model.index(0), RecognitionListModel::PluginNameRole).toString(), QStringLiteral("Name of plex"));
+    QCOMPARE(model.data(model.index(0), RecognitionListModel::PluginRole).toString(), QStringLiteral("plex"));
+    QVERIFY(model.roleNames().values().contains("pluginName"));
 }
 
 QTEST_MAIN(EpisodeRecognitionControllerTests)

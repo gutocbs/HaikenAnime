@@ -35,6 +35,8 @@ public:
     void ConfigurePreferredTitle(const QString &key);
     /// Cached local cover per media id; remote cover URLs are never handed to QML.
     void SetCoverSource(std::function<QString(int mediaId)> coverSource);
+    /// Name shown for a plugin id; ids are shown as they are until this is set.
+    void SetPluginNames(std::function<QString(const QString &pluginId)> names);
     Q_INVOKABLE void SelectSession(const QString &key);
     /// Reports that QML could not decode or open the cached cover selected for this media.
     Q_INVOKABLE void ReportCoverLoadFailure(int mediaId);
@@ -49,6 +51,7 @@ signals:
     void coverLoadFailed(int mediaId);
 
 private:
+    [[nodiscard]] QString PluginName(const QString &pluginId) const;
     [[nodiscard]] QVariantMap buildCurrent(const ActiveSession &session, const QHash<int, Media> &library);
     void scheduleRefresh();
     void loadLibraryIfNeeded(const QList<ActiveSession> &active);
@@ -58,6 +61,7 @@ private:
     std::function<void(const QString &)> warning_;
     QString preferredTitleKey_;
     std::function<QString(int)> coverSource_;
+    std::function<QString(const QString &)> pluginNames_;
     QVariantList sessions_;
     QString selectedKey_;
     QVariantMap current_;

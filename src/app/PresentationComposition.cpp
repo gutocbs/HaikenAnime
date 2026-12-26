@@ -277,6 +277,9 @@ std::unique_ptr<PresentationContext> CreatePresentationContext(ApplicationContex
         nowWatchingController = std::make_unique<NowWatchingController>(
             recognition.recognition->activeSessions(), *context.mediaRepository,
             LogSink(context.logger.get(), LogCategory::Application, LogLevel::Warning));
+        const auto pluginName = [&registry = recognition.registry](const QString &id) { return registry.DisplayName(id); };
+        recognitionController->SetPluginNames(pluginName);
+        nowWatchingController->SetPluginNames(pluginName);
         nowWatchingController->ConfigurePreferredTitle(context.userPreferences.preferredTitleKey);
         QObject::connect(nowWatchingController.get(), &NowWatchingController::coverRequested,
                          &homeController, &HomeScreenController::RequestCover, Qt::QueuedConnection);

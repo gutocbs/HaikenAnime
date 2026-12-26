@@ -1,5 +1,7 @@
 #include "RecognitionListModel.h"
 
+#include <utility>
+
 RecognitionListModel::RecognitionListModel(QObject *parent) : QAbstractListModel(parent) {}
 
 int RecognitionListModel::rowCount(const QModelIndex &parent) const {
@@ -21,6 +23,10 @@ QVariant RecognitionListModel::data(const QModelIndex &index, const int role) co
     case EpisodeRole: return candidate.episode() ? QVariant(*candidate.episode()) : QVariant();
     case StatusRole: return ToString(record.status());
     case PluginRole: return record.sessionId().pluginId();
+    case PluginNameRole: {
+        const auto id = record.sessionId().pluginId();
+        return pluginNames_ ? pluginNames_(id) : id;
+    }
     case UserRole: return record.userId();
     case DeviceRole: return record.deviceId();
     case DiagnosticRole: return record.diagnostic();
@@ -42,7 +48,13 @@ QHash<int, QByteArray> RecognitionListModel::roleNames() const {
             {PluginRole, "pluginId"},       {UserRole, "userId"},          {DeviceRole, "deviceId"},
             {DiagnosticRole, "diagnostic"}, {SyncStateRole, "syncState"},  {SyncErrorRole, "syncError"},
             {UpdatedAtRole, "updatedAt"},   {CorrectableRole, "correctable"}, {CorrectedRole, "corrected"},
-            {SpecialLabelRole, "specialLabel"}, {SingleEpisodeRole, "singleEpisode"}};
+            {SpecialLabelRole, "specialLabel"}, {SingleEpisodeRole, "singleEpisode"},
+            {PluginNameRole, "pluginName"}};
+}
+
+void RecognitionListModel::SetPluginNames(std::function<QString(const QString &)> names) {
+    pluginNames_ = std::move(names);
+    if (!records_.isEmpty()) emit dataChanged(index(0), index(static_cast<int>(records_.size()) - 1), {PluginNameRole});
 }
 
 void RecognitionListModel::SetRecords(const QList<RecognitionRecord> &records, const QHash<int, QString> &mediaTitles,

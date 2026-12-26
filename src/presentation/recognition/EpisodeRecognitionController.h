@@ -26,6 +26,9 @@ public:
     [[nodiscard]] bool hasMore() const { return hasMore_; }
     [[nodiscard]] QString errorMessage() const { return errorMessage_; }
 
+    /// Name shown for a plugin id; ids are shown as they are until this is set.
+    void SetPluginNames(std::function<QString(const QString &pluginId)> names) { model_.SetPluginNames(std::move(names)); }
+
     Q_INVOKABLE void Reload();
     Q_INVOKABLE void LoadMore();
     /// Deletes the record from the local history (and its unsent AniList progress change).

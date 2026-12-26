@@ -21,10 +21,6 @@ QString ListStatusKey(const UserListStatus status) {
     return {};
 }
 
-QString SourceName(const QString &pluginId) {
-    return pluginId == QStringLiteral("plex") ? QStringLiteral("Plex") : pluginId;
-}
-
 void InsertText(QVariantMap &map, const QString &key, const QString &value) {
     if (!value.trimmed().isEmpty()) map.insert(key, value);
 }
@@ -55,6 +51,15 @@ void NowWatchingController::ConfigurePreferredTitle(const QString &key) {
 void NowWatchingController::SetCoverSource(std::function<QString(int)> coverSource) {
     coverSource_ = std::move(coverSource);
     Refresh();
+}
+
+void NowWatchingController::SetPluginNames(std::function<QString(const QString &)> names) {
+    pluginNames_ = std::move(names);
+    Refresh();
+}
+
+QString NowWatchingController::PluginName(const QString &pluginId) const {
+    return pluginNames_ ? pluginNames_(pluginId) : pluginId;
 }
 
 void NowWatchingController::SelectSession(const QString &key) {
@@ -143,7 +148,7 @@ void NowWatchingController::Refresh() {
         const auto title = card.value(QStringLiteral("animeTitle"), card.value(QStringLiteral("sourceTitle"))).toString();
         card.insert(QStringLiteral("key"), key);
         card.insert(QStringLiteral("label"), QStringLiteral("%1 · %2 · %3").arg(title, card.value(QStringLiteral("user")).toString(),
-                                                                                SourceName(entry.session.id.pluginId())));
+                                                                                PluginName(entry.session.id.pluginId())));
         card.insert(QStringLiteral("selected"), key == selectedKey_);
         if (key == selectedKey_) current_ = card;
         sessions_.append(card);
@@ -199,7 +204,7 @@ QVariantMap NowWatchingController::buildCurrent(const ActiveSession &entry, cons
     if (details.airDate && details.airDate->isValid()) {
         card.insert(QStringLiteral("airDate"), details.airDate->toString(QStringLiteral("dd/MM/yyyy")));
     }
-    card.insert(QStringLiteral("source"), SourceName(entry.session.id.pluginId()));
+    card.insert(QStringLiteral("source"), PluginName(entry.session.id.pluginId()));
     // Reported by the player; the card stays active while paused.
     card.insert(QStringLiteral("paused"), entry.state == PlaybackState::Paused);
     // Names the player reported win; ids are only shown when no name exists.

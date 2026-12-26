@@ -269,8 +269,8 @@ void QmlScreensLoadTests::nowWatchingDescribesMoviesAndSpecials() {
 
 void QmlScreensLoadTests::historyDescribesMoviesAndSpecials() {
     const auto record = [](const QString &key, const EpisodeCandidateData &data, const RecognitionStatus status,
-                           const QString &diagnostic = {}) {
-        auto value = RecognitionRecord::create({.id = PlaybackSessionId::create(QStringLiteral("plex"), key).value()},
+                           const QString &diagnostic = {}, const QString &plugin = QStringLiteral("plex")) {
+        auto value = RecognitionRecord::create({.id = PlaybackSessionId::create(plugin, key).value()},
                                                EpisodeCandidate::create(data).value(), QDateTime::currentDateTimeUtc());
         value.transitionTo(status, QDateTime::currentDateTimeUtc());
         value.setDiagnostic(diagnostic);
@@ -279,10 +279,11 @@ void QmlScreensLoadTests::historyDescribesMoviesAndSpecials() {
     RecognitionListModel model;
     model.SetRecords({record("a", {.title = "Film", .mediaId = 1, .episode = 1}, RecognitionStatus::MarkedWatched),
                       record("b", {.title = "Show", .mediaId = 2, .specialLabel = "13.5"}, RecognitionStatus::SpecialWatched),
-                      record("c", {.title = "Show", .mediaId = 2}, RecognitionStatus::SpecialWatched),
+                      record("c", {.title = "Show", .mediaId = 2}, RecognitionStatus::SpecialWatched, {}, "manual"),
                       record("d", {.title = "Unknown film"}, RecognitionStatus::Incomplete, "duration-unknown"),
                       record("e", {.title = "Show", .mediaId = 2, .season = 1, .episode = 6}, RecognitionStatus::Incomplete)},
                      {{1, QStringLiteral("Film")}, {2, QStringLiteral("Show")}}, {1});
+    model.SetPluginNames([](const QString &id) { return id == QStringLiteral("plex") ? QStringLiteral("Plex") : id; });
     HistoryController controller(model);
     QQmlEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("recognitionController"), &controller);
@@ -299,6 +300,8 @@ void QmlScreensLoadTests::historyDescribesMoviesAndSpecials() {
     QCOMPARE(all.count(QStringLiteral("Assistido, sem alterar o progresso · ")), 2);
     QCOMPARE(all.count(QStringLiteral("Duração desconhecida; progresso não alterado · ")), 1);
     QCOMPARE(all.count(QStringLiteral("Encerrado antes do tempo mínimo · ")), 1);
+    QCOMPARE(all.count(QStringLiteral(" · Plex · ")), 4);
+    QCOMPARE(all.count(QStringLiteral(" · Manual · ")), 1);
 }
 
 void QmlScreensLoadTests::percentFieldAcceptsZeroToOneHundred() {

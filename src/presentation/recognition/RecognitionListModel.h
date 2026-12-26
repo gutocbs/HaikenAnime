@@ -6,6 +6,8 @@
 #include <QList>
 #include <QSet>
 
+#include <functional>
+
 #include "../../domain/recognition/RecognitionRecord.h"
 
 /// Recognition history rows for QML. Titles of library media are resolved by the controller.
@@ -21,6 +23,7 @@ public:
         EpisodeRole,
         StatusRole,
         PluginRole,
+        PluginNameRole,
         UserRole,
         DeviceRole,
         DiagnosticRole,
@@ -44,12 +47,15 @@ public:
                     const QSet<int> &singleEpisodeMediaIds);
     void AppendRecords(const QList<RecognitionRecord> &records, const QHash<int, QString> &mediaTitles,
                        const QSet<int> &singleEpisodeMediaIds);
+    /// Name shown for a plugin id; ids are shown as they are until this is set.
+    void SetPluginNames(std::function<QString(const QString &pluginId)> names);
     [[nodiscard]] const QList<RecognitionRecord> &records() const { return records_; }
 
 private:
     QList<RecognitionRecord> records_;
     QHash<int, QString> mediaTitles_;
     QSet<int> singleEpisodeMediaIds_;
+    std::function<QString(const QString &)> pluginNames_;
 };
 
 #endif // HAIKENANIME_RECOGNITIONLISTMODEL_H
