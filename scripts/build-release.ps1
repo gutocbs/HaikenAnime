@@ -44,6 +44,13 @@ if (Test-Path $OutputDir) { Remove-Item -Recurse -Force $OutputDir }
 New-Item -ItemType Directory -Path $OutputDir | Out-Null
 Copy-Item (Join-Path $BuildDir 'HaikenAnime.exe') $OutputDir
 
+# Optional: without it the application works, and the Crunchyroll plugin reports the missing component.
+if (Get-Command cargo -ErrorAction SilentlyContinue) {
+    & (Join-Path $PSScriptRoot 'build-crunchyroll-bridge.ps1') -OutputDir $OutputDir
+} else {
+    Write-Warning 'Rust was not found: the package will not include the Crunchyroll bridge.'
+}
+
 # The runtime goes next to both executables. Windows loads DLLs from the executable's folder before
 # PATH, so the build-directory executable no longer picks up another Qt (e.g. MinGW) from PATH.
 $dxcDir = "${env:ProgramFiles(x86)}\Windows Kits\10\Redist\D3D\x64"
