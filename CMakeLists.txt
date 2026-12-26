@@ -243,8 +243,9 @@ function(haiken_add_test name)
                 FILES ${SQLITE_MIGRATION_RESOURCES})
     endif ()
     add_test(NAME ${name} COMMAND ${name})
+    # MPV_HOME: no test may touch the script installed in the mpv of this computer.
     set_tests_properties(${name} PROPERTIES
-            ENVIRONMENT "PATH=$<TARGET_FILE_DIR:Qt6::Core>\\;${MINGW_RUNTIME_DIRECTORY}\\;$ENV{PATH}"
+            ENVIRONMENT "PATH=$<TARGET_FILE_DIR:Qt6::Core>\\;${MINGW_RUNTIME_DIRECTORY}\\;$ENV{PATH};MPV_HOME=${CMAKE_BINARY_DIR}/test-mpv"
             TIMEOUT 30)
 endfunction()
 
@@ -377,7 +378,7 @@ endif ()
 # QML suites render with the software backend. The unescaped ";" makes QT_QUICK_BACKEND its own
 # environment entry; escaped, it was only text at the end of PATH and was never set.
 set_tests_properties(QmlStructureTests QmlRecognitionStructureTests QmlScreensLoadTests PROPERTIES
-        ENVIRONMENT "PATH=$<TARGET_FILE_DIR:Qt6::Core>\\;${MINGW_RUNTIME_DIRECTORY}\\;$ENV{PATH};QT_QUICK_BACKEND=software"
+        ENVIRONMENT "PATH=$<TARGET_FILE_DIR:Qt6::Core>\\;${MINGW_RUNTIME_DIRECTORY}\\;$ENV{PATH};MPV_HOME=${CMAKE_BINARY_DIR}/test-mpv;QT_QUICK_BACKEND=software"
 )
 endif ()
 

@@ -527,8 +527,8 @@ Para adicionar uma migração:
 - Queries e configuração que o teste lê por recurso são adicionadas logo abaixo, com `qt_add_resources`
   no alvo do teste (cada suíte embute só as queries de que precisa).
 - Persistência sempre em **banco temporário** (`QTemporaryDir`); nunca o banco real do usuário.
-- Suítes que montam a aplicação real (`createApplicationContext`) apontam `MPV_HOME` para uma pasta de teste, para não
-  remover o script instalado no mpv do computador.
+- Nenhum teste mexe no script instalado no mpv do computador: `haiken_add_test` define `MPV_HOME` como uma pasta de teste,
+  e as suítes que montam a aplicação real (`createApplicationContext`) também o definem, para quando rodam fora do CTest.
 - Rede e players nunca reais: fixtures em `tests/fixtures/` e transportes/HTTP falsos
   (ex.: `PlexTestSupport.h`, transporte mpv falso, `CrunchyrollTestSupport.h`). `FakeBridgeProcess` é um executável
   que imita a bridge do Crunchyroll; a bridge real tem testes próprios (`cargo test` em `tools/crunchyroll-bridge`).
