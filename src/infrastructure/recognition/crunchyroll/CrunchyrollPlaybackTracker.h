@@ -39,7 +39,7 @@ public:
 private:
     struct Session {
         CrunchyrollHistoryItem item;
-        /// Empty when the item cannot be reported (movie, special).
+        /// Empty when the item cannot be reported (unknown kind or no title).
         std::optional<PlaybackSessionId> id;
         QDateTime lastEvidenceAt;
         bool paused = false;
