@@ -55,7 +55,11 @@ public:
     [[nodiscard]] bool hasSecret(const QString &pluginId, const QString &key) const override {
         return values.contains(pluginId + QLatin1Char('/') + key);
     }
-    bool readSecret(const QString &pluginId, const QString &key, QString &value, QString &) override {
+    bool readSecret(const QString &pluginId, const QString &key, QString &value, QString &error) override {
+        if (failing) {
+            error = QStringLiteral("store-unavailable");
+            return false;
+        }
         value = values.value(pluginId + QLatin1Char('/') + key);
         return hasSecret(pluginId, key);
     }

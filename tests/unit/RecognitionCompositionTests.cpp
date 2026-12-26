@@ -129,6 +129,7 @@ private slots:
     void savingOnePluginDoesNotReapplyTheOthers();
     void draftsAreNotApplied();
     void mpvWindowOptionReachesTheScript();
+    void unreadableCrunchyrollLoginReachesTheLog();
     void pluginStatusReachesTheLog();
 
 private:
@@ -559,6 +560,18 @@ void RecognitionCompositionTests::mpvWindowOptionReachesTheScript() {
     ApplyPluginSettings(*context, id);
 
     QCOMPARE(mpvScriptCalls, QStringList{QStringLiteral("install")});
+}
+
+void RecognitionCompositionTests::unreadableCrunchyrollLoginReachesTheLog() {
+    secrets.secrets[{QStringLiteral("crunchyroll"), QStringLiteral("session")}] = QStringLiteral("not json");
+    QStringList warnings;
+    auto withLog = dependencies(database->connection());
+    withLog.diagnostics = [&warnings](const QString &line) { warnings.append(line); };
+
+    const auto context = createRecognitionContext(std::move(withLog));
+
+    QVERIFY2(warnings.contains(QStringLiteral("The Crunchyroll login could not be read: invalid content")),
+             qPrintable(warnings.join(QLatin1Char('\n'))));
 }
 
 void RecognitionCompositionTests::draftsAreNotApplied() {

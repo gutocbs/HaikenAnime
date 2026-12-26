@@ -13,7 +13,8 @@ struct Fixture {
 
     /// A new account over the same stored secrets, as when the application starts again.
     void Open() {
-        account = std::make_unique<CrunchyrollAccount>(bridge, secrets);
+        account = std::make_unique<CrunchyrollAccount>(bridge, secrets,
+                                                       [this](const QString &line) { warnings.append(line); });
         account->SetSessionCallbacks([this] { ++connected; }, [this] { ++disconnected; });
     }
     void Login(const CrunchyrollLogin &login = LoginFor()) {
@@ -29,6 +30,7 @@ struct Fixture {
     MemorySecretStore secrets;
     std::unique_ptr<CrunchyrollAccount> account;
     QList<CrunchyrollError> resumed;
+    QStringList warnings;
     int connected = 0;
     int disconnected = 0;
 };
@@ -56,6 +58,8 @@ private slots:
     void disconnectClearsTheSecret();
     void failedDisconnectKeepsTheAccount();
     void corruptedSecretNeedsLogin();
+    void storeFailuresAreLoggedWithoutSecrets();
+    void unsavedResumeKeepsTheNewToken();
     void marksChangeTheVisibleState();
     void messagesNeverContainSecrets();
 };
@@ -281,7 +285,38 @@ void CrunchyrollAccountTests::corruptedSecretNeedsLogin() {
         fixture.Open();
         QCOMPARE(fixture.account->State(), PluginAccountState::NeedsLogin);
         QVERIFY(!fixture.account->hasSavedSession());
+        QCOMPARE(fixture.warnings.size(), 1);
+        QVERIFY(!fixture.warnings.takeFirst().contains("private"));
     }
+}
+
+void CrunchyrollAccountTests::storeFailuresAreLoggedWithoutSecrets() {
+    Fixture fixture;
+    fixture.Login();
+    fixture.secrets.failing = true;
+
+    fixture.Open();
+    QCOMPARE(fixture.account->State(), PluginAccountState::NeedsLogin);
+    QCOMPARE(fixture.warnings.size(), 1);
+    fixture.Login();
+    QCOMPARE(fixture.warnings.size(), 2);
+    for (const auto &warning : fixture.warnings) {
+        QVERIFY(warning.contains("store-unavailable"));
+        QVERIFY(!warning.contains("private"));
+    }
+}
+
+void CrunchyrollAccountTests::unsavedResumeKeepsTheNewToken() {
+    Fixture fixture;
+    fixture.Login();
+    fixture.Resume();
+    fixture.secrets.failing = true;
+    fixture.bridge.AnswerResume(CrunchyrollError::None, LoginFor("renewed-token"));
+
+    QCOMPARE(fixture.resumed, QList{CrunchyrollError::None});
+    QCOMPARE(fixture.warnings.size(), 1);
+    fixture.Resume();
+    QCOMPARE(fixture.bridge.resumedSession.token, QStringLiteral("renewed-token"));
 }
 
 void CrunchyrollAccountTests::marksChangeTheVisibleState() {

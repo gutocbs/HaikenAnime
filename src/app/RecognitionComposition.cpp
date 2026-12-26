@@ -127,7 +127,8 @@ std::unique_ptr<CrunchyrollPlugin> CreateCrunchyroll(RecognitionContext &context
                                                    + QStringLiteral("/crunchyroll-bridge.exe")},
             dependencies.info);
     }
-    context.crunchyrollAccount = std::make_unique<CrunchyrollAccount>(*context.crunchyrollBridge, *context.secrets);
+    context.crunchyrollAccount = std::make_unique<CrunchyrollAccount>(*context.crunchyrollBridge, *context.secrets,
+                                                                       dependencies.diagnostics);
     return std::make_unique<CrunchyrollPlugin>(CrunchyrollPluginDependencies{
         .bridge = context.crunchyrollBridge.get(), .account = context.crunchyrollAccount.get(), .schedule = schedule,
         .log = dependencies.info});

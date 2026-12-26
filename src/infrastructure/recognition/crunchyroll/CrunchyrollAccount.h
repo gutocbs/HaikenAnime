@@ -19,7 +19,9 @@ public:
     static inline const QString PluginId = QStringLiteral("crunchyroll");
     static inline const QString SecretKey = QStringLiteral("session");
 
-    CrunchyrollAccount(ICrunchyrollBridge &bridge, IPluginSecretStore &secrets);
+    /// `warning` receives why the stored login could not be read or saved, never its content; optional.
+    CrunchyrollAccount(ICrunchyrollBridge &bridge, IPluginSecretStore &secrets,
+                       std::function<void(const QString &)> warning = {});
 
     [[nodiscard]] static QString MessageFor(CrunchyrollError error);
 
@@ -48,9 +50,11 @@ private:
     bool Store(const CrunchyrollLogin &login);
     void SetState(PluginAccountState state, const QString &message);
     void NotifyChanged() const;
+    void Warn(const QString &message) const;
 
     ICrunchyrollBridge &bridge_;
     IPluginSecretStore &secrets_;
+    std::function<void(const QString &)> warning_;
     std::function<void()> changed_;
     std::function<void()> connected_;
     std::function<void()> disconnected_;

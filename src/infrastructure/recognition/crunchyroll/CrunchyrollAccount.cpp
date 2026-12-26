@@ -27,12 +27,17 @@ std::optional<CrunchyrollLogin> Deserialize(const QString &secret) {
 }
 }
 
-CrunchyrollAccount::CrunchyrollAccount(ICrunchyrollBridge &bridge, IPluginSecretStore &secrets)
-    : bridge_(bridge), secrets_(secrets) {
+CrunchyrollAccount::CrunchyrollAccount(ICrunchyrollBridge &bridge, IPluginSecretStore &secrets,
+                                       std::function<void(const QString &)> warning)
+    : bridge_(bridge), secrets_(secrets), warning_(std::move(warning)) {
     if (!secrets_.hasSecret(PluginId, SecretKey)) return;
     QString secret;
     QString error;
-    if (secrets_.readSecret(PluginId, SecretKey, secret, error)) saved_ = Deserialize(secret);
+    if (secrets_.readSecret(PluginId, SecretKey, secret, error)) {
+        saved_ = Deserialize(secret);
+        if (!saved_) error = QStringLiteral("invalid content");
+    }
+    if (!saved_) Warn(QStringLiteral("The Crunchyroll login could not be read: %1").arg(error));
     if (saved_) {
         state_ = PluginAccountState::Connected;
     } else {
@@ -148,7 +153,9 @@ void CrunchyrollAccount::Resume(std::function<void(CrunchyrollError)> completion
             MarkNeedsLogin();
             completion(CrunchyrollError::NotAuthenticated);
         } else {
-            if (login.session != saved_->session || login.profile.name != saved_->profile.name) Store(login);
+            const bool changed = login.session != saved_->session || login.profile.name != saved_->profile.name;
+            // As in UpdateSession(), the new token is the one that works even when it cannot be stored.
+            if (changed && !Store(login)) saved_ = login;
             MarkConnected();
             completion(CrunchyrollError::None);
         }
@@ -175,7 +182,10 @@ void CrunchyrollAccount::MarkUnavailable(const QString &safeMessage) {
 
 bool CrunchyrollAccount::Store(const CrunchyrollLogin &login) {
     QString error;
-    if (!secrets_.writeSecret(PluginId, SecretKey, Serialize(login), error)) return false;
+    if (!secrets_.writeSecret(PluginId, SecretKey, Serialize(login), error)) {
+        Warn(QStringLiteral("The Crunchyroll login could not be saved: %1").arg(error));
+        return false;
+    }
     saved_ = login;
     return true;
 }
@@ -188,4 +198,8 @@ void CrunchyrollAccount::SetState(const PluginAccountState state, const QString 
 
 void CrunchyrollAccount::NotifyChanged() const {
     if (changed_) changed_();
+}
+
+void CrunchyrollAccount::Warn(const QString &message) const {
+    if (warning_) warning_(message);
 }
