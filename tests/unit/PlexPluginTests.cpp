@@ -43,6 +43,17 @@ QJsonObject episode(const QString &sessionKey, const QString &userId, const int 
                                                    {QStringLiteral("state"), state}}}};
 }
 
+/// A movie played by user "1", always on the same device.
+QJsonObject movie(const QString &sessionKey, const QString &title) {
+    auto item = episode(sessionKey, QStringLiteral("1"), 1, 60);
+    for (const auto *key : {"grandparentTitle", "parentIndex", "index"}) item.remove(QLatin1String(key));
+    item[QStringLiteral("type")] = QStringLiteral("movie");
+    item[QStringLiteral("title")] = title;
+    item[QStringLiteral("originalTitle")] = QStringLiteral("Kimi no Na wa.");
+    item[QStringLiteral("duration")] = 6400000;
+    return item;
+}
+
 class RecordingObserver final : public IPlaybackObserver {
 public:
     void onSessionStarted(const PlaybackSession &session, const EpisodeCandidate &candidate) override {
@@ -102,6 +113,11 @@ private slots:
     void differentDeviceOrEpisodeIsNotReplaced();
     void changedDetailsAreReportedOnce();
     void newEpisodeCarriesItsOwnDetails();
+    void movieStartsAnUnnumberedSession();
+    void twoMoviesOnTheSameDeviceAreTwoSessions();
+    void reopenedMovieKeepsOnlyTheNewestSession();
+    void seasonZeroCarriesTheEpisodeTitle();
+    void otherMediaTypesAreIgnored();
 
 private:
     PlexPluginDependencies dependencies(std::function<void(int, std::function<void()>)> schedule = {});
@@ -170,7 +186,9 @@ void PlexPluginTests::normalizesEpisodeCandidateFromMetadata() {
 
     plugin.observe(observer);
 
-    QCOMPARE(observer.candidates.size(), 1);
+    // The recorded answer also has a movie of the same user.
+    QCOMPARE(observer.candidates.size(), 2);
+    QCOMPARE(observer.candidates.at(1).title(), QStringLiteral("Some Movie"));
     const auto &candidate = observer.candidates.first();
     QCOMPARE(candidate.title(), QStringLiteral("One Piece"));
     QCOMPARE(candidate.season(), std::optional<int>(1));
@@ -618,6 +636,85 @@ void PlexPluginTests::differentDeviceOrEpisodeIsNotReplaced() {
 
     QCOMPARE(observer.started.size(), 3);
     QVERIFY(observer.stops.isEmpty());
+}
+
+void PlexPluginTests::movieStartsAnUnnumberedSession() {
+    http.route(SessionsKey, {.status = 200, .body = sessionsBody({movie(QStringLiteral("12"), QStringLiteral("Your Name"))})});
+    QStringList logs;
+    auto deps = dependencies();
+    deps.log = [&logs](const QString &message) { logs.append(message); };
+    PlexPlugin plugin(deps);
+    plugin.setServer(livingRoom());
+    plugin.setSelectedUsers({QStringLiteral("1")});
+
+    plugin.observe(observer);
+
+    QCOMPARE(observer.candidates.size(), 1);
+    const auto &candidate = observer.candidates.first();
+    QCOMPARE(candidate.title(), QStringLiteral("Your Name"));
+    QCOMPARE(candidate.specificTitles(), QStringList{QStringLiteral("Kimi no Na wa.")});
+    QVERIFY(candidate.isMovie());
+    QVERIFY(!candidate.episode().has_value());
+    QCOMPARE(observer.started.first().details.durationSeconds, std::optional<int>(6400));
+    QCOMPARE(observer.started.first().details.sourceTitle, QStringLiteral("Your Name"));
+    QVERIFY2(logs.join(QLatin1Char('|')).contains(QStringLiteral("duration=6400s")), qPrintable(logs.join(QLatin1Char('|'))));
+}
+
+void PlexPluginTests::twoMoviesOnTheSameDeviceAreTwoSessions() {
+    http.route(SessionsKey, {.status = 200, .body = sessionsBody({movie(QStringLiteral("12"), QStringLiteral("Your Name")),
+                                                                  movie(QStringLiteral("13"), QStringLiteral("Akira"))})});
+    PlexPlugin plugin(dependencies());
+    plugin.setServer(livingRoom());
+    plugin.setSelectedUsers({QStringLiteral("1")});
+
+    plugin.observe(observer);
+
+    QCOMPARE(observer.started.size(), 2);
+}
+
+void PlexPluginTests::reopenedMovieKeepsOnlyTheNewestSession() {
+    http.route(SessionsKey, {.status = 200, .body = sessionsBody({movie(QStringLiteral("12"), QStringLiteral("Akira")),
+                                                                  movie(QStringLiteral("13"), QStringLiteral("Akira"))})});
+    PlexPlugin plugin(dependencies());
+    plugin.setServer(livingRoom());
+    plugin.setSelectedUsers({QStringLiteral("1")});
+
+    plugin.observe(observer);
+
+    QCOMPARE(observer.started.size(), 1);
+    QCOMPARE(observer.started.first().id.key(), QStringLiteral("plex:server-abc:13"));
+}
+
+void PlexPluginTests::seasonZeroCarriesTheEpisodeTitle() {
+    auto special = episode(QStringLiteral("12"), QStringLiteral("1"), 5, 60);
+    special[QStringLiteral("parentIndex")] = 0;
+    auto unnumbered = episode(QStringLiteral("13"), QStringLiteral("1"), 6, 60);
+    unnumbered.remove(QStringLiteral("index"));
+    http.route(SessionsKey, {.status = 200, .body = sessionsBody({special, unnumbered})});
+    PlexPlugin plugin(dependencies());
+    plugin.setServer(livingRoom());
+    plugin.setSelectedUsers({QStringLiteral("1")});
+
+    plugin.observe(observer);
+
+    QCOMPARE(observer.candidates.size(), 2);
+    QCOMPARE(observer.candidates.at(0).season(), std::optional<int>(0));
+    QCOMPARE(observer.candidates.at(0).specificTitles(), QStringList{QStringLiteral("Episode 5")});
+    QVERIFY(!observer.candidates.at(1).episode().has_value());
+    QCOMPARE(observer.candidates.at(1).specificTitles(), QStringList{QStringLiteral("Episode 6")});
+}
+
+void PlexPluginTests::otherMediaTypesAreIgnored() {
+    auto track = movie(QStringLiteral("12"), QStringLiteral("Song"));
+    track[QStringLiteral("type")] = QStringLiteral("track");
+    http.route(SessionsKey, {.status = 200, .body = sessionsBody({track})});
+    PlexPlugin plugin(dependencies());
+    plugin.setServer(livingRoom());
+    plugin.setSelectedUsers({QStringLiteral("1")});
+
+    plugin.observe(observer);
+
+    QVERIFY(observer.started.isEmpty());
 }
 
 QTEST_MAIN(PlexPluginTests)

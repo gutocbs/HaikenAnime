@@ -11,16 +11,44 @@ QString Translate(const char *text) {
     return QCoreApplication::translate("PlexPlugin", text);
 }
 
+bool IsMovie(const PlexSession &session) {
+    return session.type == QStringLiteral("movie");
+}
+
+bool IsVideo(const PlexSession &session) {
+    return IsMovie(session) || session.type == QStringLiteral("episode");
+}
+
 /// Same user, device and episode: two session keys for it mean the older one was closed.
+/// Without a number, the title tells two movies or specials apart.
 QString PlaybackKey(const PlexSession &session) {
-    return QStringLiteral("%1|%2|%3|%4|%5")
-        .arg(session.userId, session.playerId, session.showTitle)
-        .arg(session.season.value_or(-1))
-        .arg(session.episode.value_or(-1));
+    return QStringList{session.userId, session.playerId, session.showTitle,
+                       QString::number(session.season.value_or(-1)), QString::number(session.episode.value_or(-1)),
+                       session.episode ? QString() : session.episodeTitle}
+        .join(QLatin1Char('|'));
+}
+
+std::optional<EpisodeCandidate> CandidateFor(const PlexSession &session) {
+    EpisodeCandidateData data{.confidence = PlexPlugin::StructuredMetadataConfidence};
+    if (IsMovie(session)) {
+        data.title = session.episodeTitle;
+        data.specificTitles = {session.originalTitle};
+        data.isMovie = true;
+        return EpisodeCandidate::create(std::move(data));
+    }
+    data.title = session.showTitle;
+    data.season = session.season;
+    if (session.episode.value_or(0) >= 1) data.episode = session.episode;
+    // Season 0 holds the specials; they may have their own entry on AniList.
+    if (!data.episode || data.season == 0) {
+        data.specificTitles = {session.episodeTitle};
+        if (session.episode) data.specialLabel = QString::number(*session.episode);
+    }
+    return EpisodeCandidate::create(std::move(data));
 }
 
 EpisodeDetails DetailsOf(const PlexSession &session) {
-    return {.sourceTitle = session.showTitle,
+    return {.sourceTitle = IsMovie(session) ? session.episodeTitle : session.showTitle,
             .title = session.episodeTitle,
             .summary = session.summary,
             .durationSeconds = session.durationMs > 0 ? std::optional<int>(static_cast<int>(session.durationMs / 1000))
@@ -245,7 +273,7 @@ void PlexPlugin::applySessions(const QList<PlexSession> &sessions) {
     };
     QHash<QString, QString> newestByPlayback;
     for (const auto &plexSession : sessions) {
-        if (plexSession.type != QStringLiteral("episode") || !plexSession.episode.has_value()) continue;
+        if (!IsVideo(plexSession)) continue;
         const auto playback = PlaybackKey(plexSession);
         const auto current = newestByPlayback.value(playback);
         if (current.isEmpty() || isNewer(plexSession.sessionKey, current)) newestByPlayback.insert(playback, plexSession.sessionKey);
@@ -253,15 +281,13 @@ void PlexPlugin::applySessions(const QList<PlexSession> &sessions) {
     QSet<QString> replaced;
     QSet<QString> seen;
     for (const auto &plexSession : sessions) {
-        if (plexSession.type != QStringLiteral("episode") || !selectedUsers_.contains(plexSession.userId)) continue;
-        if (!plexSession.episode.has_value()) continue;
+        if (!IsVideo(plexSession) || !selectedUsers_.contains(plexSession.userId)) continue;
         const auto playback = PlaybackKey(plexSession);
         if (newestByPlayback.value(playback) != plexSession.sessionKey) {
             replaced.insert(PluginId + QLatin1Char(':') + server_->clientIdentifier + QLatin1Char(':') + plexSession.sessionKey);
             continue;
         }
-        const auto candidate = EpisodeCandidate::create(plexSession.showTitle, std::nullopt, plexSession.season,
-                                                        *plexSession.episode, StructuredMetadataConfidence);
+        const auto candidate = CandidateFor(plexSession);
         // Session keys are only unique per server, so the server id is part of the identity.
         const auto sessionId = PlaybackSessionId::create(PluginId,
                                                          server_->clientIdentifier + QLatin1Char(':') + plexSession.sessionKey);
@@ -273,8 +299,10 @@ void PlexPlugin::applySessions(const QList<PlexSession> &sessions) {
         const auto tracked = tracked_.find(key);
         if (tracked == tracked_.end() || tracked->episodeKey != candidate->episodeKey()) {
             tracked_.insert(key, {.id = *sessionId, .episodeKey = candidate->episodeKey(), .details = details});
-            log(QStringLiteral("Plex session started: %1 episode=%2 user=%3 device=%4")
-                    .arg(key, candidate->episodeKey(), plexSession.userId, plexSession.playerId));
+            log(QStringLiteral("Plex session started: %1 episode=%2 user=%3 device=%4 duration=%5")
+                    .arg(key, candidate->episodeKey(), plexSession.userId, plexSession.playerId,
+                         details.durationSeconds ? QStringLiteral("%1s").arg(*details.durationSeconds)
+                                                 : QStringLiteral("unknown")));
             if (observer_) {
                 observer_->onSessionStarted({.id = *sessionId,
                                              .userId = plexSession.userId,

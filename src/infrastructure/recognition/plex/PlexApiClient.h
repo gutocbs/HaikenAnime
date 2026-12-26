@@ -51,7 +51,10 @@ struct PlexSession final {
     QString sessionKey;
     QString type;
     QString showTitle;
+    /// Title of the item itself: the episode, or the movie.
     QString episodeTitle;
+    /// Title in the original language, when the server has one.
+    QString originalTitle;
     QString summary;
     std::optional<QDate> airDate;
     std::optional<int> season;
