@@ -128,18 +128,17 @@
         <translation>Polling interval (seconds)</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="71"/>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="286"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="138"/>
         <source>The connection test was interrupted.</source>
         <translation>The connection test was interrupted.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="95"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="96"/>
         <source>Connect your Crunchyroll account first.</source>
         <translation>Connect your Crunchyroll account first.</translation>
     </message>
     <message>
-        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="110"/>
+        <location filename="../src/infrastructure/recognition/crunchyroll/CrunchyrollPlugin.cpp" line="111"/>
         <source>Connected to Crunchyroll as %1.</source>
         <translation>Connected to Crunchyroll as %1.</translation>
     </message>

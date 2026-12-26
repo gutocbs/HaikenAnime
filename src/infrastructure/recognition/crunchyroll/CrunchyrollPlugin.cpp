@@ -68,7 +68,7 @@ void CrunchyrollPlugin::stop() {
     observer_ = nullptr;
     resumed_ = false;
     dependencies_.bridge->shutdown();
-    FinishTest(test_, {.succeeded = false, .safeMessage = tr("The connection test was interrupted.")});
+    InterruptTest();
 }
 
 void CrunchyrollPlugin::SetEnabled(const bool enabled) {
@@ -77,6 +77,7 @@ void CrunchyrollPlugin::SetEnabled(const bool enabled) {
         if (activity_ == Activity::Idle && !resumed_) return;
         Halt(StopReason::Closed);
         tracker_.Reset();
+        InterruptTest();
         EndBridge();
     } else if (activity_ == Activity::Requesting) {
         ResetFailures();
@@ -131,6 +132,10 @@ void CrunchyrollPlugin::FinishTest(const quint64 test, const ConnectionTestResul
     std::exchange(testCompletion_, {})(result);
     // A disabled plugin runs the bridge only for the test.
     if (!enabled_ && observer_ != nullptr) EndBridge();
+}
+
+void CrunchyrollPlugin::InterruptTest() {
+    FinishTest(test_, {.succeeded = false, .safeMessage = tr("The connection test was interrupted.")});
 }
 
 void CrunchyrollPlugin::Start() {
@@ -283,7 +288,7 @@ void CrunchyrollPlugin::OnAccountDisconnected() {
     tracker_.Reset();
     hadItems_ = false;
     resumed_ = false;
-    FinishTest(test_, {.succeeded = false, .safeMessage = tr("The connection test was interrupted.")});
+    InterruptTest();
 }
 
 void CrunchyrollPlugin::EndBridge() {

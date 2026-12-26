@@ -113,6 +113,7 @@ private slots:
     void connectionTestReportsTheProfileWithoutEvents();
     void connectionTestExplainsFailures();
     void connectionTestAlwaysCompletes();
+    void disablingCompletesTheConnectionTest();
     void connectionTestRestartsStoppedPolling();
     void logNeverContainsSecrets();
 };
@@ -516,6 +517,16 @@ void CrunchyrollPluginTests::connectionTestAlwaysCompletes() {
     QCOMPARE(completed, 1);
 
     fixture.bridge.AnswerResume(CrunchyrollError::None, LoginFor());
+    QCOMPARE(completed, 1);
+}
+
+void CrunchyrollPluginTests::disablingCompletesTheConnectionTest() {
+    Fixture fixture;
+    fixture.Observe();
+    int completed = 0;
+    fixture.plugin.testConnection([&](const ConnectionTestResult &) { ++completed; });
+    fixture.plugin.SetEnabled(false);
+
     QCOMPARE(completed, 1);
 }
 

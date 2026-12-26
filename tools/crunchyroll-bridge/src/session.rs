@@ -77,6 +77,14 @@ fn code(error: Error) -> ErrorCode {
     error_code(&error)
 }
 
+/// Always produces an answer: the library panics on some malformed responses, and without an answer the
+/// application would wait for the login forever.
+pub async fn answered<T: Send + 'static>(
+    work: impl Future<Output = Result<T, ErrorCode>> + Send + 'static,
+) -> Result<T, ErrorCode> {
+    tokio::spawn(work).await.unwrap_or(Err(ErrorCode::InvalidResponse))
+}
+
 async fn limited<T>(work: impl Future<Output = Result<T, ErrorCode>>) -> Result<T, ErrorCode> {
     tokio::time::timeout(REQUEST_TIMEOUT, work).await.unwrap_or(Err(ErrorCode::Network))
 }

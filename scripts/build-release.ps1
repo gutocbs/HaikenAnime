@@ -45,10 +45,10 @@ New-Item -ItemType Directory -Path $OutputDir | Out-Null
 Copy-Item (Join-Path $BuildDir 'HaikenAnime.exe') $OutputDir
 
 # Optional: without it the application works, and the Crunchyroll plugin reports the missing component.
-if (Get-Command cargo -ErrorAction SilentlyContinue) {
+if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Get-Command cargo-about -ErrorAction SilentlyContinue)) {
     & (Join-Path $PSScriptRoot 'build-crunchyroll-bridge.ps1') -OutputDir $OutputDir
 } else {
-    Write-Warning 'Rust was not found: the package will not include the Crunchyroll bridge.'
+    Write-Warning 'Rust or cargo-about was not found: the package will not include the Crunchyroll bridge.'
 }
 
 # The runtime goes next to both executables. Windows loads DLLs from the executable's folder before

@@ -1,5 +1,6 @@
 #include "CrunchyrollBridgeClient.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QHash>
 #include <QJsonArray>
@@ -190,7 +191,7 @@ void CrunchyrollBridgeClient::StartProcess() {
     ready_ = false;
     errorBytes_ = 0;
     auto environment = QProcessEnvironment::systemEnvironment();
-    environment.insert(QStringLiteral("WEBVIEW2_USER_DATA_FOLDER"), browserData_.path());
+    environment.insert(QStringLiteral("WEBVIEW2_USER_DATA_FOLDER"), QDir::toNativeSeparators(browserData_.path()));
     process->setProcessEnvironment(environment);
     QObject::connect(process, &QProcess::readyReadStandardOutput, &context_, [this, process] {
         if (process == process_) ReadLines();

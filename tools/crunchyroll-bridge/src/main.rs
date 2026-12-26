@@ -4,7 +4,7 @@
 use crunchyroll_bridge::protocol::{
     Call, ErrorCode, PROTOCOL_VERSION, Request, Session, error_line, parse_request, result_line,
 };
-use crunchyroll_bridge::session::Account;
+use crunchyroll_bridge::session::{Account, answered};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::sync::Arc;
@@ -57,7 +57,7 @@ fn read_requests(windows: Windows) {
                     bridge.cancel_login();
                 }
                 runtime.spawn(async move {
-                    write_line(&match bridge.answer(request.call, login).await {
+                    write_line(&match answered(async move { bridge.answer(request.call, login).await }).await {
                         Ok(result) => result_line(request.id, result),
                         Err(code) => error_line(request.id, code),
                     });
